@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "jeho složka {dir} patří jinému filmu v Knihovně",
 	"server.library.emptied-from-in-the-holding-folder": "Vyprázdněno: {removed} z {name} v odkládací složce {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Web s pluginy není dostupný",
+	"server.library.files-of-linked-to-the-album": "{name}: soubory z {folder} ručně propojené s albem: {linked}",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

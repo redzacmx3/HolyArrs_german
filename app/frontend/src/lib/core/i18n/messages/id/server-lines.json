@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "foldernya {dir} milik film lain di Pustaka",
 	"server.library.emptied-from-in-the-holding-folder": "{removed} dikosongkan dari {name} di folder penampungan {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Tidak dapat menjangkau situs plugin",
+	"server.library.files-of-linked-to-the-album": "{name}: {linked} file dari {folder} ditautkan ke album secara manual",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

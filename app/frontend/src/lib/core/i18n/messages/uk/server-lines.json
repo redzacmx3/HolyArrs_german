@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "його тека {dir} належить іншому фільму в Бібліотеці",
 	"server.library.emptied-from-in-the-holding-folder": "Очищено {removed} з {name} у теці очікування: {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Не вдалося зв'язатися із сайтом плагінів",
+	"server.library.files-of-linked-to-the-album": "{name}: файли з {folder} вручну прив'язано до альбому: {linked}",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

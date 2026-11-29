@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "tā mape {dir} pieder citai Bibliotēkas filmai",
 	"server.library.emptied-from-in-the-holding-folder": "{removed} iztukšoti no {name} aizturēšanas mapē: {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Neizdevās sasniegt spraudņu vietni",
+	"server.library.files-of-linked-to-the-album": "{name}: faili no {folder} manuāli saistīti ar albumu: {linked}",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

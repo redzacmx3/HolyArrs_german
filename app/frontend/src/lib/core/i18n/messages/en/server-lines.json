@@ -2472,6 +2472,7 @@
 	"server.importer.the-first-audio-track-is-not": "the first audio track is {a}, not the title's {b}",
 	"server.library.emptied-from-in-the-holding-folder": "Emptied {removed} from {name} in the holding folder of {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "couldn't reach the plugin site",
+	"server.library.files-of-linked-to-the-album": "{name}: {linked} files of {folder} linked to the album by hand",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.gb-is-over-the-gb-maximum": "{got} GB is over the {max} GB maximum",
