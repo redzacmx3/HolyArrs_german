@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "โฟลเดอร์ {dir} เป็นของภาพยนตร์เรื่องอื่นในคลัง",
 	"server.library.emptied-from-in-the-holding-folder": "ล้าง {removed} จาก {name} ในโฟลเดอร์พักไว้ของ {label} แล้ว",
 	"server.plugins.couldn-t-reach-the-plugin-site": "เข้าถึงเว็บไซต์ปลั๊กอินไม่ได้",
+	"server.library.files-of-linked-to-the-album": "{name}: ลิงก์ {linked} ไฟล์จาก {folder} กับอัลบั้มด้วยตนเอง",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

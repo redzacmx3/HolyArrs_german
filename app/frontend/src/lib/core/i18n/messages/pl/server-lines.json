@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "jego folder {dir} należy do innego filmu w Bibliotece",
 	"server.library.emptied-from-in-the-holding-folder": "Opróżniono {removed} z {name} w folderze przechowywania: {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Nie udało się połączyć ze stroną wtyczek",
+	"server.library.files-of-linked-to-the-album": "{name}: pliki z {folder} połączone z albumem ręcznie: {linked}",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

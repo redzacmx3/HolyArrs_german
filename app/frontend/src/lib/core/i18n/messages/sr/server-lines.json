@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "његова фасцикла {dir} припада другом филму у Библиотеци",
 	"server.library.emptied-from-in-the-holding-folder": "Испражњено {removed} из {name} у фасцикли за задржавање у {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Сајт са додацима није доступан",
+	"server.library.files-of-linked-to-the-album": "{name}: датотеке из {folder} ручно повезане са албумом: {linked}",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

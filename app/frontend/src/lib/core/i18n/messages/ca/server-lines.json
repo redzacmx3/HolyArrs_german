@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "la seva carpeta {dir} pertany a una altra pel·lícula de la Biblioteca",
 	"server.library.emptied-from-in-the-holding-folder": "S'han buidat {removed} de {name} a la carpeta de retenció de {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "No s'ha pogut accedir al lloc de connectors",
+	"server.library.files-of-linked-to-the-album": "{name}: {linked} fitxers de {folder} enllaçats a l'àlbum a mà",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

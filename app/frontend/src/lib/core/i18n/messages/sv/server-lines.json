@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "dess mapp {dir} tillhör en annan film i Biblioteket",
 	"server.library.emptied-from-in-the-holding-folder": "Tömde {removed} från {name} i väntemappen för {label}",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Kunde inte nå plugin-webbplatsen",
+	"server.library.files-of-linked-to-the-album": "{name}: {linked} filer i {folder} länkade till albumet för hand",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

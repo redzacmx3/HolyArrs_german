@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "jo aplankas {dir} priklauso kitam Bibliotekos filmui",
 	"server.library.emptied-from-in-the-holding-folder": "Ištuštinta {removed} iš {name} {label} laikymo aplanke",
 	"server.plugins.couldn-t-reach-the-plugin-site": "Nepavyko pasiekti papildinių svetainės",
+	"server.library.files-of-linked-to-the-album": "{name}: {folder} failai rankiniu būdu susieti su albumu: {linked}",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

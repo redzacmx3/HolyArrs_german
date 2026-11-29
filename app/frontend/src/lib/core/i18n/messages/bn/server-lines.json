@@ -2472,6 +2472,7 @@
 	"server.migrate.its-folder-belongs-to-another-movie": "এর ফোল্ডার {dir} লাইব্রেরির অন্য একটি মুভির",
 	"server.library.emptied-from-in-the-holding-folder": "{label}-এর হোল্ডিং ফোল্ডারে {name} থেকে {removed} খালি করা হয়েছে",
 	"server.plugins.couldn-t-reach-the-plugin-site": "প্লাগইন সাইটে পৌঁছানো গেল না",
+	"server.library.files-of-linked-to-the-album": "{name}: {folder}-এর {linked}টি ফাইল হাতে অ্যালবামে যুক্ত হয়েছে",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",
