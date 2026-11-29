@@ -2471,6 +2471,7 @@
 	"server.migrate.imported-before-2": "之前已导入{title}",
 	"server.migrate.its-folder-belongs-to-another-movie": "它的文件夹 {dir} 属于资料库中的另一部电影",
 	"server.library.emptied-from-in-the-holding-folder": "已从 {label} 的暂存文件夹中的 {name} 清空 {removed}",
+	"server.plugins.couldn-t-reach-the-plugin-site": "无法连接插件网站",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.no-wanted-slot-for-this-title": "no wanted Slot for this Title",

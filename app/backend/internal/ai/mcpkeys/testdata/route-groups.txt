@@ -562,6 +562,7 @@ POST /api/v1/plugin-hooks/tools add
 POST /api/v1/plugin-pages/{plugin}/call plugins
 POST /api/v1/plugin-pages/{plugin}/play plugins
 POST /api/v1/plugin-pages/{plugin}/{page}/open plugins
+POST /api/v1/plugins/refresh admin
 POST /api/v1/plugins/{id}/approve admin
 POST /api/v1/plugins/{id}/dev-install admin
 POST /api/v1/plugins/{id}/install admin
@@ -630,6 +631,7 @@ POST /api/v1/titles/{id}/versions/{vid}/adopt add
 POST /api/v1/titles/{id}/wishes/preview add
 POST /api/v1/upkeep/apply add
 POST /api/v1/users/invites admin
+POST /api/v1/users/new-people/apply admin
 POST /api/v1/users/{id}/password admin
 POST /api/v1/users/{id}/sessions/end-all admin
 POST /api/v1/users/{id}/sso/unlink admin
@@ -739,6 +741,7 @@ PUT /api/v1/titles/{id}/seasons/{number} add
 PUT /api/v1/titles/{id}/subtitle-wish add
 PUT /api/v1/titles/{id}/versions/{vid} add
 PUT /api/v1/titles/{id}/wishes add
+PUT /api/v1/users/new-people admin
 PUT /api/v1/users/{id} admin
 PUT /api/v1/users/{id}/media-link admin
 PUT /config/mediamanagement settings
