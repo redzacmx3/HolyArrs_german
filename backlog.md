@@ -111,6 +111,17 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **Fix:** the episode list and History lay TMDB's names in the page language over the answer (same season texts as Explore, cached). TMDB stand-ins like "Folge 5" keep the real English name.
 - **Upstream:** offered: issue [HolyArrs#1251](https://github.com/HolyArrs/HolyArrs/issues/1251), PR from branch `upstream-episode-names-language` (2026-12-01).
 
+### 23. Season packs vs. episodes already in the Library (kids' shows)
+- **Status:** open (2026-12-01), waiting for the "Warum?" lines of the Rubble & Crew case.
+- **Case:** "Rubble & Crew S03.GERMAN.DL.1080p.WEB.H264-BiMBAMBiNO" (8.5 GB, grabbed for S03E14-E19) stands on "Prüfen – Keine Datei passt". The Library already holds those episodes as double-episode files (S03E14-E15, E16-E17, E18-E19, E22-E23) next to single files E01-E13. The double files' names carry no "German DL", the single ones do.
+- **Why it fails (code):** `PlanEpisodes` (`importer/shows.go`) matches every pack file by the numbers in its own name only. A file whose numbers name episodes that are not wanted is skipped ("is not filled by this download"), a file without numbers (obfuscated Usenet names) is skipped too; the fallback to the grabbed release name only works for a download with one video. When every file is skipped the decision says "no file in the download matched an episode". Two likely causes, to confirm with the "Warum?" lines: (a) the pack counts German-style (one number per double episode), so its numbers land on E01-E13 and E20+, not on E14-E19; (b) the files are obfuscated. Separately: E14-E19 are wanted although the Library has them, probably because the double files are read as not German (no language in the name).
+- **Proposal, in this order:**
+  1. **Episode titles in file names** (fork source, offer upstream): when numbers miss, match the file's title words against the episode names in German and English (TMDB, plus TVmaze), and "A und B" / "A and B" as a double episode. Duration from ffprobe as a check (a double is about twice a single). No model needed; covers most kids' shows.
+  2. **"Schon in der Bibliothek"** (fork source, small): when nothing matches and the Library's files already cover every wanted episode of the download, say so in the decision and offer "Bibliothek behalten, Download verwerfen" as the first button (today it is one of several per episode).
+  3. **Language from the audio track, not the name** (check upstream first): files already in the Library count as German when ffprobe finds a German track, so they are not searched again.
+  4. **Local AI as a helper** (plugin, optional): a plugin reads "Needs a decision" and the download's files, asks a small local model (llama.cpp, e.g. Qwen 7B) for a file-to-episode mapping, and offers it as a proposal; importing stays a click. The plugin interface allows it (`downloads.decisions.read`, `downloads.read`, `files.import.change`). Fits item 16.
+- **Upstream:** 1 and 2 offer it; 3 ask first; 4 plugin.
+
 ## Done
 
 ### 1. Filter list in "Release auswählen"
