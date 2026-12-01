@@ -134,3 +134,10 @@ export function shortWhy(d: D): string {
 	}
 	return t('downloads.short.import');
 }
+
+// No file of the pack matched and the library already holds a copy of every episode or track it waits on (kids' shows whose packs count double
+// episodes another way): keeping the library files leads, for the whole pack at once.
+export function packKeepsLibrary(items: (D & Pick<Decision, 'has_copy'>)[]): boolean {
+	const [a] = items;
+	return !!a && items.every((d) => d.has_copy && d.download_id === a.download_id && !!noMatchKind(d.reason ?? ''));
+}

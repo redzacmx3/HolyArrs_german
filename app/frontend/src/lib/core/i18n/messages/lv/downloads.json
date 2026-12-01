@@ -1390,5 +1390,11 @@
 	"downloads.bulkFix.done": "Gatavs: {n}",
 	"downloads.bulkFix.failed": "{n} neizdevās mainīt: {why}",
 	"downloads.dp.byHandPage": "Laidieni nosaukuma lapā",
-	"downloads.dp.keepCopy": "Paturēt bibliotēkas failu"
+	"downloads.dp.keepCopy": "Paturēt bibliotēkas failu",
+	"downloads.dp.packInLibrary": "No file in the download matched, and all {n} {many} are already in the library.",
+	"downloads.dp.keepPack": "Keep the library files",
+	"downloads.dp.askKeepPack": "Keep the files already in the library for these {n} {many}? HolyArrs stops looking for them; the download is not imported.",
+	"downloads.dp.keepPackYes": "Keep",
+	"downloads.dp.showEach": "Show the {many}",
+	"downloads.dp.hideEach": "Hide the {many}"
 }

@@ -1,4 +1,4 @@
-import { canImportAgain, importAgainBeside, retryMinutes, mayImportAgain, decisionFix, noMatchKind, packImportAgain, reasonKind, reasonWords, refusedLine, shortWhy } from './decision-fix.ts';
+import { canImportAgain, importAgainBeside, retryMinutes, mayImportAgain, decisionFix, noMatchKind, packImportAgain, packKeepsLibrary, reasonKind, reasonWords, refusedLine, shortWhy } from './decision-fix.ts';
 import { lang } from '#lib/core/i18n/i18n.svelte.ts';
 import en from '../core/i18n/messages/en/server-lines.json';
 import { plainReason } from '../core/plain.ts';
@@ -267,5 +267,20 @@ describe('minutes until the import is tried again', () => {
 	];
 	it.each(cases)('%s', (_name, at, want) => {
 		expect(retryMinutes(at, now)).toBe(want);
+	});
+});
+
+describe('season pack already in the library', () => {
+	const none = 'no file in the download matched an episode; match the files by hand';
+	const eps = (copy: (i: number) => boolean, reason = (_: number) => none, id = (_: number) => 9) =>
+		Array.from({ length: 6 }, (_, i) => ({ ...dec({ kind: 'show', why: 'unmatched', download_id: id(i), reason: reason(i) }), has_copy: copy(i) }));
+	it('leads with keeping the library files when no file matched and every episode has a copy', () => {
+		expect(packKeepsLibrary(eps(() => true))).toBe(true);
+	});
+	it("keeps today's lead when one episode has no copy, another reason or another download", () => {
+		expect(packKeepsLibrary(eps((i) => i !== 2))).toBe(false);
+		expect(packKeepsLibrary(eps(() => true, (i) => (i === 1 ? 'the file could not be placed: something went wrong; see the log' : none)))).toBe(false);
+		expect(packKeepsLibrary(eps(() => true, undefined, (i) => (i === 0 ? 9 : 10)))).toBe(false);
+		expect(packKeepsLibrary([])).toBe(false);
 	});
 });

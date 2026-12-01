@@ -1390,5 +1390,11 @@
 	"downloads.bulkFix.done": "Gotowe: {n}",
 	"downloads.bulkFix.failed": "Nie udało się zmienić {n}: {why}",
 	"downloads.dp.byHandPage": "Wydania na stronie tytułu",
-	"downloads.dp.keepCopy": "Zachowaj plik z biblioteki"
+	"downloads.dp.keepCopy": "Zachowaj plik z biblioteki",
+	"downloads.dp.packInLibrary": "No file in the download matched, and all {n} {many} are already in the library.",
+	"downloads.dp.keepPack": "Keep the library files",
+	"downloads.dp.askKeepPack": "Keep the files already in the library for these {n} {many}? HolyArrs stops looking for them; the download is not imported.",
+	"downloads.dp.keepPackYes": "Keep",
+	"downloads.dp.showEach": "Show the {many}",
+	"downloads.dp.hideEach": "Hide the {many}"
 }

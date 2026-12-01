@@ -67,4 +67,11 @@ describe('decision panel', () => {
 		expect(caught).toContain('await refreshDecisions()');
 		expect(caught).toContain('reasonWords(plainReason(message(e)).text)');
 	});
+	it('leads a pack whose every episode is already in the library with keeping the library files, and folds the episodes away', () => {
+		const pack = src.split('data-testid="decision-pack"')[1]?.split('{#if again}')[0] ?? '';
+		expect(pack).toMatch(/\{#if keep\}\s*<Button[^>]*variant="primary"[^>]*onclick=\{\(\) => keepPack\(/);
+		const fn = src.split('async function keepPack')[1]?.split('\n\t}\n')[0] ?? '';
+		expect(fn).toContain("{ action: 'stop', pack: true }");
+		expect(src).toContain('{#if !keep || subsOpen[g.key]}');
+	});
 });

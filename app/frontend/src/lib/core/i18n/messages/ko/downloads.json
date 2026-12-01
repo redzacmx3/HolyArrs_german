@@ -1390,5 +1390,11 @@
 	"downloads.bulkFix.done": "{n}개 완료",
 	"downloads.bulkFix.failed": "{n}개를 바꾸지 못했습니다: {why}",
 	"downloads.dp.byHandPage": "작품 페이지의 릴리스",
-	"downloads.dp.keepCopy": "라이브러리 파일 유지"
+	"downloads.dp.keepCopy": "라이브러리 파일 유지",
+	"downloads.dp.packInLibrary": "No file in the download matched, and all {n} {many} are already in the library.",
+	"downloads.dp.keepPack": "Keep the library files",
+	"downloads.dp.askKeepPack": "Keep the files already in the library for these {n} {many}? HolyArrs stops looking for them; the download is not imported.",
+	"downloads.dp.keepPackYes": "Keep",
+	"downloads.dp.showEach": "Show the {many}",
+	"downloads.dp.hideEach": "Hide the {many}"
 }

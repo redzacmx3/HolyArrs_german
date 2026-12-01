@@ -1390,5 +1390,11 @@
 	"downloads.bulkFix.done": "Erledigt für {n}",
 	"downloads.bulkFix.failed": "{n} nicht geändert: {why}",
 	"downloads.dp.byHandPage": "Releases auf der Titelseite",
-	"downloads.dp.keepCopy": "Datei in der Bibliothek behalten"
+	"downloads.dp.keepCopy": "Datei in der Bibliothek behalten",
+	"downloads.dp.packInLibrary": "Keine Datei im Download passt, und alle {n} {many} sind schon in der Bibliothek.",
+	"downloads.dp.keepPack": "Dateien in der Bibliothek behalten",
+	"downloads.dp.askKeepPack": "Die Dateien in der Bibliothek für diese {n} {many} behalten? HolyArrs sucht dann nicht mehr nach ihnen, der Download wird nicht importiert.",
+	"downloads.dp.keepPackYes": "Behalten",
+	"downloads.dp.showEach": "{many} einzeln zeigen",
+	"downloads.dp.hideEach": "{many} ausblenden"
 }

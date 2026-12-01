@@ -1390,5 +1390,11 @@
 	"downloads.bulkFix.done": "{n} முடிந்தது",
 	"downloads.bulkFix.failed": "{n} மாற்ற முடியவில்லை: {why}",
 	"downloads.dp.byHandPage": "தலைப்புப் பக்கத்தில் வெளியீடுகள்",
-	"downloads.dp.keepCopy": "நூலகக் கோப்பை வைத்திரு"
+	"downloads.dp.keepCopy": "நூலகக் கோப்பை வைத்திரு",
+	"downloads.dp.packInLibrary": "No file in the download matched, and all {n} {many} are already in the library.",
+	"downloads.dp.keepPack": "Keep the library files",
+	"downloads.dp.askKeepPack": "Keep the files already in the library for these {n} {many}? HolyArrs stops looking for them; the download is not imported.",
+	"downloads.dp.keepPackYes": "Keep",
+	"downloads.dp.showEach": "Show the {many}",
+	"downloads.dp.hideEach": "Hide the {many}"
 }
