@@ -11,6 +11,7 @@ import (
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/webserver"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/library"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/mediafiles"
+	"github.com/HolyArrs/holyarrs/app/backend/internal/metadata"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/sources"
 )
 
@@ -99,6 +100,22 @@ func (v *EpisodeView) byOrder(it mediafiles.Item) {
 	}
 }
 
+// localNames reads the page-language names of the listed episodes of a
+// TMDB show, by its TMDB numbers (the Items' own, before an episode order).
+func (h *EpisodeHandlers) localNames(r *http.Request, t mediafiles.Title, its []mediafiles.Item) map[[2]int]string {
+	lang := titleTextLanguage(r, h.Metadata)
+	if lang == "" || t.MetadataSource != "tmdb" {
+		return nil
+	}
+	var seasons []int
+	for _, it := range its {
+		if it.Numbers.Season != nil {
+			seasons = append(seasons, *it.Numbers.Season)
+		}
+	}
+	return episodeNames(r.Context(), h.Metadata, t.TrustedTMDB(), lang, seasons)
+}
+
 // EpisodeHandlers serves a show's episodes.
 type EpisodeHandlers struct {
 	Store *database.Store
@@ -111,6 +128,9 @@ type EpisodeHandlers struct {
 	StateLabels map[mediafiles.SlotState]string
 	// Trim leaves out what only people who manage the Library may see.
 	Trim func(ctx context.Context, slots map[int64][]EpisodeSlot)
+	// Metadata reads episode names in the page's language; nil keeps the
+	// English record.
+	Metadata metadata.Provider
 }
 
 // Routes registers the episode routes.
@@ -201,9 +221,13 @@ func (h *EpisodeHandlers) listEpisodes(w http.ResponseWriter, r *http.Request) {
 		byItem[s.ItemID] = append(byItem[s.ItemID], es)
 	}
 	h.Trim(r.Context(), byItem)
+	names := h.localNames(r, t, its)
 	out := make([]EpisodeView, 0, len(its))
 	for _, it := range its {
 		v := EpisodeViewOf(it)
+		if names != nil && it.Numbers.Season != nil && it.Numbers.Episode != nil {
+			v.Name = localName(names, *it.Numbers.Season, *it.Numbers.Episode, v.Name)
+		}
 		if grouped {
 			v.byOrder(it)
 		}
