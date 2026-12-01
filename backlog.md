@@ -109,7 +109,7 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **Status:** done, [PR #34](https://github.com/redzacmx3/HolyArrs_german/pull/34) (2026-12-01)
 - **Problem:** with a German UI the Library episode list and History show English episode and show names (Percy Jackson), while Explore already shows German ones. The Library record stays English on purpose, for matching and file names.
 - **Fix:** the episode list and History lay TMDB's names in the page language over the answer (same season texts as Explore, cached). TMDB stand-ins like "Folge 5" keep the real English name.
-- **Upstream:** offer it (no upstream issue yet; draft in the project files).
+- **Upstream:** offered: issue [HolyArrs#1251](https://github.com/HolyArrs/HolyArrs/issues/1251), PR from branch `upstream-episode-names-language` (2026-12-01).
 
 ## Done
 
