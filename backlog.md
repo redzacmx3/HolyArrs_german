@@ -105,6 +105,12 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **Status:** open (2026-11-24)
 - **Upstream:** move fork code into a plugin (owner page with the advice and a Fix button that changes the Pick rules through `downloads.rules.change`), so the fork gets smaller.
 
+### 22. Episode names in the page's language (Library list and History)
+- **Status:** in progress, branch `episode-titles-language` (2026-12-01)
+- **Problem:** with a German UI the Library episode list and History show English episode and show names (Percy Jackson), while Explore already shows German ones. The Library record stays English on purpose, for matching and file names.
+- **Fix:** the episode list and History lay TMDB's names in the page language over the answer (same season texts as Explore, cached). TMDB stand-ins like "Folge 5" keep the real English name.
+- **Upstream:** offer it (no upstream issue yet; draft in the project files).
+
 ## Done
 
 ### 1. Filter list in "Release auswählen"
