@@ -6,7 +6,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
 	import { decisionName, groupDecisions, manyWords, whyWords, type DecisionGroup } from './downloaders.ts';
-	import { importAgainBeside, retryMinutes, decisionFix, packImportAgain, packKeepsLibrary, noMatchKind, reasonKind, reasonWords, refusedLine, type Fix } from './decision-fix.ts';
+	import { importAgainBeside, retryMinutes, decisionFix, packImportAgain, packKeepsLibrary, packTurnsDown, noMatchKind, reasonKind, reasonWords, refusedLine, type Fix } from './decision-fix.ts';
 	import { refreshDecisions } from './decisions.svelte.ts';
 	import { editionDecisionBody, ReleaseSheet } from '../mediafiles/index.ts';
 	import { to } from '../core/paths.ts';
@@ -292,12 +292,15 @@
 			{@const w = manyWords(d.kind)}
 			{@const again = packImportAgain(g.items)}
 			{@const keep = packKeepsLibrary(g.items)}
+			{@const turn = !keep && packTurnsDown(g.items)}
 			<div class="dec" data-testid="decision-pack">
-				<p class="line"><span class="why">{keep ? t('downloads.dp.packInLibrary', { n: g.items.length, many: w ? w.many : t('downloads.many.episodes') }) : packLine(g) + '.'}</span> <span class="sub">· {d.kind === 'artist' ? t('downloads.hp.album') : t('downloads.dp.seasonPack')} · {ago(d.since)}</span></p>
+				<p class="line"><span class="why">{keep ? t('downloads.dp.packInLibrary', { n: g.items.length, many: w ? w.many : t('downloads.many.episodes') }) : turn ? t('downloads.dp.packOtherEpisodes', { many: w ? w.many : t('downloads.many.episodes') }) : packLine(g) + '.'}</span> <span class="sub">· {d.kind === 'artist' ? t('downloads.hp.album') : t('downloads.dp.seasonPack')} · {ago(d.since)}</span></p>
 				<div class="acts">
 					{#if keep}
 						<Button size="sm" variant="primary" onclick={() => keepPack(d, g.items.length, g.key)} disabled={busy === g.key} busy={busy === g.key} title={t('downloads.bulkFix.keepHint')} data-testid="decision-pack-keep">{t('downloads.dp.keepPack')}</Button>
 						<Button size="sm" href={byHandHref(d)} data-testid="decision-pack-match">{t('downloads.dp.importByHand')}</Button>
+					{:else if turn}
+						<Button size="sm" variant="primary" onclick={() => act(d, 'turn_down', true, g.key)} disabled={busy === g.key} busy={busy === g.key} data-testid="decision-pack-turn-down">{t('downloads.dp.turnDownPack')}</Button>
 					{:else}
 						{#if again}
 							<Button size="sm" variant="primary" onclick={() => importAgain(d, g.key)} disabled={busy === g.key || g.items.some((x) => x.reading)} busy={busy === g.key} data-testid="decision-pack-fix">{t('downloads.act.importAgain')}</Button>
@@ -309,10 +312,10 @@
 					{@render whyBtn(g.key)}
 				</div>
 				{@render why(d, g.key)}
-				{#if keep}
+				{#if keep || turn}
 					<button class="whyb" type="button" aria-expanded={!!subsOpen[g.key]} onclick={() => (subsOpen[g.key] = !subsOpen[g.key])} data-testid="decision-pack-each">{t(subsOpen[g.key] ? 'downloads.dp.hideEach' : 'downloads.dp.showEach', { many: w?.many ?? '' })}</button>
 				{/if}
-				{#if !keep || subsOpen[g.key]}
+				{#if !(keep || turn) || subsOpen[g.key]}
 					<ul class="subs">
 						{#each g.items as x (x.slot_id)}<li>{@render one(x, `slot-${x.slot_id}`, true)}</li>{/each}
 					</ul>

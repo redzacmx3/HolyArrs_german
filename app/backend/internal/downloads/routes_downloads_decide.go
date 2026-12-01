@@ -101,18 +101,22 @@ func (a *Web) importDownload(w http.ResponseWriter, r *http.Request) {
 
 // DecisionView is one movie waiting for a person on Needs a decision.
 type DecisionView struct {
-	SlotID      int64     `json:"slot_id"`
-	TitleID     int64     `json:"title_id"`
-	Title       string    `json:"title"`
-	Year        *int      `json:"year,omitempty"`
-	Version     string    `json:"version"`
-	Versions    int       `json:"versions"` // how many Versions the Title has
-	Why         string    `json:"why"`      // ran_out, conflict, not_replaced, not_sent, link_refused, taken
-	Reason      string    `json:"reason"`
-	ReleaseID   *int64    `json:"release_id,omitempty"`
-	ReleaseName string    `json:"release_name,omitempty"`
-	HasCopy     bool      `json:"has_copy"`
-	Since       time.Time `json:"since"`
+	SlotID      int64  `json:"slot_id"`
+	TitleID     int64  `json:"title_id"`
+	Title       string `json:"title"`
+	Year        *int   `json:"year,omitempty"`
+	Version     string `json:"version"`
+	Versions    int    `json:"versions"` // how many Versions the Title has
+	Why         string `json:"why"`      // ran_out, conflict, not_replaced, not_sent, link_refused, taken
+	Reason      string `json:"reason"`
+	ReleaseID   *int64 `json:"release_id,omitempty"`
+	ReleaseName string `json:"release_name,omitempty"`
+	HasCopy     bool   `json:"has_copy"`
+	// CopyGoodEnough: the copy already there reaches the Pick rules' good
+	// enough, so keeping it is a fair way out (a copy without the wanted
+	// audio language is not).
+	CopyGoodEnough bool      `json:"copy_good_enough,omitempty"`
+	Since          time.Time `json:"since"`
 	// RetryAt is when the import is tried again on its own; absent when the
 	// card waits for a person.
 	RetryAt *time.Time `json:"retry_at,omitempty"`
@@ -148,7 +152,7 @@ func why(reason string) string {
 		// No Downloader takes the title's tags.
 		return "not_sent"
 	case strings.HasPrefix(reason, "nothing could be placed"), strings.Contains(reason, "import"),
-		strings.Contains(reason, "could not be placed"), strings.HasPrefix(reason, "nothing in the download could be matched"), strings.HasPrefix(reason, "no file in the download matched"),
+		strings.Contains(reason, "could not be placed"), strings.HasPrefix(reason, "nothing in the download could be matched"), strings.HasPrefix(reason, "no file in the download matched"), strings.HasPrefix(reason, "the download holds only other episodes"),
 		// The unpack reasons (importer/unpack.go): the import could not finish, Releases did not run out.
 		strings.Contains(reason, "RAR file"), strings.Contains(reason, "archive file"), strings.HasPrefix(reason, "Packed in "), strings.HasPrefix(reason, "Not enough free space to unpack"),
 		// The file was refused in place of the copy, or its edition was not settled (importer/upgrade.go, copyfacts.go).
@@ -160,7 +164,7 @@ func why(reason string) string {
 
 func (a *Web) decisions(ctx context.Context, slotID int64) ([]DecisionView, error) {
 	q := `SELECT s.id, t.id, t.name, t.year, v.label, (SELECT count(*) FROM versions v2 WHERE v2.title_id = t.id),
-		COALESCE(s.last_reason, ''), s.file_id IS NOT NULL, s.updated_at,
+		COALESCE(s.last_reason, ''), s.file_id IS NOT NULL, s.file_id IS NOT NULL AND s.good_enough, s.updated_at,
 		(SELECT d.release_id FROM downloads d WHERE EXISTS (SELECT 1 FROM json_each(d.slot_ids) WHERE value = s.id) ORDER BY d.id DESC LIMIT 1),
 		t.kind, (SELECT d.id FROM downloads d WHERE EXISTS (SELECT 1 FROM json_each(d.slot_ids) WHERE value = s.id) ORDER BY d.id DESC LIMIT 1)
 		FROM slots s JOIN items i ON i.id = s.item_id JOIN titles t ON t.id = i.title_id JOIN versions v ON v.id = s.version_id
@@ -180,7 +184,7 @@ func (a *Web) decisions(ctx context.Context, slotID int64) ([]DecisionView, erro
 		var dv DecisionView
 		var year, rel, dl sql.NullInt64
 		var since string
-		if err := rows.Scan(&dv.SlotID, &dv.TitleID, &dv.Title, &year, &dv.Version, &dv.Versions, &dv.Reason, &dv.HasCopy, &since, &rel, &dv.Kind, &dl); err != nil {
+		if err := rows.Scan(&dv.SlotID, &dv.TitleID, &dv.Title, &year, &dv.Version, &dv.Versions, &dv.Reason, &dv.HasCopy, &dv.CopyGoodEnough, &since, &rel, &dv.Kind, &dl); err != nil {
 			return nil, err
 		}
 		if dl.Valid {

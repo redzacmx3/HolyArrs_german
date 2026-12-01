@@ -131,6 +131,8 @@ const handLines = { 'Because you have {name}': 'suggest',
 	'no file in the download matched this movie; match the files by hand': 'importer',
 	'no file in the download matched an episode; match the files by hand': 'importer',
 	'no file in the download matched a track; match the files by hand': 'importer',
+	// other_episodes_only.go OtherEpisodesWhy: a pack that holds only episodes it was not grabbed for.
+	'the download holds only other episodes, none it was grabbed for; turn it down and search again': 'importer',
 	// place_why.go SlowReadWhy: Import again read the download folder for too long.
 	'reading the download folder took too long; try again': 'importer',
 	// fake.go: why a file looks like a fake; a slot holds a size, a file type or a resolution.

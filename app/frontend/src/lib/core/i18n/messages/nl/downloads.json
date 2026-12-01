@@ -1396,5 +1396,8 @@
 	"downloads.dp.askKeepPack": "Keep the files already in the library for these {n} {many}? HolyArrs stops looking for them; the download is not imported.",
 	"downloads.dp.keepPackYes": "Keep",
 	"downloads.dp.showEach": "Show the {many}",
-	"downloads.dp.hideEach": "Hide the {many}"
+	"downloads.dp.hideEach": "Hide the {many}",
+	"downloads.short.otherEpisodes": "Wrong episodes in the pack",
+	"downloads.dp.packOtherEpisodes": "The download holds only other {many}, none of those it was grabbed for.",
+	"downloads.dp.turnDownPack": "Turn the pack down and search again"
 }

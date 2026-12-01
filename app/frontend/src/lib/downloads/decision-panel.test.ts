@@ -72,6 +72,8 @@ describe('decision panel', () => {
 		expect(pack).toMatch(/\{#if keep\}\s*<Button[^>]*variant="primary"[^>]*onclick=\{\(\) => keepPack\(/);
 		const fn = src.split('async function keepPack')[1]?.split('\n\t}\n')[0] ?? '';
 		expect(fn).toContain("{ action: 'stop', pack: true }");
-		expect(src).toContain('{#if !keep || subsOpen[g.key]}');
+		expect(src).toContain('{#if !(keep || turn) || subsOpen[g.key]}');
+		// A pack of other episodes leads with turning it down and searching again.
+		expect(pack).toMatch(/\{:else if turn\}\s*<Button[^>]*variant="primary"[^>]*onclick=\{\(\) => act\(d, 'turn_down', true, g\.key\)\}/);
 	});
 });

@@ -2523,5 +2523,6 @@
 	"server.sources.not-every-episode-would-gain-settings": "not every episode would gain: {list} (Settings > Search > Season packs: A season pack is taken when every episode in it would be new or better)",
 	"server.sources.this-season-pack-is-already-being": "this season pack is already being fetched a few episodes at a time",
 	"server.sources.turned-down-before-for-not-used": "turned down before for {episodes}; not used for those",
-	"server.sources.turned-down": "turned down: {why}"
+	"server.sources.turned-down": "turned down: {why}",
+	"server.importer.the-download-holds-only-other-episodes": "the download holds only other episodes, none it was grabbed for; turn it down and search again"
 }

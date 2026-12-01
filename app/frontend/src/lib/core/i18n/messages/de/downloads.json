@@ -1396,5 +1396,8 @@
 	"downloads.dp.askKeepPack": "Die Dateien in der Bibliothek für diese {n} {many} behalten? HolyArrs sucht dann nicht mehr nach ihnen, der Download wird nicht importiert.",
 	"downloads.dp.keepPackYes": "Behalten",
 	"downloads.dp.showEach": "{many} einzeln zeigen",
-	"downloads.dp.hideEach": "{many} ausblenden"
+	"downloads.dp.hideEach": "{many} ausblenden",
+	"downloads.short.otherEpisodes": "Falsche Folgen im Paket",
+	"downloads.dp.packOtherEpisodes": "Der Download enthält nur andere {many}, keine der gesuchten.",
+	"downloads.dp.turnDownPack": "Paket ablehnen und neu suchen"
 }
