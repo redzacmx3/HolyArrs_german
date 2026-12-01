@@ -4,12 +4,13 @@ run-name: Test image ${{ github.ref_name }}
 # Builds a Docker image of this fork and pushes it to the GitHub Container
 # Registry (ghcr.io/<owner>/holyarrs_german), so a branch can be tried on a
 # NAS before it is merged. Needs no secrets: GITHUB_TOKEN may push packages.
-# Starts on a push to main or german-* branches, or by hand.
+# Starts on a push to german-* branches, or by hand. main (the :main image
+# Thomas runs) builds only by hand (Actions > Run workflow, branch main), so
+# several merges go out as one image and doc-only merges build nothing.
 
 on:
   push:
     branches:
-      - main
       - 'german-*'
   workflow_dispatch:
 
