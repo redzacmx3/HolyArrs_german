@@ -25,7 +25,7 @@ Damit der Lauf auch geänderte Upstream-Workflows pushen kann und die Checks auf
 
 ## Deutsch fest eingebaut
 
-Ab HolyArrs 1.3.0 ist nur Englisch im Programm, alle anderen Sprachen lädt der Server als signierte Pakete vom Upstream. Ein Paket passt nur zu genau der Schlüsselliste, aus der es gebaut wurde; der Fork hat eigene Texte, also würde das deutsche Paket nie passen und alles bliebe Englisch. Darum ist Deutsch im Fork fest eingebaut: `app/frontend/src/lib/core/i18n/built-in.ts` (Frontend) und `app/backend/internal/plugins/languages_fork.go` (der Server meldet Deutsch als eingebaut und lädt dafür nie ein Paket). Neue Texte also wie bisher in `messages/de/*.json` pflegen.
+Ab HolyArrs 1.3.0 ist nur Englisch im Programm, alle anderen Sprachen lädt der Server als signierte Pakete vom Upstream. Bis 1.3.14 passte ein Paket nur zu genau der Schlüsselliste, aus der es gebaut wurde, also wäre im Fork alles Englisch geblieben. Ab 1.3.15 nennen die Pakete ihre Schlüssel und passen auch zu anderen Builds; die eigenen Texte des Forks fehlen darin aber und blieben Englisch. Darum bleibt Deutsch im Fork fest eingebaut: `builtInWords` in `app/frontend/src/lib/core/i18n/i18n.svelte.ts` (Frontend; eine eigene Datei ginge über die 40-Dateien-Grenze von `lib/core`) und `app/backend/internal/plugins/languages_fork.go` (der Server meldet Deutsch als eingebaut und lädt dafür nie ein Paket). Neue Texte also wie bisher in `messages/de/*.json` pflegen.
 
 ## Migrationen
 

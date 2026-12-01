@@ -71,21 +71,14 @@ func TestNoMigrationRunsTwice(t *testing.T) {
 	}
 }
 
-// The 1.3.6 sync moved the fork's migrations from 0160-0164 behind
-// upstream's new 0160-0162. A database made with the 1.3.0 fork layout runs
-// upstream's three and none of the fork's again, and a new database keeps
-// the size_per_minute trait kind although own_trait_language now runs after
-// own_trait_per_minute.
-func TestFork136Renumbering(t *testing.T) {
+// forkLayout opens a database made from upstream's migrations up to below
+// and the fork's own migrations under the names they had then, then opens
+// it again with today's migrations.
+func forkLayout(t *testing.T, below int, then map[string]string) *Store {
+	t.Helper()
 	all := upTo(t, 1<<30).(fstest.MapFS)
-	old := upTo(t, 159).(fstest.MapFS)
-	for oldName, now := range map[string]string{
-		"0160_own_trait_language.sql":   "0165_own_trait_language.sql",
-		"0161_library_upkeep.sql":       "0166_library_upkeep.sql",
-		"0162_pick_wishes.sql":          "0167_pick_wishes.sql",
-		"0163_release_numbers.sql":      "0163_release_numbers.sql",
-		"0164_own_trait_per_minute.sql": "0164_own_trait_per_minute.sql",
-	} {
+	old := upTo(t, below).(fstest.MapFS)
+	for oldName, now := range then {
 		f, ok := all[now]
 		if !ok {
 			t.Fatalf("no %s", now)
@@ -102,10 +95,39 @@ func TestFork136Renumbering(t *testing.T) {
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	defer s.Close()
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
+
+// countRecords counts the schema_migrations records with these names.
+func countRecords(t *testing.T, s *Store, names ...string) int {
+	t.Helper()
+	q := `SELECT count(*) FROM schema_migrations WHERE name IN ('` + strings.Join(names, `', '`) + `')`
 	var n int
-	if err := s.Read().QueryRow(`SELECT count(*) FROM schema_migrations WHERE name IN ('0160_plugin_download_types.sql', '0161_sdr_4k_presets.sql', '0162_lidarr_side_keys.sql', '0165_own_trait_language.sql', '0166_library_upkeep.sql', '0167_pick_wishes.sql')`).Scan(&n); err != nil || n != 6 {
-		t.Fatalf("records %d %v", n, err)
+	if err := s.Read().QueryRow(q).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// The 1.3.6 sync moved the fork's migrations from 0160-0164 behind
+// upstream's new 0160-0162, and the 1.3.15 sync moved them again to
+// 0171-0175. A database made with the 1.3.0 fork layout runs upstream's
+// new migrations and none of the fork's again, and a new database keeps
+// the size_per_minute trait kind although own_trait_language now runs after
+// own_trait_per_minute.
+func TestFork136Renumbering(t *testing.T) {
+	s := forkLayout(t, 159, map[string]string{
+		"0160_own_trait_language.sql":   "0173_own_trait_language.sql",
+		"0161_library_upkeep.sql":       "0174_library_upkeep.sql",
+		"0162_pick_wishes.sql":          "0175_pick_wishes.sql",
+		"0163_release_numbers.sql":      "0171_release_numbers.sql",
+		"0164_own_trait_per_minute.sql": "0172_own_trait_per_minute.sql",
+	})
+	if n := countRecords(t, s, "0160_plugin_download_types.sql", "0161_sdr_4k_presets.sql", "0162_lidarr_side_keys.sql",
+		"0163_subtitle_transcribed.sql", "0171_release_numbers.sql", "0172_own_trait_per_minute.sql",
+		"0173_own_trait_language.sql", "0174_library_upkeep.sql", "0175_pick_wishes.sql"); n != 9 {
+		t.Fatalf("records %d", n)
 	}
 
 	fresh, err := Open(t.TempDir(), Options{})
@@ -116,5 +138,28 @@ func TestFork136Renumbering(t *testing.T) {
 	var ddl string
 	if err := fresh.Read().QueryRow(`SELECT sql FROM sqlite_master WHERE name = 'own_traits'`).Scan(&ddl); err != nil || !strings.Contains(ddl, "'size_per_minute'") || !strings.Contains(ddl, "'language'") {
 		t.Fatalf("own_traits on a new database: %v %s", err, ddl)
+	}
+}
+
+// The 1.3.15 sync moved the fork's migrations from 0163-0167 behind
+// upstream's new 0163-0170. A database made with the 1.3.6 fork layout runs
+// upstream's eight and none of the fork's again.
+func TestFork1315Renumbering(t *testing.T) {
+	s := forkLayout(t, 162, map[string]string{
+		"0163_release_numbers.sql":      "0171_release_numbers.sql",
+		"0164_own_trait_per_minute.sql": "0172_own_trait_per_minute.sql",
+		"0165_own_trait_language.sql":   "0173_own_trait_language.sql",
+		"0166_library_upkeep.sql":       "0174_library_upkeep.sql",
+		"0167_pick_wishes.sql":          "0175_pick_wishes.sql",
+	})
+	if n := countRecords(t, s, "0163_subtitle_transcribed.sql", "0164_after_import_type_categories.sql", "0165_slot_keep_up_to_date.sql",
+		"0166_user_opens_on.sql", "0167_ask_four_k.sql", "0168_media_server_owned.sql", "0169_invite_media_account.sql",
+		"0170_close_removed_downloader_downloads.sql", "0171_release_numbers.sql", "0172_own_trait_per_minute.sql",
+		"0173_own_trait_language.sql", "0174_library_upkeep.sql", "0175_pick_wishes.sql"); n != 13 {
+		t.Fatalf("records %d", n)
+	}
+	var v int
+	if err := s.Read().QueryRow(`SELECT count(*) FROM schema_migrations WHERE version BETWEEN 163 AND 175`).Scan(&v); err != nil || v != 13 {
+		t.Fatalf("versions %d %v", v, err)
 	}
 }
