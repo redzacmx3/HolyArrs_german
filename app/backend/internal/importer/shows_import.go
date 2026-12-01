@@ -260,7 +260,7 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 		why, err := fakes.fakeFileOf(plan[i].SourceFile, music, max(minutes, 0), relName)
 		if err != nil {
 			plan[i].Method, plan[i].TargetPath = "refuse", ""
-			plan[i].Why = append(plan[i].Why, unreadable(err))
+			plan[i].Why = append(plan[i].Why, unreadable(plan[i].SourceFile, err))
 			continue
 		}
 		if why == "" {
@@ -531,7 +531,9 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 	if gone {
 		markGone(imp.Result)
 	}
-	kept := func(ss *showSlot) bool { return ver.KeepUpToDate && ss.it.KeepUpToDate && ti.KeepUpToDate }
+	kept := func(ss *showSlot) bool {
+		return ti.KeepUpToDate && mediafiles.SlotKept(ss.sl, ss.it.KeepUpToDate, ver.KeepUpToDate)
+	}
 	placed, failed := 0, 0
 	for _, r := range imp.Result {
 		switch r.Outcome {
@@ -550,8 +552,7 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 				continue
 			}
 			for _, f := range fs {
-				// A copy that kept some of its episodes stays in place
-				// and holds just those.
+				// A copy that kept some of its episodes stays in place and holds just those.
 				if !wholePlaced(f) {
 					rest := notIn(f.SlotIDs, placedSlot)
 					if _, err := tx.Exec("UPDATE files SET slot_ids = ?, updated_at = ?, updated_by = ? WHERE id = ?",
@@ -725,21 +726,7 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 	}
 	titleID, dlID := ti.ID, d.ID
 	group := "download:" + strconv.FormatInt(d.ID, 10)
-	for _, id := range d.SlotIDs {
-		ss := slots[id]
-		if ss.live && ss.to != "" {
-			im.publish("slot", map[string]any{"id": id, "state": ss.to, "reason": ss.reason})
-		}
-		if ss.outcome == "lied" || ss.outcome == "missing" {
-			slotID := id
-			e := &domain.Event{Actor: by, Kind: "import_rejected", TitleID: &titleID, SlotID: &slotID, DownloadID: &dlID,
-				Summary: "Import rejected for " + refLabel(ss.it) + ": " + ss.reason,
-				Data:    map[string]any{"import_id": imp.ID, "release_id": d.ReleaseID, "reason": ss.reason}, GroupKey: "slot:" + strconv.FormatInt(id, 10)}
-			if im.Store.AddEvent(ctx, e) == nil {
-				im.publish("event", e)
-			}
-		}
-	}
+	im.publishSlotOutcomes(ctx, d, slots, imp.ID, titleID, by)
 	summary, placedIDs := showImportSummary(imp.State, placed, unpackWhy, d.SlotIDs, slots)
 	e := &domain.Event{Actor: by, Kind: "import_" + imp.State, TitleID: &titleID, SlotID: &firstSlot, DownloadID: &dlID, Summary: summary,
 		Data: map[string]any{"import_id": imp.ID, "result": imp.Result, "from": imp.FromPath, "paths": planPaths(imp.Plan), "slot_ids": d.SlotIDs,
@@ -772,6 +759,13 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 	}
 	if imp.State == "done" && !dryRun && im.OnImported != nil {
 		im.OnImported(ctx, d.ID)
+	}
+	// Nothing of the download was placed and every slot refused it: it may
+	// leave its Downloader (a placed file or a pack still arriving keeps it).
+	// Only a refusal on quality counts: an episode the download did not seem
+	// to hold may be there under an odd name, for an import by hand.
+	if imp.State == "rejected" && !dryRun && len(waiting) == 0 && !anyMissing(d.SlotIDs, slots) && im.OnDownloadRejected != nil {
+		im.OnDownloadRejected(ctx, d.ID)
 	}
 	if im.OnRejected != nil {
 		for _, id := range lookAgain {

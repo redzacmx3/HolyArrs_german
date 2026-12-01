@@ -224,6 +224,7 @@ GET /api/v1/plugin-hooks/metadata auth=owner scope=admin assurance=false part=co
 GET /api/v1/plugin-hooks/pages auth=owner scope=admin assurance=false part=core
 GET /api/v1/plugin-hooks/releases auth=owner scope=admin assurance=false part=core
 GET /api/v1/plugin-hooks/sections auth=owner scope=admin assurance=false part=core
+GET /api/v1/plugin-hooks/subtitles auth=owner scope=admin assurance=false part=core
 GET /api/v1/plugin-hooks/tools auth=owner scope=admin assurance=false part=core
 GET /api/v1/plugin-hooks/users auth=owner scope=admin assurance=false part=core
 GET /api/v1/plugin-images/{path...} auth=owner scope=admin assurance=false part=core
@@ -296,6 +297,7 @@ GET /api/v1/titles/{id}/albums auth=signed_in scope=read assurance=false part=mu
 GET /api/v1/titles/{id}/copies auth=manage_library scope=read assurance=false part=title
 GET /api/v1/titles/{id}/episode-groups auth=manage_library scope=read assurance=false part=shows
 GET /api/v1/titles/{id}/episodes auth=signed_in scope=read assurance=false part=shows
+GET /api/v1/titles/{id}/files/{fid}/save auth=save_files scope=read assurance=false part=title
 GET /api/v1/titles/{id}/follow auth=signed_in scope=read assurance=false part=wishlist
 GET /api/v1/titles/{id}/leftovers auth=manage_library scope=read assurance=false part=title
 GET /api/v1/titles/{id}/people auth=signed_in scope=read assurance=false part=title
@@ -315,6 +317,7 @@ GET /api/v1/trash/profiles auth=settings scope=admin assurance=false part=media
 GET /api/v1/turned-down auth=manage_library scope=read assurance=false part=media
 GET /api/v1/upkeep auth=manage_library scope=read assurance=false part=media
 GET /api/v1/users auth=users scope=admin assurance=false part=core
+GET /api/v1/users/invite-media auth=owner scope=admin assurance=false part=core
 GET /api/v1/users/invites auth=users scope=admin assurance=false part=core
 GET /api/v1/users/media-accounts auth=owner scope=admin assurance=false part=core
 GET /api/v1/users/{id}/avatar auth=signed_in scope=read assurance=false part=core
@@ -558,6 +561,7 @@ POST /api/v1/plugin-hooks/pages auth=owner scope=admin assurance=false part=core
 POST /api/v1/plugin-hooks/releases auth=owner scope=admin assurance=false part=core
 POST /api/v1/plugin-hooks/sections auth=owner scope=admin assurance=false part=core
 POST /api/v1/plugin-hooks/stream auth=owner scope=admin assurance=false part=core
+POST /api/v1/plugin-hooks/subtitles auth=owner scope=admin assurance=false part=core
 POST /api/v1/plugin-hooks/tools auth=owner scope=admin assurance=false part=core
 POST /api/v1/plugin-pages/{plugin}/call auth=owner scope=admin assurance=false part=core
 POST /api/v1/plugin-pages/{plugin}/play auth=owner scope=admin assurance=false part=core
@@ -577,6 +581,7 @@ POST /api/v1/releases/name-check auth=manage_library scope=write assurance=false
 POST /api/v1/releases/{id}/choose auth=manage_library scope=write assurance=false part=media
 POST /api/v1/releases/{id}/turn-down auth=manage_library scope=write assurance=false part=media
 POST /api/v1/rename auth=manage_library scope=write assurance=false part=media
+POST /api/v1/rename/preview auth=manage_library scope=write assurance=false part=media
 POST /api/v1/reports auth=signed_in scope=write assurance=false part=core
 POST /api/v1/reports/{id}/fix auth=manage_library scope=write assurance=false part=core
 POST /api/v1/reports/{id}/reopen auth=manage_library scope=write assurance=false part=core
@@ -678,11 +683,13 @@ PUT /api/v1/library-folders/{id} auth=settings scope=write assurance=false part=
 PUT /api/v1/library-folders/{id}/path auth=settings scope=write assurance=false part=core
 PUT /api/v1/media-servers/{id} auth=settings scope=write assurance=false part=core
 PUT /api/v1/media-servers/{id}/libraries auth=settings scope=write assurance=false part=core
+PUT /api/v1/media-servers/{id}/owned auth=settings scope=write assurance=false part=core
 PUT /api/v1/metadata/album/{mbid}/follow auth=signed_in scope=write assurance=false part=music
 PUT /api/v1/metadata/movie/{tmdb_id}/follow auth=signed_in scope=write assurance=false part=wishlist
 PUT /api/v1/metadata/show/{tmdb_id}/follow auth=signed_in scope=write assurance=false part=wishlist
 PUT /api/v1/my/alerts auth=signed_in scope=write assurance=false part=core
 PUT /api/v1/my/language auth=signed_in scope=write assurance=false part=core
+PUT /api/v1/my/opens-on auth=signed_in scope=write assurance=false part=core
 PUT /api/v1/my/plex-watchlist auth=signed_in scope=write assurance=false part=wishlist
 PUT /api/v1/my/profile auth=signed_in scope=write assurance=false part=core
 PUT /api/v1/my/views auth=signed_in scope=write assurance=false part=core

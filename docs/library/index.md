@@ -17,6 +17,7 @@ Set up the folders, subtitles, audio and media server links that decide how your
 | [Protected copies](protected-copies.md) | Keep a file safe from replacement |
 | [Language and quality](language-quality.md) | Change the language and resolution for every movie or show, a title, a season or an episode |
 | [Upkeep](upkeep.md) | Remove movies nobody watched or with no file, automatically or by suggestion |
+| [Save to device](save-to-device.md) | Save a movie or episode file to the device you are using |
 | [Codecs and inspection](codecs-inspection.md) | What HolyArrs reads from each file |
 | [Media servers](media-servers.md) | Link Jellyfin, Plex or Emby and map paths between containers |
 | [Metadata](metadata.md) | Where names, dates and posters come from, and what your install sends |

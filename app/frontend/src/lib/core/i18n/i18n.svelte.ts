@@ -1,7 +1,6 @@
 // The app's words in the person's language. English ships in the bundle; the others are signed language packs the server
 // installs (GET /api/v1/languages/<code>/pack), loaded when picked. Any missing line, or a pack not installed yet, shows English.
 import { to } from '#lib/core/paths.ts';
-import { builtInWords } from './built-in.ts';
 
 export type Locale =
 	| 'en' | 'es' | 'pt-br' | 'pt-pt' | 'fr' | 'de' | 'it' | 'nl' | 'sv' | 'nb' | 'da' | 'fi' | 'ru' | 'uk' | 'pl' | 'cs' | 'hu' | 'ro' | 'el'
@@ -62,6 +61,15 @@ const RTL = new Set<Locale>(['ar', 'he', 'fa']);
 type Words = Record<string, string>;
 // One file per module per language (messages/<lang>/<module>.json), so the words sit beside each other but never collide.
 const en: Words = merge(import.meta.glob<{ default: Words }>('./messages/en/*.json', { eager: true }));
+
+// Fork: German ships in the build, with the fork's own lines. A pack from
+// upstream would leave those lines in English, so German never loads one.
+const de: Words = merge(import.meta.glob<{ default: Words }>('./messages/de/*.json', { eager: true }));
+
+/** The built-in words of a language other than English (lines it lacks in English), or null when it comes as a pack. */
+export function builtInWords(code: string, base: Words): Words | null {
+	return code === 'de' ? { ...base, ...de } : null;
+}
 // Each other language is one pack (scripts/pack-lang.mjs): only the lines, in sorted English key order. fit names the key list this build's packs must match.
 const fit = (Object.values(import.meta.glob<{ fit: string }>('./packs/fit.json', { eager: true, import: 'default' }))[0] ?? { fit: '' }).fit;
 const ORDER = Object.keys(en).sort();
@@ -73,7 +81,7 @@ export const lang = $state<{ value: Locale; choice: LocaleChoice; words: Record<
 });
 
 /** A language asked for whose pack is not installed on the server yet (it shows in English meanwhile); null when none. */
-export const langPack = $state<{ missing: Locale | null }>({ missing: null });
+export const langPack = $state<{ missing: Locale | null; stale: Locale | null }>({ missing: null, stale: null });
 
 /** The line for `key` in the current language, with {name} filled from `vars`. */
 export function t(key: string, vars?: Record<string, string | number>): string {
@@ -171,12 +179,17 @@ async function use(l: Locale): Promise<void> {
 	want = l;
 	let words: Record<string, string> = en;
 	if (l !== 'en') {
-		const got = builtInWords(l, en) ?? (await readPack(to(`/api/v1/languages/${l}/pack`)));
+		let stale = false;
+		const got = builtInWords(l, en) ?? (await readPack(to(`/api/v1/languages/${l}/pack`), () => (stale = true)));
 		if (want !== l) return;
 		langPack.missing = got ? null : l;
+		langPack.stale = stale ? l : null;
 		if (got) words = got;
 		else l = 'en';
-	} else langPack.missing = null;
+	} else {
+		langPack.missing = null;
+		langPack.stale = null;
+	}
 	lang.value = l;
 	lang.words = words;
 	if (typeof document !== 'undefined') {
@@ -186,17 +199,24 @@ async function use(l: Locale): Promise<void> {
 }
 
 /** One language's words from its pack (lines it lacks in English); null when the pack is not installed or doesn't fit this build. */
-export async function readPack(url: string | undefined): Promise<Words | null> {
+export async function readPack(url: string | undefined, onStale?: () => void): Promise<Words | null> {
 	try {
 		if (!url) return null;
 		const res = await fetch(url);
 		if (!res.ok) return null;
-		const p = (await res.json()) as { fit: string; values: (string | null)[] };
-		if (p.fit !== fit || !Array.isArray(p.values) || p.values.length !== ORDER.length) return null;
+		const p = (await res.json()) as { fit: string; keys?: string[]; values: (string | null)[] };
+		// A pack that names its keys fits any build: it fills the lines both know and the rest stay English. One without
+		// keys is positional and only fits the key list it was built from.
+		const named = Array.isArray(p.keys) && Array.isArray(p.values) && p.keys.length === p.values.length;
+		if (!named && (p.fit !== fit || !Array.isArray(p.values) || p.values.length !== ORDER.length)) {
+			onStale?.();
+			return null;
+		}
 		const got: Words = {};
-		ORDER.forEach((k, i) => {
+		const keys = named ? p.keys! : ORDER;
+		keys.forEach((k, i) => {
 			const v = p.values[i];
-			if (typeof v === 'string') got[k] = v;
+			if (typeof v === 'string' && k in en) got[k] = v;
 		});
 		return { ...en, ...got };
 	} catch {

@@ -108,11 +108,13 @@ ads
 adult
 advanced
 after
+after_import_per_type
 after_seeding
 age
 ageHours
 ageMinutes
 age_seconds
+agree
 ai
 ai_translated
 airDate
@@ -177,6 +179,7 @@ anime
 anime_library_folder_id
 anime_pattern
 answered
+answers
 apiKey
 api_compat
 api_key
@@ -344,6 +347,9 @@ cat
 categories
 category
 category_after_import
+category_after_import_movies
+category_after_import_music
+category_after_import_shows
 category_movies
 category_music
 category_shows
@@ -360,6 +366,7 @@ characters
 chart_rank
 chart_region
 chat_id
+check
 check_on
 checked
 checked_at
@@ -522,6 +529,7 @@ digital_date
 dir
 directors
 disabled_reason
+disagree
 disambiguation
 disc
 disc_count
@@ -807,6 +815,7 @@ good_enough_points
 good_enough_to
 grab_spacing_seconds
 grabs
+grabs_30d
 grabs_per_window
 grant_types
 grants
@@ -884,6 +893,7 @@ i
 icon
 icon_url
 id
+id_files
 ids
 ignore_picture_tracks
 illegal
@@ -1009,6 +1019,7 @@ last_checked
 last_error
 last_failure
 last_good
+last_grab
 last_history_update
 last_job
 last_job_ended
@@ -1027,6 +1038,7 @@ last_skip
 last_success
 last_sync
 last_synced_at
+last_took_s
 last_tried_at
 last_updated
 last_used_at
@@ -1049,6 +1061,7 @@ length_min
 length_ms
 level
 lib
+libraries
 library
 library_folder_id
 library_folders
@@ -1136,7 +1149,9 @@ me
 media
 mediaInfo
 mediaServerType
+media_libraries
 media_server
+media_server_name
 media_type
 mediatype
 meets_version
@@ -1307,6 +1322,7 @@ next_run
 next_search
 next_try
 next_try_at
+no_caps
 no_downloader
 no_file
 no_file_lock
@@ -1369,6 +1385,7 @@ op
 openSubsonicExtensions
 open_files
 opens
+opens_on
 opensubtitles
 options
 order
@@ -1404,6 +1421,7 @@ overviewTranslations
 own_keys_note
 own_only
 owned
+owned_on
 owned_titles
 owner
 owner_active
@@ -1787,6 +1805,7 @@ season_count
 season_folder_pattern
 season_folders
 season_number
+season_numbers
 season_pack_prefer
 season_pack_upgrade
 season_title
@@ -1882,6 +1901,7 @@ similar
 since
 site
 site_agent
+site_forced
 site_format
 site_hi
 site_id
@@ -2289,6 +2309,7 @@ w
 wait_days
 wait_minutes_torrent
 wait_minutes_usenet
+wait_since
 waiting
 want
 wanted
