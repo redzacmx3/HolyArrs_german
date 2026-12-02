@@ -2523,5 +2523,6 @@
 	"server.sources.not-better-than-the-copies-in": "nicht besser als die vorhandenen Kopien des Gesuchten",
 	"server.sources.this-season-pack-is-already-being": "dieses Staffelpaket wird schon in Teilen geholt",
 	"server.sources.a-season-pack-it-is-taken": "ein Staffelpaket; es wird für die frühesten gesuchten Folgen genommen, und diese ist nicht dabei",
-	"server.sources.turned-down": "abgewiesen: {why}"
+	"server.sources.turned-down": "abgewiesen: {why}",
+	"server.importer.the-download-holds-only-other-episodes": "der Download enthält nur andere Folgen, keine der gesuchten; lehne ihn ab und suche neu"
 }

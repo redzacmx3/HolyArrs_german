@@ -2523,5 +2523,6 @@
 	"server.sources.not-better-than-the-copies-in": "not better than the copies in place of what was searched for",
 	"server.sources.this-season-pack-is-already-being": "this season pack is already being fetched a few episodes at a time",
 	"server.sources.a-season-pack-it-is-taken": "a season pack; it is taken for its earliest wanted episodes, and this one is not among them",
-	"server.sources.turned-down": "turned down: {why}"
+	"server.sources.turned-down": "turned down: {why}",
+	"server.importer.the-download-holds-only-other-episodes": "the download holds only other episodes, none it was grabbed for; turn it down and search again"
 }

@@ -64,6 +64,9 @@ func (im *Importer) nothingMatched(dr domain.Downloader, files []domain.SeenFile
 	if music {
 		return noTrackWhy
 	}
+	if onlyOtherEpisodes(plan) {
+		return OtherEpisodesWhy
+	}
 	return noEpisodeWhy
 }
 

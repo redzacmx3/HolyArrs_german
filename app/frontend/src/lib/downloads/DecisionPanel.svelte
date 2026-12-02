@@ -6,7 +6,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
 	import { decisionName, groupDecisions, manyWords, whyWords, type DecisionGroup } from './downloaders.ts';
-	import { importAgainBeside, retryMinutes, decisionFix, packImportAgain, noMatchKind, reasonKind, reasonWords, refusedLine, type Fix } from './decision-fix.ts';
+	import { importAgainBeside, retryMinutes, decisionFix, packImportAgain, packKeepsLibrary, packTurnsDown, noMatchKind, reasonKind, reasonWords, refusedLine, type Fix } from './decision-fix.ts';
 	import { refreshDecisions } from './decisions.svelte.ts';
 	import { editionDecisionBody, ReleaseSheet } from '../mediafiles/index.ts';
 	import { to } from '../core/paths.ts';
@@ -122,6 +122,23 @@
 			busy = '';
 		}
 	}
+	// Keep the library files for the whole pack: no file of the download matched, and every episode already has a copy.
+	async function keepPack(d: Decision, n: number, key: string) {
+		const w = manyWords(d.kind);
+		if (!(await askSure(t('downloads.dp.askKeepPack', { n, many: w?.many ?? '' }), { yes: t('downloads.dp.keepPackYes') }))) return;
+		busy = key;
+		try {
+			await api.post(`/needs-decision/${d.slot_id}/decide`, { action: 'stop', pack: true });
+			toasts.push(t('downloads.bulkFix.done', { n }), 'ok', { body: t('downloads.bulkFix.keepHint') });
+			await refreshDecisions();
+			ondone?.();
+		} catch (e) {
+			toasts.push(t('downloads.dp.saveFailed'), 'fail', { body: message(e) });
+		} finally {
+			busy = '';
+		}
+	}
+	let subsOpen = $state<Record<string, boolean>>({});
 	// Set edition only for an edition refusal; a file refused in place of the copy points to another Version.
 	function reasonLine(d: Decision): string {
 		if (d.reading) return t('downloads.dp.readingFolder');
@@ -274,21 +291,35 @@
 		{#if g.pack}
 			{@const w = manyWords(d.kind)}
 			{@const again = packImportAgain(g.items)}
+			{@const keep = packKeepsLibrary(g.items)}
+			{@const turn = !keep && packTurnsDown(g.items)}
 			<div class="dec" data-testid="decision-pack">
-				<p class="line"><span class="why">{packLine(g)}.</span> <span class="sub">· {d.kind === 'artist' ? t('downloads.hp.album') : t('downloads.dp.seasonPack')} · {ago(d.since)}</span></p>
+				<p class="line"><span class="why">{keep ? t('downloads.dp.packInLibrary', { n: g.items.length, many: w ? w.many : t('downloads.many.episodes') }) : turn ? t('downloads.dp.packOtherEpisodes', { many: w ? w.many : t('downloads.many.episodes') }) : packLine(g) + '.'}</span> <span class="sub">· {d.kind === 'artist' ? t('downloads.hp.album') : t('downloads.dp.seasonPack')} · {ago(d.since)}</span></p>
 				<div class="acts">
-					{#if again}
-						<Button size="sm" variant="primary" onclick={() => importAgain(d, g.key)} disabled={busy === g.key || g.items.some((x) => x.reading)} busy={busy === g.key} data-testid="decision-pack-fix">{t('downloads.act.importAgain')}</Button>
+					{#if keep}
+						<Button size="sm" variant="primary" onclick={() => keepPack(d, g.items.length, g.key)} disabled={busy === g.key} busy={busy === g.key} title={t('downloads.bulkFix.keepHint')} data-testid="decision-pack-keep">{t('downloads.dp.keepPack')}</Button>
+						<Button size="sm" href={byHandHref(d)} data-testid="decision-pack-match">{t('downloads.dp.importByHand')}</Button>
+					{:else if turn}
+						<Button size="sm" variant="primary" onclick={() => act(d, 'turn_down', true, g.key)} disabled={busy === g.key} busy={busy === g.key} data-testid="decision-pack-turn-down">{t('downloads.dp.turnDownPack')}</Button>
 					{:else}
-						<Button size="sm" variant="primary" onclick={() => act(d, 'search', true, g.key)} disabled={busy === g.key} busy={busy === g.key} data-testid="decision-pack-fix">{t('downloads.dp.searchThese', { many: w?.many ?? '' })}</Button>
+						{#if again}
+							<Button size="sm" variant="primary" onclick={() => importAgain(d, g.key)} disabled={busy === g.key || g.items.some((x) => x.reading)} busy={busy === g.key} data-testid="decision-pack-fix">{t('downloads.act.importAgain')}</Button>
+						{:else}
+							<Button size="sm" variant="primary" onclick={() => act(d, 'search', true, g.key)} disabled={busy === g.key} busy={busy === g.key} data-testid="decision-pack-fix">{t('downloads.dp.searchThese', { many: w?.many ?? '' })}</Button>
+						{/if}
 					{/if}
 					<Menu label={t('downloads.dp.moreChoices')} variant="button" text={t('downloads.dp.more')} icon="chevronDown" items={packMore(d, g.key, again)} width={260} align="start" />
 					{@render whyBtn(g.key)}
 				</div>
 				{@render why(d, g.key)}
-				<ul class="subs">
-					{#each g.items as x (x.slot_id)}<li>{@render one(x, `slot-${x.slot_id}`, true)}</li>{/each}
-				</ul>
+				{#if keep || turn}
+					<button class="whyb" type="button" aria-expanded={!!subsOpen[g.key]} onclick={() => (subsOpen[g.key] = !subsOpen[g.key])} data-testid="decision-pack-each">{t(subsOpen[g.key] ? 'downloads.dp.hideEach' : 'downloads.dp.showEach', { many: w?.many ?? '' })}</button>
+				{/if}
+				{#if !(keep || turn) || subsOpen[g.key]}
+					<ul class="subs">
+						{#each g.items as x (x.slot_id)}<li>{@render one(x, `slot-${x.slot_id}`, true)}</li>{/each}
+					</ul>
+				{/if}
 			</div>
 		{:else}
 			{@render one(d, g.key, !compact)}
@@ -304,7 +335,7 @@
 	.one { font-weight: 600; margin-right: 6px; }
 	.sub { color: var(--text-muted); }
 	.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-	.whyb { min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text-muted); font: var(--t-footnote); cursor: pointer; border-radius: 6px; }
+	.whyb { justify-self: start; align-self: flex-start; min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text-muted); font: var(--t-footnote); cursor: pointer; border-radius: 6px; }
 	.whyb:hover, .whyb[aria-expanded='true'] { color: var(--text); }
 	.whyb:hover { text-decoration: underline; text-underline-offset: 3px; }
 	.whyb:focus-visible { outline: none; box-shadow: var(--focus-ring); }

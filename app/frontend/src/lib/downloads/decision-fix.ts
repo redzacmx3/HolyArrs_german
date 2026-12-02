@@ -121,6 +121,7 @@ export function shortWhy(d: D): string {
 	if (k === 'copy') return t('downloads.short.copy');
 	if (k === 'taken') return t('downloads.short.taken');
 	if (k === 'nomatch') return t('downloads.short.noMatch');
+	if (otherEpisodes(d.reason ?? '')) return t('downloads.short.otherEpisodes');
 	const fix = decisionFix(d);
 	if (fix === 'folder' || fix === 'again') return t('downloads.short.folder');
 	switch (d.why) {
@@ -133,4 +134,20 @@ export function shortWhy(d: D): string {
 			return t('downloads.short.notReplaced');
 	}
 	return t('downloads.short.import');
+}
+
+// No file of the pack matched and the library already holds a copy of every episode or track it waits on that reaches good enough: keeping the
+// library files leads, for the whole pack at once. A copy below good enough (no German audio, say) keeps today's lead, since the download is wanted.
+export function packKeepsLibrary(items: (D & Pick<Decision, 'has_copy'> & { copy_good_enough?: boolean })[]): boolean {
+	const [a] = items;
+	return !!a && items.every((d) => d.has_copy && d.copy_good_enough && d.download_id === a.download_id && !!noMatchKind(d.reason ?? ''));
+}
+
+// The pack holds only episodes it was not grabbed for (importer/other_episodes_only.go): a "S03" pack with E01-E13, grabbed for E14-E19.
+const otherEpisodes = (r: string) => /^\s*the download holds only other episodes\b/i.test(r);
+
+// Every episode of the pack waits on that line: turning the pack down and searching again leads, since matching by hand finds nothing wanted.
+export function packTurnsDown(items: (D & Pick<Decision, 'release_id'>)[]): boolean {
+	const [a] = items;
+	return !!a?.release_id && items.every((d) => d.download_id === a.download_id && otherEpisodes(d.reason ?? ''));
 }
