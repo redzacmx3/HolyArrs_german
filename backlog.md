@@ -111,6 +111,17 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **Fix:** the episode list and History lay TMDB's names in the page language over the answer (same season texts as Explore, cached). TMDB stand-ins like "Folge 5" keep the real English name.
 - **Upstream:** offered: issue [HolyArrs#1251](https://github.com/HolyArrs/HolyArrs/issues/1251), PR from branch `upstream-episode-names-language` (2026-12-01).
 
+### 23. Season packs vs. episodes already in the Library (kids' shows)
+- **Status:** in progress, [PR #37](https://github.com/redzacmx3/HolyArrs_german/pull/37) (2026-12-01).
+- **Case:** "Rubble.and.Crew.S03.GERMAN.DL.1080p.WEB.H264-BiMBAMBiNO" was grabbed for S03E14-E19 but holds only S03E01-E13, which are already in the Library in German. Every file was skipped, so the card said "Keine Datei passt" and led with "Dateien von Hand importieren". The Library's double-episode files for E14-E19 have no German audio (50/10000, below good enough), so searching for them was right.
+- **Done in PR #37:** the importer says when a pack holds only episodes it was not grabbed for, and the card leads with "Paket ablehnen und neu suchen". When every episode already has a copy that is good enough, it leads with "Dateien in der Bibliothek behalten".
+- **Next, not started:**
+  1. **Episode titles in file names** (fork source, offer upstream): when numbers miss, match the file's title words against the German and English episode names, and treat "A und B" / "A and B" as a double episode. Duration from ffprobe as a check. No AI needed.
+  2. **Look before grabbing:** read a pack's file names from the NZB before sending it, so a "S03" pack that only holds E01-E13 is not grabbed for E14-E19. Check first what the search flow allows.
+  3. **Local AI as a helper** (plugin, optional): a plugin reads "Needs a decision" and the download's files, asks a small local model (llama.cpp, Qwen) for a file-to-episode mapping and offers it as a proposal. The rights exist (`downloads.decisions.read`, `downloads.read`, `files.import.change`). Fits item 16.
+- **Audio language:** HolyArrs already scores Library files by their inspected audio (`library/file_points.go`); no work needed. The plugin roychassi/language-checker only checks new downloads.
+- **Upstream:** PR #37 and 1 offer it; 2 ask first; 3 plugin.
+
 ## Done
 
 ### 1. Filter list in "Release auswählen"
