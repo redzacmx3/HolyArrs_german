@@ -20,7 +20,8 @@ const kinds: Record<string, string> = {
 	get same_downloader() { return t('health.kind.sameDownloader'); },
 	get trailers() { return t('health.kind.trailers'); },
 	get pick_rules() { return t('mediafiles.copy.pickRules'); },
-	get people_check() { return t('health.kind.peopleCheck'); }
+	get people_check() { return t('health.kind.peopleCheck'); },
+	get plugin_import_check() { return t('health.kind.pluginImportCheck'); }
 };
 
 // Stage or linked app kind to its label.

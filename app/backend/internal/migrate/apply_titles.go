@@ -10,7 +10,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -210,7 +209,7 @@ func (r *run) title(it Item) (string, string) {
 			r.here, d = other, seasonsNote(d, other, res == ResAdopt)
 		}
 		if fk != nil {
-			d += r.fourKDryWords(fk)
+			d += r.fourKDryWords(t.Kind, fk)
 		}
 		return res, d
 	}
@@ -245,13 +244,22 @@ func (r *run) title(it Item) (string, string) {
 				c.ID, c.SeasonsDiffer, other = sid, o != "", o
 			}
 			var e error
-			res, e = r.m.Library.Adopt(r.ctx, lfID, []library.AdoptChoice{c}, r.by)
+			actx := r.ctx
+			if r.noWait {
+				actx = library.WithoutAdoptWait(actx)
+			}
+			res, e = r.m.Library.Adopt(actx, lfID, []library.AdoptChoice{c}, r.by)
+			// The last try decides: a show tried under another id after a
+			// refusal waits only when that try was kept out too.
+			r.deferred = len(res) == 1 && res[0].Waitable
 			if e == nil && len(res) == 1 && res[0].Error != "" {
 				e = errors.New(res[0].Error)
 			}
 			return e
 		})
-		if err != nil && usedHere != "" {
+		// A title the metadata server kept out is tried again later with its
+		// files, so it does not fall back to wanted with none.
+		if err != nil && usedHere != "" && !r.deferred {
 			// It comes over as wanted, as it would have without that folder.
 			noFiles, dir, fallback = true, wantedDir, filepath.ToSlash(usedHere)
 			r.attn, r.attnFolder = AttnUnreachable, filepath.ToSlash(filepath.Clean(wantedLib))
@@ -495,185 +503,6 @@ func (r *run) versionIn(titleID int64, lib, folder string) int64 {
 		titleID, filepath.Clean(filepath.FromSlash(lib)), folder)
 }
 
-type musicPartState struct {
-	PartID            int64            `json:"part_id"`
-	PartFingerprint   string           `json:"part_fingerprint"`
-	Keep              bool             `json:"keep"`
-	Chosen            string           `json:"chosen,omitempty"`
-	ChosenBy          string           `json:"chosen_by,omitempty"`
-	Tracks            map[int64]bool   `json:"tracks,omitempty"`
-	TrackFingerprints map[int64]string `json:"track_fingerprints"`
-}
-type musicState struct {
-	KeepUpToDate                          bool
-	NewAlbums, Types, Secondary, Statuses string
-	Parts                                 []musicPartState `json:"parts,omitempty"`
-}
-
-func captureMusicState(q interface {
-	QueryRow(string, ...any) *sql.Row
-	Query(string, ...any) (*sql.Rows, error)
-}, titleID int64, p *MusicPolicyPlan) (musicState, error) {
-	var s musicState
-	if err := q.QueryRow("SELECT keep_up_to_date, new_parts_policy, music_types, music_secondary, music_statuses FROM titles WHERE id = ?", titleID).Scan(&s.KeepUpToDate, &s.NewAlbums, &s.Types, &s.Secondary, &s.Statuses); err != nil {
-		return s, err
-	}
-	for _, a := range p.Albums {
-		var x musicPartState
-		if err := q.QueryRow(`SELECT id, keep_up_to_date, created_at || char(31) || title_id || char(31) || kind || char(31) || source_ids FROM parts WHERE title_id = ? AND kind = 'album' AND json_extract(source_ids, '$.musicbrainz') = ? AND dropped_at IS NULL`, titleID, a.MBID).Scan(&x.PartID, &x.Keep, &x.PartFingerprint); errors.Is(err, sql.ErrNoRows) {
-			continue
-		} else if err != nil {
-			return s, err
-		}
-		if err := q.QueryRow("SELECT mbid, chosen_by FROM pressings WHERE part_id = ? AND chosen = 1 AND dropped_at IS NULL", x.PartID).Scan(&x.Chosen, &x.ChosenBy); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return s, err
-		}
-		x.Tracks = map[int64]bool{}
-		x.TrackFingerprints = map[int64]string{}
-		rows, err := q.Query("SELECT id, keep_up_to_date, created_at || char(31) || title_id || char(31) || part_id || char(31) || kind || char(31) || COALESCE(recording_id, '') || char(31) || numbers FROM items WHERE part_id = ?", x.PartID)
-		if err != nil {
-			return s, err
-		}
-		for rows.Next() {
-			var id int64
-			var keep bool
-			var fp string
-			if err := rows.Scan(&id, &keep, &fp); err != nil {
-				rows.Close()
-				return s, err
-			}
-			x.Tracks[id] = keep
-			x.TrackFingerprints[id] = fp
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return s, err
-		}
-		rows.Close()
-		s.Parts = append(s.Parts, x)
-	}
-	return s, nil
-}
-
-func restoreMusicState(tx *sql.Tx, titleID int64, s musicState, by domain.Actor, now string) error {
-	who, _ := json.Marshal(by)
-	// Validate every old selected pressing before changing any row. If one was
-	// dropped after the move, undo must leave the current selection untouched.
-	for _, p := range s.Parts {
-		if p.PartFingerprint == "" || len(p.TrackFingerprints) != len(p.Tracks) {
-			return errUndoChanged
-		}
-		if p.Chosen == "" {
-			continue
-		}
-		var id int64
-		if err := tx.QueryRow("SELECT id FROM pressings WHERE part_id=? AND mbid=? AND dropped_at IS NULL", p.PartID, p.Chosen).Scan(&id); err != nil {
-			return fmt.Errorf("the prior pressing is no longer active: %w", err)
-		}
-	}
-	res, err := tx.Exec("UPDATE titles SET keep_up_to_date=?, new_parts_policy=?, music_types=?, music_secondary=?, music_statuses=?, updated_at=?, updated_by=? WHERE id=?", s.KeepUpToDate, s.NewAlbums, s.Types, s.Secondary, s.Statuses, now, string(who), titleID)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return errUndoChanged
-	}
-	for _, p := range s.Parts {
-		res, err := tx.Exec("UPDATE parts SET keep_up_to_date=?, updated_at=?, updated_by=? WHERE id=? AND title_id=? AND created_at || char(31) || title_id || char(31) || kind || char(31) || source_ids = ?", p.Keep, now, string(who), p.PartID, titleID, p.PartFingerprint)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n != 1 {
-			return errUndoChanged
-		}
-		for id, keep := range p.Tracks {
-			res, err := tx.Exec("UPDATE items SET keep_up_to_date=?, updated_at=?, updated_by=? WHERE id=? AND part_id=? AND title_id=? AND created_at || char(31) || title_id || char(31) || part_id || char(31) || kind || char(31) || COALESCE(recording_id, '') || char(31) || numbers = ?", keep, now, string(who), id, p.PartID, titleID, p.TrackFingerprints[id])
-			if err != nil {
-				return err
-			}
-			if n, _ := res.RowsAffected(); n != 1 {
-				return errUndoChanged
-			}
-		}
-		if _, err := tx.Exec("UPDATE pressings SET chosen=0, updated_at=?, updated_by=? WHERE part_id=?", now, string(who), p.PartID); err != nil {
-			return err
-		}
-		if p.Chosen != "" {
-			res, err := tx.Exec("UPDATE pressings SET chosen=1, chosen_by=?, updated_at=?, updated_by=? WHERE part_id=? AND mbid=? AND dropped_at IS NULL", p.ChosenBy, now, string(who), p.PartID, p.Chosen)
-			if err != nil {
-				return err
-			}
-			if n, _ := res.RowsAffected(); n != 1 {
-				return errors.New("the prior pressing is no longer active")
-			}
-		}
-	}
-	return nil
-}
-
-func currentMusicState(ctx context.Context, tx *sql.Tx, titleID int64, moved musicState) (musicState, error) {
-	var cur musicState
-	if err := tx.QueryRowContext(ctx, "SELECT keep_up_to_date, new_parts_policy, music_types, music_secondary, music_statuses FROM titles WHERE id = ?", titleID).Scan(&cur.KeepUpToDate, &cur.NewAlbums, &cur.Types, &cur.Secondary, &cur.Statuses); errors.Is(err, sql.ErrNoRows) {
-		return cur, errUndoGone
-	} else if err != nil {
-		return cur, err
-	}
-	for _, p := range moved.Parts {
-		c := musicPartState{PartID: p.PartID, Tracks: map[int64]bool{}, TrackFingerprints: map[int64]string{}}
-		if err := tx.QueryRowContext(ctx, "SELECT keep_up_to_date, created_at || char(31) || title_id || char(31) || kind || char(31) || source_ids FROM parts WHERE id=? AND title_id=?", p.PartID, titleID).Scan(&c.Keep, &c.PartFingerprint); errors.Is(err, sql.ErrNoRows) {
-			return cur, errUndoChanged
-		} else if err != nil {
-			return cur, err
-		}
-		if err := tx.QueryRowContext(ctx, "SELECT mbid, chosen_by FROM pressings WHERE part_id=? AND chosen=1 AND dropped_at IS NULL", p.PartID).Scan(&c.Chosen, &c.ChosenBy); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return cur, err
-		}
-		rows, err := tx.QueryContext(ctx, "SELECT id, keep_up_to_date, created_at || char(31) || title_id || char(31) || part_id || char(31) || kind || char(31) || COALESCE(recording_id, '') || char(31) || numbers FROM items WHERE part_id=? AND title_id=?", p.PartID, titleID)
-		if err != nil {
-			return cur, err
-		}
-		for rows.Next() {
-			var id int64
-			var keep bool
-			var fp string
-			if err = rows.Scan(&id, &keep, &fp); err != nil {
-				rows.Close()
-				return cur, err
-			}
-			c.Tracks[id] = keep
-			c.TrackFingerprints[id] = fp
-		}
-		if err = rows.Err(); err != nil {
-			rows.Close()
-			return cur, err
-		}
-		rows.Close()
-		cur.Parts = append(cur.Parts, c)
-	}
-	return cur, nil
-}
-
-func undoMusicPolicyTx(ctx context.Context, tx *sql.Tx, x madeRow, old, moved musicState, by domain.Actor, now string) error {
-	fp, err := readFingerprint(ctx, tx, "title", x.row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return errUndoGone
-	}
-	if err != nil {
-		return err
-	}
-	if fp != x.fp {
-		return errUndoReplaced
-	}
-	cur, err := currentMusicState(ctx, tx, x.row, moved)
-	if err != nil {
-		return err
-	}
-	if !reflect.DeepEqual(cur, moved) {
-		return errUndoChanged
-	}
-	return restoreMusicState(tx, x.row, old, by, now)
-}
-
 func undoAskSettingsTx(ctx context.Context, tx *sql.Tx, old, moved askSettingsMark, by domain.Actor, now string) error {
 	for key, want := range moved {
 		cur, err := readSettingValue(ctx, tx, key)
@@ -752,8 +581,7 @@ func (r *run) applyMusicPolicyTx(tx *sql.Tx, titleID int64, p *MusicPolicyPlan) 
 	return nil
 }
 
-// fourKOnlyKept says on a title's line that keepForFourK kept it up to
-// date for its 4K copy alone.
+// fourKOnlyKept marks a title kept up to date for its 4K copy alone.
 const fourKOnlyKept = "; Keep up to date on for its 4K copy only"
 
 // keepForFourK keeps a merged movie's 4K copy searchable when the 4K app
@@ -763,12 +591,12 @@ const fourKOnlyKept = "; Keep up to date on for its 4K copy only"
 // up to date, the title is kept up to date too, with its main copy
 // switched off, so the 4K copy can still be upgraded. Only a 4K Version
 // that came over and was saved kept up to date counts; otherwise the
-// title stays as the 1080p app had it. Running it again changes nothing.
-// The run that makes the title calls it, so undoing that run takes the
-// change back with the title. It returns what to add to the line, and
-// whether it kept the title up to date for its 4K copy alone.
+// title stays as the 1080p app had it. It is safe to run again, and undoing
+// the run that made the title takes it back. It returns what to add to the
+// line, and whether it kept the title up to date for its 4K copy alone.
 func (r *run) keepForFourK(id int64, t *TitlePlan, fk *FourKPlan, other string) (string, bool) {
-	if fk == nil || !fk.KeepUpToDate || other != "" {
+	// A show's episodes keep the 1080p app's choices.
+	if fk == nil || !fk.KeepUpToDate || other != "" || t.Kind != "movie" {
 		return "", false
 	}
 	// The 4K Version as saved: a look-only Library folder keeps it switched off.

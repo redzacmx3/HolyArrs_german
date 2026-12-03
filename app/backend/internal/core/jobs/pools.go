@@ -67,6 +67,7 @@ var kindPools = map[string]Pool{
 	"rename_files":        PoolHeavy,
 	"clean_holding":       PoolHeavy,
 	"library_upkeep":      PoolHeavy,
+	"cleanup_rules":       PoolHeavy,
 	"scan_library_folder": PoolHeavy,
 	"adopt_library":       PoolHeavy,
 	"migrate_move":        PoolMigrate,

@@ -58,6 +58,7 @@ func (t ShowTarget) episodePath(p releasename.Result, source string, eps []Episo
 		eps = NamedEpisodes(eps)
 	}
 	f := EpisodeFactsFor(t.Show.Name, t.Show.Year, t.IDs, t.Order, p, release, ext, eps)
+	f.Torrent = t.ReleaseName
 	if ns.RenameOnImport && f.FrenchVersion == "" && (mediafiles.UsesWord(ns.EpisodePattern, "french_version") ||
 		mediafiles.UsesWord(ns.DailyPattern, "french_version") || mediafiles.UsesWord(ns.AnimePattern, "french_version")) {
 		f.AddFrenchVersion(FrenchVersionOf(source))
@@ -168,7 +169,8 @@ func labels(eps []Episode) string {
 // grabbed gives the episodes this download was grabbed for when the file
 // carries the same episode numbers as the grabbed release: search matched
 // that release to them, so the file holds them too, whatever numbers its
-// name uses. It gives nothing when the counts differ.
+// name uses. A release may hold more episodes than were picked (a double
+// release picked for one); it gives nothing when more were picked than it holds.
 func (t ShowTarget) grabbed(p releasename.Result) []Episode {
 	if t.ReleaseName == "" || p.Show == nil {
 		return nil
@@ -184,9 +186,6 @@ func (t ShowTarget) grabbed(p releasename.Result) []Episode {
 			want = append(want, e)
 		}
 	}
-	// A double episode picked by hand for one of the episodes it holds (its
-	// numbers count another way, as German releases of some kids' shows do)
-	// fills that episode; more episodes than the name holds never match.
 	if len(want) == 0 || len(want) > max(len(p.Show.Episodes), len(p.Show.Absolute), 1) {
 		return nil
 	}

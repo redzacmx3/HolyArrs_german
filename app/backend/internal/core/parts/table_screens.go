@@ -34,6 +34,7 @@ var screenOwners = map[string]Owner{
 	"/library/held":                  Media,
 	"/library/deleted":               Media,
 	"/library/upkeep":                Media,
+	"/library/leaving-soon":          Media,
 	"/library/stats":                 Media,
 	"/library/turned-down":           Media,
 	"/library/import":                Media,
@@ -72,6 +73,7 @@ var screenOwners = map[string]Owner{
 	"/settings/api":                  Core,
 	"/settings/ai":                   Core,
 	"/ai":                            Core,
+	"/ai/approve":                    Core,
 	"/settings/tmdb":                 Core,
 	"/settings/remote-access":        Core,
 	"/settings/users":                Core,
@@ -140,6 +142,7 @@ var jobOwners = map[string]Owner{
 	"rename_files":       Media,
 	"clean_holding":      Media,
 	"library_upkeep":     Media,
+	"cleanup_rules":      Media,
 	"rescan_library":     Media,
 	"recheck_pick_rules": Media,
 	// The title (or Library folder) the Job is about decides.
