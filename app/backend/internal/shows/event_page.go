@@ -3,13 +3,11 @@ package shows
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	domain "github.com/HolyArrs/holyarrs/app/backend/internal/core/model"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/downloads"
-	"github.com/HolyArrs/holyarrs/app/backend/internal/mediafiles"
 )
 
 // Queryer is what the event page reads with (*sql.DB fits; tests count calls).
@@ -24,22 +22,21 @@ type EventPage struct {
 	slots    map[int64]pageSlot
 	items    map[int64]downloads.EpisodeLine
 	versions map[int64]pageVersion
-	// itemTitle is each named Item's title, for page-language names.
+	// itemTitle is each delete-Event item's title.
 	itemTitle map[int64]int64
 }
 
 type pageTitle struct {
-	name, kind string
-	versions   int
-	// source and tmdb are the title's metadata source and trusted TMDB id.
-	source, tmdb string
+	name, kind   string
+	tmdb, source string // the title's TMDB id and where its details come from
+	versions     int
 }
 
 type pageSlot struct {
 	line    downloads.EpisodeLine
 	isTrack bool
 	label   string // the Slot's Version
-	title   int64
+	title   int64  // the Slot's title
 }
 
 type pageVersion struct {
@@ -140,17 +137,11 @@ func LoadEventPage(ctx context.Context, db Queryer, es []domain.Event) (*EventPa
 			add("v", &versions, int64(f))
 		}
 	}
-	err := eachIn(ctx, db, `SELECT t.id, t.name, t.kind, (SELECT count(*) FROM versions v WHERE v.title_id = t.id), t.metadata_source, t.source_ids FROM titles t WHERE t.id IN (%s)`, titles, func(r *sql.Rows) error {
+	err := eachIn(ctx, db, `SELECT t.id, t.name, t.kind, (SELECT count(*) FROM versions v WHERE v.title_id = t.id), COALESCE(CAST(json_extract(t.source_ids, '$.tmdb') AS TEXT), ''), COALESCE(t.metadata_source, '') FROM titles t WHERE t.id IN (%s)`, titles, func(r *sql.Rows) error {
 		var id int64
 		var t pageTitle
-		var source, ids sql.NullString
-		if err := r.Scan(&id, &t.name, &t.kind, &t.versions, &source, &ids); err != nil {
+		if err := r.Scan(&id, &t.name, &t.kind, &t.versions, &t.tmdb, &t.source); err != nil {
 			return err
-		}
-		t.source = source.String
-		var sids map[string]string
-		if json.Unmarshal([]byte(ids.String), &sids) == nil {
-			t.tmdb = mediafiles.Title{Kind: t.kind, SourceIDs: sids}.TrustedTMDB()
 		}
 		p.titles[id] = t
 		return nil
@@ -190,8 +181,8 @@ func LoadEventPage(ctx context.Context, db Queryer, es []domain.Event) (*EventPa
 		if err := r.Scan(&id, &se, &ep, &name, &title); err != nil {
 			return err
 		}
-		p.itemTitle[id] = title
 		p.items[id] = downloads.EpisodeLine{Season: int(se.Int64), Episode: int(ep.Int64), Label: fmt.Sprintf("S%02dE%02d", se.Int64, ep.Int64), Name: name.String}
+		p.itemTitle[id] = title
 		return nil
 	})
 	if err != nil {
