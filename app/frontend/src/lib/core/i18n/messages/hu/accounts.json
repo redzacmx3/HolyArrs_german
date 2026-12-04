@@ -7,6 +7,9 @@
 	"accounts.pluginLinks.unlinkLabel": "{plugin} leválasztása",
 	"accounts.pluginLinks.linked": "Bővítmény összekapcsolva",
 	"accounts.pluginLinks.removeFailed": "Nem sikerült leválasztani",
+	"accounts.pluginLinks.offer": "A(z) {plugin} kéréseket szeretne leadni és címeket követni helyetted, mint {external}.",
+	"accounts.pluginLinks.offerLabel": "Bővítmény összekapcsolása",
+	"accounts.pluginLinks.notMe": "Nem én vagyok",
 	"accounts.about.released": "Megjelenés vagy bemutató",
 	"accounts.about.length": "Játékidő vagy évadok",
 	"accounts.about.episodes": "Epizódok, hossz és teljes óraszám",
@@ -347,6 +350,7 @@
 	"accounts.login.ssoFailed": "Az egyszeri bejelentkezés nem fejeződött be. Próbálja újra, vagy jelentkezzen be másként.",
 	"accounts.login.ssoElsewhere": "Ez a bejelentkezés egy másik böngészőben indult, vagy túl sokáig tartott. Próbálja újra itt.",
 	"accounts.login.tooMany": "Túl sok sikertelen bejelentkezés. Várjon egy kicsit, és próbálja újra.",
+	"accounts.login.cookieLost": "Bejelentkeztél, de a böngésző nem tartotta meg. Ha proxy áll a HolyArrs előtt, változatlanul adja tovább a sütiket.",
 	"accounts.login.useAtLeast": "Legalább {n} karaktert használjon.",
 	"accounts.login.noMatch": "A jelszavak nem egyeznek.",
 	"accounts.login.ownerExists": "Már van tulajdonos. Inkább jelentkezzen be.",
@@ -431,5 +435,7 @@
 	"accounts.language.stale": "A(z) {language} csomag a HolyArrs egy régebbi verziójához készült, ezért a HolyArrs angolul jelenik meg. Az újat még nem adták ki.",
 	"accounts.language.failed": "A nyelvedet nem sikerült letölteni, ezért a HolyArrs angolul jelenik meg. Automatikusan újra megpróbálja.",
 	"accounts.language.retry": "Újra",
-	"accounts.language.dismiss": "Bezárás"
+	"accounts.language.dismiss": "Bezárás",
+	"accounts.account.watchAdd": "Amit kérek, kerüljön a Plex-figyelőlistámra",
+	"accounts.account.watchAddHint": "Újra lekerül, ha a kérést elutasítják vagy visszavonják."
 }

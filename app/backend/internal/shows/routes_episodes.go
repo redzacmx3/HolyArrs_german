@@ -34,6 +34,16 @@ type EpisodeSlot struct {
 	GoodEnoughPoints *int `json:"good_enough_points,omitempty"`
 	// File is the episode's file (path, size, quality, media info), asked for with files=1.
 	File *mediafiles.File `json:"file,omitempty"`
+	// PluginFile is where a plugin finds the file: the folder the owner gave
+	// it and the path inside. Only for a plugin, only when it holds the file.
+	PluginFile *PluginFile `json:"plugin_file,omitempty"`
+}
+
+// PluginFile is a file as a plugin finds it: under
+// HOLYARRS_PLUGIN_FOLDER_<FOLDER>, at Path (forward slashes).
+type PluginFile struct {
+	Folder string `json:"folder"`
+	Path   string `json:"path"`
 }
 
 // EpisodeView is one episode with its Slots.
@@ -105,26 +115,12 @@ func (v *EpisodeView) byOrder(it mediafiles.Item) {
 	}
 }
 
-// localNames reads the page-language names of the listed episodes of a
-// TMDB show, by its TMDB numbers (the Items' own, before an episode order).
-func (h *EpisodeHandlers) localNames(r *http.Request, t mediafiles.Title, its []mediafiles.Item) map[[2]int]string {
-	lang := titleTextLanguage(r, h.Metadata)
-	if lang == "" || t.MetadataSource != "tmdb" {
-		return nil
-	}
-	var seasons []int
-	for _, it := range its {
-		if it.Numbers.Season != nil {
-			seasons = append(seasons, *it.Numbers.Season)
-		}
-	}
-	return episodeNames(r.Context(), h.Metadata, t.TrustedTMDB(), lang, seasons)
-}
-
 // EpisodeHandlers serves a show's episodes.
 type EpisodeHandlers struct {
 	Store *database.Store
 	Lib   *library.Service
+	// Metadata gives episode names in the page language (TMDB shows).
+	Metadata metadata.Provider
 	// TitleID reads the {id} Title, answering 404 itself.
 	TitleID func(w http.ResponseWriter, r *http.Request) (mediafiles.Title, bool)
 	// Fail answers a show or library error.
@@ -133,9 +129,6 @@ type EpisodeHandlers struct {
 	StateLabels map[mediafiles.SlotState]string
 	// Trim leaves out what only people who manage the Library may see.
 	Trim func(ctx context.Context, slots map[int64][]EpisodeSlot)
-	// Metadata reads episode names in the page's language; nil keeps the
-	// English record.
-	Metadata metadata.Provider
 }
 
 // Routes registers the episode routes.
@@ -226,13 +219,9 @@ func (h *EpisodeHandlers) listEpisodes(w http.ResponseWriter, r *http.Request) {
 		byItem[s.ItemID] = append(byItem[s.ItemID], es)
 	}
 	h.Trim(r.Context(), byItem)
-	names := h.localNames(r, t, its)
 	out := make([]EpisodeView, 0, len(its))
 	for _, it := range its {
 		v := EpisodeViewOf(it)
-		if names != nil && it.Numbers.Season != nil && it.Numbers.Episode != nil {
-			v.Name = localName(names, *it.Numbers.Season, *it.Numbers.Episode, v.Name)
-		}
 		if grouped {
 			v.byOrder(it)
 		}
@@ -240,6 +229,11 @@ func (h *EpisodeHandlers) listEpisodes(w http.ResponseWriter, r *http.Request) {
 			v.Slots = sl
 		}
 		out = append(out, v)
+	}
+	// Names in the page language. Seasons are asked a few at a time and the
+	// page waits at most seasonWait; a late season is cached for next time.
+	if t.MetadataSource == "tmdb" {
+		localizeEpisodes(r.Context(), h.Metadata, r, t.SourceIDs["tmdb"], out)
 	}
 	webserver.WriteJSON(w, http.StatusOK, map[string]any{"episodes": out, "episode_order": t.EpisodeOrder})
 }

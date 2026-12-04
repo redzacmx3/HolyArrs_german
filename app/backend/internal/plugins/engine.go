@@ -181,8 +181,11 @@ type Plugin struct {
 	NeedsApproval []string               `json:"needs_approval,omitempty"`
 	Grants        map[string]FolderGrant `json:"grants,omitempty"`
 	OwnerHosts    []string               `json:"owner_hosts,omitempty"`
-	BlockedCount  int                    `json:"blocked_count,omitempty"`
-	BlockedRecent []BlockedHit           `json:"blocked_recent,omitempty"`
+	// ImportCheckHold: the owner chose to hold downloads in Review when
+	// this import-check plugin cannot answer.
+	ImportCheckHold bool         `json:"import_check_hold,omitempty"`
+	BlockedCount    int          `json:"blocked_count,omitempty"`
+	BlockedRecent   []BlockedHit `json:"blocked_recent,omitempty"`
 	// ScopeGroups are the listed version's API scopes as install lines.
 	ScopeGroups []ScopeGroup `json:"scope_groups,omitempty"`
 	// Resources are the installed version's asked caps; OwnerLimits the
@@ -758,6 +761,7 @@ func (e *Engine) StartEnabled() {
 		log.Printf("plugins: %v", err)
 		return
 	}
+	cacheOK := e.cacheOK()
 	st, err := e.store.Load()
 	if err != nil {
 		log.Printf("plugins: %v", err)
@@ -774,6 +778,9 @@ func (e *Engine) StartEnabled() {
 		if err := e.start(id); err != nil {
 			log.Printf("plugins: %s not started, disabled: %v", id, err)
 		}
+	}
+	if cacheOK {
+		e.startAfterCheck() // ones an earlier build left off for the cached lists
 	}
 }
 

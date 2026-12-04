@@ -157,5 +157,6 @@
 	"core.plain.deletedName": "{name} (dihapus)",
 	"core.api.handsOffFiles": "Mode lepas tangan aktif, jadi HolyArrs tidak menyentuh file yang diunduh. Matikan di Pengaturan untuk mengimpor, mengganti nama, memindahkan, atau memindai file.",
 	"core.api.handsOffSubtitles": "Mode lepas tangan aktif, jadi HolyArrs tidak pernah membuka file yang diunduh. Matikan di Pengaturan untuk memakai subtitel.",
+	"core.plain.pluginImportCheck": "Sebuah plugin tidak bisa memeriksa unduhan yang selesai, jadi unduhan itu diimpor tanpa diperiksa.",
 	"core.plain.pickRules": "Satu set Aturan pilihan tidak mengutamakan bahasa Anda seperti yang diminta sifat-sifatnya."
 }

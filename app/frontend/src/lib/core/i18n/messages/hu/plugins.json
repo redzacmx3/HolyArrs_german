@@ -294,8 +294,14 @@
 	"plugins.group.alerts.change": "Üzeneteket és értesítéseket küldhet",
 	"plugins.group.media-servers.read": "Látja a médiaszervereidet és azt, ami épp megy",
 	"plugins.group.media-servers.change": "Könyvtárvizsgálatot indíthat a médiaszervereiden",
+	"plugins.group.pages.read": "Látja az általa hozzáadott HolyArrs-oldalakat",
+	"plugins.group.pages.change": "Oldalakat és eszközöket adhat hozzá",
+	"plugins.group.sources.read": "Láthatja az általa hozzáadott forrásokat",
+	"plugins.group.sources.change": "Forrásként szolgálhat értékelésekhez, kiadásokhoz, feliratokhoz és letöltésekhez",
+	"plugins.group.system.read": "Láthatja az állapotot, a feladatokat, a naplókat és a nyelveket",
+	"plugins.group.system.change": "Láthatja és módosíthatja az állapot-ellenőrzéseket, az ütemezéseket és a nyelveket",
 	"plugins.group.network.read": "Látja az általa hozzáadott HolyArrs-oldalakat",
-	"plugins.group.network.change": "Oldalakat és eszközöket adhat hozzá, vagy elérhetővé teheti a HolyArrst az otthoni hálózaton kívülről",
+	"plugins.group.network.change": "Elérhetővé teheti a HolyArrst az otthoni hálózaton kívülről",
 	"plugins.scopeDetails": "Részletek",
 	"plugins.warn.forward": "Mindent lát, ami rajta keresztül megy, a bejelentkezéseket is",
 	"plugins.warn.downloader": "Fájlokat és magnet linkeket kap; a trackercímek tartalmazhatják a kulcsait",
@@ -373,5 +379,8 @@
 	"plugins.testBadge": "Tesztverzió",
 	"plugins.testOnToast": "{name} tesztverziókat kap",
 	"plugins.testOffToast": "{name} normál verziókat kap",
-	"plugins.testFailed": "Nem sikerült módosítani a tesztverziókat"
+	"plugins.testFailed": "Nem sikerült módosítani a tesztverziókat",
+	"plugins.warn.import-check": "Leállíthatja az importot: visszatarthat vagy elutasíthat egy kész letöltést",
+	"plugins.importCheckHold": "Letöltések visszatartása, ha nem tudja ellenőrizni őket",
+	"plugins.importCheckHoldHelp": "Ha le van állítva, vagy 10 percen belül nem válaszol, a letöltés az Áttekintésben vár, ahelyett hogy ellenőrzés nélkül bekerülne."
 }

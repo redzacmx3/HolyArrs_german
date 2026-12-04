@@ -1,6 +1,6 @@
 # HolyArrs German (Fork)
 
-Dieser Fork von [HolyArrs/HolyArrs](https://github.com/HolyArrs/HolyArrs) ergänzt einen Filter für deutsche Usenet-Releases (German DL/ML, Subbed/OmU, TRaSH-Sprachformate, eigene Sprach-Traits).
+Dieser Fork von [HolyArrs/HolyArrs](https://github.com/HolyArrs/HolyArrs) ergänzt einen Filter für deutsche Usenet-Releases (German DL/ML, TRaSH-Sprachformate, eigene Sprach-Traits). Subbed/OmU und die von Hand gewählte Doppelfolge kann Upstream seit 1.3.21 selbst (#1242, #1247).
 
 ## Test-Image
 
@@ -31,7 +31,7 @@ Ab HolyArrs 1.3.0 ist nur Englisch im Programm, alle anderen Sprachen lädt der 
 
 HolyArrs führt jede noch nicht gelaufene Migration aus, auch eine mit kleinerer Nummer als die neueste schon gelaufene. Eine umnummerierte Fork-Migration wird über ihren Namen wiedererkannt und nicht doppelt ausgeführt (`app/backend/internal/core/database/migrate.go`, Test `TestForkMigrationRenumberedBehindUpstream`). So kann ein NAS mit dem Fork-Image jederzeit auf einen neueren Stand gehen.
 
-Achtung bei der Reihenfolge: Das Umbenennen läuft in einem Durchgang und verschiebt einen Eintrag nur auf eine freie Nummer. Darum behält das Skript die Nummern der Fork-Migrationen, die nicht kollidieren, und hängt nur die kollidierenden hinten an. Wenn dadurch zwei Fork-Migrationen dieselbe Tabelle umbauen und die Reihenfolge kippt (beim 1.3.6-Abgleich `own_trait_language` nach `own_trait_per_minute`), muss die spätere alle Werte der früheren mitnehmen. `TestFork136Renumbering` prüft beides: ein NAS mit dem alten Stand und eine neue Datenbank.
+Achtung bei der Reihenfolge: Das Umbenennen läuft in einem Durchgang und verschiebt einen Eintrag nur auf eine freie Nummer. Darum behält das Skript die Nummern der Fork-Migrationen, die nicht kollidieren, und hängt nur die kollidierenden hinten an. Wenn dadurch zwei Fork-Migrationen dieselbe Tabelle umbauen und die Reihenfolge kippt (beim 1.3.6-Abgleich `own_trait_language` nach `own_trait_per_minute`), muss die spätere alle Werte der früheren mitnehmen. `TestFork136Renumbering` prüft beides: ein NAS mit dem alten Stand und eine neue Datenbank. Für jeden späteren Abgleich mit neuen Upstream-Migrationen gibt es einen eigenen Test (`TestFork1315Renumbering`, `TestFork1325Renumbering`); die Fork-Migrationen liegen seit 1.3.25 auf 0182–0186.
 
 ## Fork-Teile in eigenen Dateien
 

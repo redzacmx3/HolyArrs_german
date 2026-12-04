@@ -100,6 +100,7 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 ### 20. Library upkeep as a plugin
 - **Status:** open (2026-11-24)
 - **Upstream:** move fork code into a plugin (owner page), so the fork gets smaller. Compare first with HolyArrs #142 (lists watched titles only).
+- **2026-12-03:** HolyArrs 1.3.21 brings clean-up rules (#604: preview, Leaving soon, Keep mark, "added and never watched"). They cover our never_watched rule; only no_file is missing there. Thomas to try them, then decide whether upkeep shrinks to no_file or goes.
 
 ### 21. Profile check as a plugin
 - **Status:** open (2026-11-24)
@@ -110,6 +111,7 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **Problem:** with a German UI the Library episode list and History show English episode and show names (Percy Jackson), while Explore already shows German ones. The Library record stays English on purpose, for matching and file names.
 - **Fix:** the episode list and History lay TMDB's names in the page language over the answer (same season texts as Explore, cached). TMDB stand-ins like "Folge 5" keep the real English name.
 - **Upstream:** offered: issue [HolyArrs#1251](https://github.com/HolyArrs/HolyArrs/issues/1251), PR from branch `upstream-episode-names-language` (2026-12-01).
+- **2026-12-04:** upstream fixed it itself in 1.3.22; the fork code is gone since the 1.3.25 sync.
 
 ### 23. Season packs vs. episodes already in the Library (kids' shows)
 - **Status:** in progress, [PR #37](https://github.com/redzacmx3/HolyArrs_german/pull/37) (2026-12-01).

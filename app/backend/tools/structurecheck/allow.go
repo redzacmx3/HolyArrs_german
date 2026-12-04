@@ -161,6 +161,8 @@ var tableOwner = map[string]string{
 	"media_tracks":       "mediaservers",
 	"trakt_watch_state":  "mediaservers",
 	"media_server_owned": "mediaservers",
+	"cleanup_rules":      "mediaservers",
+	"cleanup_marks":      "mediaservers",
 
 	// alerts
 	"alerts": "alerts",
@@ -178,6 +180,7 @@ var tableOwner = map[string]string{
 	"album_follows":         "requests",
 	"new_album_notices":     "requests",
 	"new_episode_notices":   "requests",
+	"plex_watchlist_added":  "requests",
 	"plex_watchlist_items":  "requests",
 	"plex_watchlist_people": "requests",
 	"outside_lists":         "requests",

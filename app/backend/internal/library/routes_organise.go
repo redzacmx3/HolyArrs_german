@@ -1,6 +1,7 @@
 package library
 
 import (
+	"database/sql"
 	"errors"
 	"log"
 	"net/http"
@@ -57,6 +58,8 @@ func (h *OrganiseHandlers) Routes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/titles/{id}/rescan", h.rescanTitle)
 	h.upkeepRoutes(m)
 	h.kindWishRoutes(m)
+	m.HandleFunc("POST /api/v1/titles/{id}/versions/{vid}/relink", h.relinkFolder)
+	m.HandleFunc("GET /api/v1/titles/{id}/versions/{vid}/relink", h.relinkCandidates)
 }
 
 // scanFolder queues the dry-run scan of a Library folder; GET
@@ -316,7 +319,8 @@ func musicExamples(ns mediafiles.NamingSettings) map[string]string {
 // episodeExamples names sample episodes by the show patterns: one episode,
 // a multi-episode file, a daily show and an anime running number.
 func episodeExamples(ns mediafiles.NamingSettings) map[string]string {
-	show := mediafiles.NameFacts{Title: "Copper Valley", Year: 2025, TMDB: "1518204", TVDB: "445566", Step: "1080p_web", Group: "HOLYARRS", Audio: "EAC3", Channels: "5.1", VideoCodec: "h264", Ext: ".mkv"}
+	show := mediafiles.NameFacts{Title: "Copper Valley", Year: 2025, TMDB: "1518204", TVDB: "445566", Step: "1080p_web", Group: "HOLYARRS", Audio: "EAC3", Channels: "5.1", VideoCodec: "h264", Ext: ".mkv",
+		Torrent: "Copper.Valley.S01.MULTi.1080p.WEB.EAC3.5.1.h264-HOLYARRS"}
 	folder := mediafiles.ShowFolderIn(ns, show)
 	return map[string]string{
 		"show_folder": folder,
@@ -331,9 +335,12 @@ func episodeExamples(ns mediafiles.NamingSettings) map[string]string {
 // namingExamples names one sample movie by the settings, so the screen can
 // show what a pattern gives.
 func namingExamples(ns mediafiles.NamingSettings) (file, folder string) {
-	file = mediafiles.FileName(ns, mediafiles.NameFacts{Title: "Dune: Part Two", Year: 2024, Step: "1080p_bluray", Group: "HOLYARRS", TMDB: "693134", Channels: "7.1", VideoCodec: "x264", Edition: "IMAX",
-		IMDB: "tt15239678", Audio: "EAC3", Release: "Dune.Part.Two.2024.1080p.BluRay.x264-HOLYARRS", FrenchVersion: "VFQ", Ext: ".mkv"})
-	folder = mediafiles.MovieFolder(ns, mediafiles.NameFacts{Title: "Dune: Part Two", Year: 2024, TMDB: "693134", IMDB: "tt15239678", Genre: "Science Fiction"})
+	facts := mediafiles.NameFacts{Title: "Dune: Part Two", Year: 2024, Step: "1080p_bluray", Group: "HOLYARRS", TMDB: "693134", Channels: "7.1", VideoCodec: "x264", Edition: "IMAX",
+		IMDB: "tt15239678", Audio: "EAC3", Release: "Dune.Part.Two.2024.1080p.BluRay.x264-HOLYARRS", FrenchVersion: "VFQ", Ext: ".mkv"}
+	file = mediafiles.FileName(ns, facts)
+	// The folder fills in file words too: it is renamed to match after import (#1254).
+	facts.Genre = "Science Fiction"
+	folder = mediafiles.MovieFolder(ns, facts)
 	return file, folder
 }
 
@@ -349,11 +356,7 @@ func (h *OrganiseHandlers) namingExample(w http.ResponseWriter, r *http.Request)
 	if !webserver.Decode(w, r, &ns, `send {"file_pattern","folder_pattern","colon","illegal"}`) {
 		return
 	}
-	err = ns.Validate()
-	if err == nil {
-		err = ns.CheckMovieFolder()
-	}
-	if err != nil {
+	if err := ns.Validate(); err != nil {
 		webserver.Fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -371,11 +374,9 @@ func (h *OrganiseHandlers) putNaming(w http.ResponseWriter, r *http.Request) {
 	if !webserver.Decode(w, r, &ns, `send {"file_pattern","folder_pattern","colon","illegal","rename_on_import"}`) {
 		return
 	}
-	if err := ns.CheckMovieFolder(); err != nil {
-		webserver.Fail(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := mediafiles.PutNamingSettings(r.Context(), h.Store, ns, webserver.ActorOr(r, database.Actor{Kind: "user", ID: 1})); err != nil {
+	if err := mediafiles.PutNamingSettings(r.Context(), h.Store, ns, webserver.ActorOr(r, database.Actor{Kind: "user", ID: 1}), func(tx *sql.Tx) error {
+		return RepointMissingFolders(r.Context(), tx, ns)
+	}); err != nil {
 		webserver.Fail(w, http.StatusBadRequest, err.Error())
 		return
 	}

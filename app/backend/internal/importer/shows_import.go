@@ -7,13 +7,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/database"
+	"github.com/HolyArrs/holyarrs/app/backend/internal/core/logs"
 	domain "github.com/HolyArrs/holyarrs/app/backend/internal/core/model"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/releasename"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/mediafiles"
@@ -131,7 +131,7 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 		_ = db.QueryRowContext(ctx, "SELECT name FROM releases WHERE id = ?", *d.ReleaseID).Scan(&relName)
 	}
 	t := ShowTarget{LibraryPath: lf.Path, Show: mediafiles.TitleRef{ID: ti.ID, Name: ti.Name, Aliases: OtherNames(ti), Year: year, Kind: "show"},
-		IDs: ti.SourceIDs, Order: mediafiles.OrderAired, ReleaseName: relName, Naming: &ns, ByOrder: ti.EpisodeGroupID != nil && *ti.EpisodeGroupID != "",
+		IDs: ti.SourceIDs, Order: mediafiles.OrderAired, ReleaseName: relName, Protocol: dr.Protocol, Naming: &ns, ByOrder: ti.EpisodeGroupID != nil && *ti.EpisodeGroupID != "",
 		ReleaseNames: ti.ReleaseNames()}
 	if ti.EpisodeOrder != nil && *ti.EpisodeOrder != "" {
 		t.Order = *ti.EpisodeOrder
@@ -339,6 +339,7 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 		}
 	}
 	for _, st := range plan {
+		logs.Verbosef("import: placing %s as %s (%s)", st.SourceFile, st.TargetPath, st.Method)
 		r := mediafiles.PlaceResult{SourceFile: st.SourceFile, Outcome: "pending", PlacedBy: "none"}
 		if st.Method == "hardlink" {
 			r.Outcome = "placing"
@@ -511,10 +512,8 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 			ss.reason = episodeNotPlacedWhy(root, plan[ss.step], imp.Result[ss.step])
 		case matched:
 			ss.outcome, ss.reason = "missing", "the download did not hold "+refLabel(ss.it)
-			for i, st := range plan {
-				if slices.Contains(st.TargetSlotIDs, ss.sl.ID) {
-					ss.outcome, ss.reason = "stuck", episodeRefusedWhy(root, refLabel(ss.it), plan[i].Why)
-				}
+			if why, ok := slotRefusedWhy(root, refLabel(ss.it), plan, ss.sl.ID); ok {
+				ss.outcome, ss.reason = "stuck", why
 			}
 		default:
 			ss.outcome, ss.reason = "stuck", waitForFiles(d, im.nothingMatchedIn(dr, files, music, root, rootOK, plan, len(cands) == 0), time.Now())
@@ -599,7 +598,7 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 			}
 			f := &mediafiles.File{SlotIDs: step.TargetSlotIDs, VersionID: ver.ID, RelativePath: filepath.ToSlash(rel), Size: size, AddedAt: now,
 				Quality:   mediafiles.Quality{Resolution: p.Resolution.Value, Source: p.Source.Value, Codec: p.Codec.Value, HDR: p.HDR.Value},
-				Languages: p.Languages, MediaInfo: map[string]any{"step": mediafiles.StepFor(p)}, ReleaseName: &name, Origin: "imported", PlacedBy: r.PlacedBy,
+				Languages: p.Languages, MediaInfo: map[string]any{"step": mediafiles.StepFor(p), "torrent_name": t.ReleaseName, "protocol": t.Protocol}, ReleaseName: &name, Origin: "imported", PlacedBy: r.PlacedBy,
 				FellBack: r.FellBack, Role: "main", State: "present"}
 			for k, value := range inspected[step.SourceFile] {
 				f.MediaInfo[k] = value
@@ -749,6 +748,9 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 		im.upgradeFacts(ctx, e.Data, oldID, newID)
 		if im.Store.AddEvent(ctx, e) == nil {
 			im.publish("event", e)
+		}
+		if !dryRun && im.OnReplaced != nil {
+			im.OnReplaced(ctx, lf.Path, oldRels[oldID])
 		}
 	}
 	im.publish("import", imp)

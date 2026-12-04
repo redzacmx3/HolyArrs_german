@@ -25,7 +25,7 @@
 	import '#lib/ui/title-page.css';
 	import { WishSheet } from '../downloads/index.ts';
 	import { extrasIdOf } from '#lib/ui/library-art.ts';
-	import { RenamePreview, ShowDeleteDialog, ShowReleases, CopyControls, artName, crumbFor, qualityBadges, saveHref, slotKind, staleWhileImporting, type ReleaseScope } from '../mediafiles/index.ts';
+	import { LeavingBadge, RenamePreview, ShowDeleteDialog, ShowReleases, CopyControls, artName, crumbFor, qualityBadges, saveHref, slotKind, staleWhileImporting, type ReleaseScope } from '../mediafiles/index.ts';
 	import { SubtitlePanel } from '../subtitles/index.ts';
 	import { groupDownloads, HistoryLine as CompactRow, isRoutine, NoDownloaderNote } from '../downloads/index.ts';
 	import ShowVersions from './ShowVersions.svelte';
@@ -532,6 +532,7 @@
 >
 	{#snippet byline()}
 		<AskedByLine {askers} />
+		<LeavingBadge titleId={title.id} />
 		{#if show?.next_air_date}<span data-testid="next-episode"><b>{t('shows.page.nextEpisode')}</b> {nextWords}</span>{/if}
 		{#if staff}<span class="tp-progress" data-testid="show-progress">{showProgress(show)}</span>{/if}
 	{/snippet}

@@ -105,6 +105,7 @@ export interface AlbumSummary {
 	disambiguation?: string;
 	release_date?: string;
 	included: boolean;
+	edition?: boolean; // an extra edition kept as its own album
 	keep_up_to_date: boolean;
 	dropped?: boolean;
 	pressings: number;
@@ -224,19 +225,22 @@ export interface Movie {
 	runtime?: number;
 	ids: Record<string, string>;
 	poster?: string;
+	backdrop?: string;
+	logo?: string;
 	cinema_date?: string;
 	digital_date?: string;
 	physical_date?: string;
 }
 
 export interface LookupMovie extends Movie, ServerOwned {
+	/** Picked wide card art and logo, as Explore's cards have. */
+	card?: { card_art?: string; card_logo?: string; art_has_title?: boolean };
 	title_id?: number;
 	never_add: boolean;
 	ask?: AskBrief;
 	ask_4k?: AskBrief;
 	has_4k?: boolean;
-	/** Hidden from browsing; managers still find it to add it. */
-	hidden?: boolean;
+	hidden?: boolean; // hidden from browsing; managers still find it to add it
 }
 
 export type AskState = 'asked' | 'approved' | 'turned_down' | 'available';
@@ -258,7 +262,7 @@ export interface Who {
 }
 
 export interface AskStep {
-	kind: 'searching' | 'downloading' | 'importing' | 'waiting_on_admin' | 'waiting' | 'not_out';
+	kind: 'searching' | 'downloading' | 'importing' | 'waiting_on_admin' | 'waiting' | 'not_out' | 'not_kept';
 	text?: string;
 	searched_at?: string;
 	next_search?: string;
@@ -344,7 +348,7 @@ export interface AlertView {
 	moments: Moment[];
 	secret?: string;
 	bot_token?: string;
-	chat_id?: string;
+	chat_id?: string; thread_id?: string;
 	server_url?: string;
 	topic?: string;
 	user_key?: string;
@@ -522,7 +526,7 @@ export interface EventPage {
 export interface HealthCheck {
 	id: number;
 	key: string;
-	kind: 'library_folder' | 'disk_space' | 'source' | 'downloader' | 'backups' | 'update' | 'config_disk' | 'config_folder' | 'waiting_downloads' | 'clear_waiting' | 'save_folder' | 'no_downloader' | 'same_downloader' | 'people_check' | 'pick_rules';
+	kind: 'library_folder' | 'disk_space' | 'source' | 'downloader' | 'backups' | 'update' | 'config_disk' | 'config_folder' | 'waiting_downloads' | 'clear_waiting' | 'save_folder' | 'no_downloader' | 'same_downloader' | 'people_check' | 'plugin_import_check' | 'pick_rules';
 	subject: string;
 	state: 'ok' | 'warning' | 'error';
 	message: string;
@@ -749,6 +753,8 @@ export interface SearchView {
 }
 
 export interface LookupShow extends ServerOwned {
+	/** Picked wide card art and logo, as Explore's cards have. */
+	card?: { card_art?: string; card_logo?: string; art_has_title?: boolean };
 	source: string;
 	name: string;
 	year?: number;
@@ -758,43 +764,14 @@ export interface LookupShow extends ServerOwned {
 	runtime?: number;
 	ids: Record<string, string>;
 	poster?: string;
+	logo?: string;
+	backdrop?: string;
 	seasons?: { number: number; name?: string }[];
 	title_id?: number;
 	never_add?: boolean;
 	ask?: AskBrief;
-	/** Hidden from browsing; managers still find it to add it. */
-	hidden?: boolean;
+	hidden?: boolean; // hidden from browsing; managers still find it to add it
 }
 
-export interface ApiKey {
-	id: number;
-	label: string;
-	hint: string;
-	created_at: string;
-	last_used_at?: string;
-	scopes?: string[];
-	mcp_groups?: string[];
-}
-
-export interface UpdateInfo {
-	on: boolean;
-	feed: string;
-	checked_at?: string;
-	latest?: string;
-	newer: boolean;
-	link?: string;
-	no_release?: boolean;
-	problem?: string;
-	version: string;
-}
-
-/** One hide from GET /api/v1/hidden: a title (tmdb_id, name) or a genre, for everyone (user_id 0) or one person. */
-export interface Hide {
-	id: number;
-	kind: 'movie' | 'show';
-	tmdb_id?: string;
-	genre?: string;
-	name?: string;
-	user_id: number;
-	created_at: string;
-}
+// API keys, update check and hides live in types-system.ts; re-exported here so imports stay the same.
+export type { ApiKey, UpdateInfo, Hide } from './types-system.ts';

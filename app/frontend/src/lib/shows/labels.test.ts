@@ -41,6 +41,7 @@ describe('show words', () => {
 		expect(episodeLabel({ season: 2, episode: 1, absolute: 27 }, 'absolute')).toBe('27 (S02E01)');
 		expect(episodeLabel({ season: 2, episode: 1 }, 'absolute')).toBe('S02E01');
 		expect(label(seasonChoices, 'latest')).toBe('The latest season');
+		expect(label(seasonChoices, 'pilot')).toBe('Pilot only (S01E01)');
 	});
 	it('sums up a season and a show', () => {
 		expect(seasonLine(season(1, { in_library: 2, missing: 1 }))).toBe('2 of 3 aired in the Library · 1 missing');
@@ -79,7 +80,7 @@ describe('shows in the Library filters', () => {
 		expect(matches(a, 'not_out_yet')).toBe(true);
 		expect(matches(b, 'missing')).toBe(false);
 		expect(matches(b, 'better')).toBe(true);
-		expect(counts([a, b])).toEqual({ all: 2, missing: 1, not_out_yet: 1, better: 1, have: 2 });
+		expect(counts([a, b])).toEqual({ all: 2, missing: 1, file_missing: 0, not_out_yet: 1, better: 1, have: 2 });
 	});
 	it('picks by kind', () => {
 		expect(ofKind(a, 'show')).toBe(true);

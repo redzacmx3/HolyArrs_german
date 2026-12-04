@@ -294,8 +294,14 @@
 	"plugins.group.alerts.change": "Puede enviar mensajes y avisos",
 	"plugins.group.media-servers.read": "Puede ver tus servidores multimedia y lo que se está reproduciendo",
 	"plugins.group.media-servers.change": "Puede iniciar un escaneo de biblioteca en tus servidores multimedia",
+	"plugins.group.pages.read": "Puede ver las páginas de HolyArrs que añade",
+	"plugins.group.pages.change": "Puede añadir páginas y herramientas",
+	"plugins.group.sources.read": "Puede ver las fuentes que añade",
+	"plugins.group.sources.change": "Puede servir como fuente de valoraciones, lanzamientos, subtítulos y descargas",
+	"plugins.group.system.read": "Puede ver el estado, las tareas, los registros y los idiomas",
+	"plugins.group.system.change": "Puede ver y cambiar las comprobaciones de estado, las programaciones y los idiomas",
 	"plugins.group.network.read": "Puede ver las páginas de HolyArrs que añade",
-	"plugins.group.network.change": "Puede añadir páginas y herramientas, o hacer HolyArrs accesible desde fuera de tu red doméstica",
+	"plugins.group.network.change": "Puede hacer HolyArrs accesible desde fuera de tu red doméstica",
 	"plugins.scopeDetails": "Detalles",
 	"plugins.warn.forward": "Ve todo lo que pasa por él, incluidos los inicios de sesión",
 	"plugins.warn.downloader": "Recibe archivos y enlaces magnet; las direcciones de los trackers pueden incluir tus claves",
@@ -373,5 +379,8 @@
 	"plugins.testBadge": "Versión de prueba",
 	"plugins.testOnToast": "{name} recibirá versiones de prueba",
 	"plugins.testOffToast": "{name} recibirá versiones normales",
-	"plugins.testFailed": "No se pudieron cambiar las versiones de prueba"
+	"plugins.testFailed": "No se pudieron cambiar las versiones de prueba",
+	"plugins.warn.import-check": "Puede detener importaciones: puede retener una descarga terminada o rechazarla",
+	"plugins.importCheckHold": "Retener descargas cuando no pueda revisarlas",
+	"plugins.importCheckHoldHelp": "Si está detenido o no responde en 10 minutos, la descarga espera en Revisar en lugar de entrar sin revisar."
 }

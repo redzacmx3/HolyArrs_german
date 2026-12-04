@@ -294,8 +294,14 @@
 	"plugins.group.alerts.change": "Może wysyłać wiadomości i alerty",
 	"plugins.group.media-servers.read": "Może widzieć twoje serwery multimediów i co jest odtwarzane",
 	"plugins.group.media-servers.change": "Może uruchomić skanowanie biblioteki na twoich serwerach multimediów",
+	"plugins.group.pages.read": "Może widzieć dodane przez siebie strony HolyArrs",
+	"plugins.group.pages.change": "Może dodawać strony i narzędzia",
+	"plugins.group.sources.read": "Może widzieć dodane przez siebie źródła",
+	"plugins.group.sources.change": "Może służyć jako źródło ocen, wydań, napisów i pobrań",
+	"plugins.group.system.read": "Może widzieć stan, zadania, dzienniki i języki",
+	"plugins.group.system.change": "Może widzieć i zmieniać kontrole stanu, harmonogramy i języki",
 	"plugins.group.network.read": "Może widzieć dodane przez siebie strony HolyArrs",
-	"plugins.group.network.change": "Może dodawać strony i narzędzia lub udostępnić HolyArrs spoza twojej sieci domowej",
+	"plugins.group.network.change": "Może udostępnić HolyArrs spoza twojej sieci domowej",
 	"plugins.scopeDetails": "Szczegóły",
 	"plugins.warn.forward": "Widzi wszystko, co przez niego przechodzi, także logowania",
 	"plugins.warn.downloader": "Otrzymuje pliki i linki magnet; adresy trackerów mogą zawierać twoje klucze",
@@ -373,5 +379,8 @@
 	"plugins.testBadge": "Wersja testowa",
 	"plugins.testOnToast": "{name} będzie dostawać wersje testowe",
 	"plugins.testOffToast": "{name} będzie dostawać zwykłe wersje",
-	"plugins.testFailed": "Nie udało się zmienić wersji testowych"
+	"plugins.testFailed": "Nie udało się zmienić wersji testowych",
+	"plugins.warn.import-check": "Może zatrzymywać importy: może wstrzymać ukończone pobranie lub je odrzucić",
+	"plugins.importCheckHold": "Wstrzymuj pobrania, gdy nie może ich sprawdzić",
+	"plugins.importCheckHoldHelp": "Jeśli jest zatrzymana lub nie odpowie w ciągu 10 minut, pobranie czeka w sekcji Do przejrzenia, zamiast wejść bez sprawdzenia."
 }

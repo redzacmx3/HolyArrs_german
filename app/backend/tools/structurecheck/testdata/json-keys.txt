@@ -50,6 +50,8 @@ RemainingSizeHi
 RemainingSizeLo
 Response
 ScriptStatus
+SearchResult
+SearchResults
 SeriesId
 ServerName
 Source
@@ -93,10 +95,12 @@ addImportListExclusion
 addOptions
 add_cgnat
 add_home_ranges
+add_on
 added
 added_at
 added_names
 added_on
+added_unwatched_days
 addic7ed
 adding
 addition_date
@@ -178,6 +182,7 @@ anilist
 anime
 anime_library_folder_id
 anime_pattern
+answer
 answered
 answers
 apiKey
@@ -308,6 +313,7 @@ boot
 born
 bot_token
 both
+breaks
 budget
 built
 built_at
@@ -339,6 +345,7 @@ candidate
 candidates
 cap
 caps
+card
 card_art
 card_logo
 cards
@@ -350,6 +357,7 @@ category_after_import
 category_after_import_movies
 category_after_import_music
 category_after_import_shows
+category_after_replace
 category_movies
 category_music
 category_shows
@@ -420,6 +428,7 @@ completedLength
 completeness
 completion_date
 completion_on
+conditions
 conf
 confidence
 config
@@ -444,6 +453,7 @@ cookies
 copies
 copies_expected
 copy
+copy_good_enough
 corrected
 count
 count_install
@@ -727,6 +737,8 @@ fingerprint
 finish_reason
 finished
 finished_at
+finished_by
+first
 first-release-date
 firstAired
 first_air
@@ -745,10 +757,12 @@ flatrate
 folder
 folderName
 folderPath
+folder_id
 folder_moved
 folder_name
 folder_path
 folder_pattern
+folder_titles
 folders
 follow
 followedBy
@@ -779,6 +793,7 @@ from
 fromRev
 from_folder
 from_fps
+from_ms
 from_trusted
 from_version
 from_watchlist
@@ -817,6 +832,7 @@ grab_spacing_seconds
 grabs
 grabs_30d
 grabs_per_window
+grace_days
 grant_types
 grants
 group
@@ -910,6 +926,7 @@ imdb_id
 imdb_rating
 imdb_votes
 implementation
+import_check_hold
 import_file
 import_folder
 import_lists
@@ -979,6 +996,7 @@ k
 kbpersec
 kdf
 keep
+keep_edition
 keep_specials
 keep_up_to_date
 kept
@@ -1043,6 +1061,7 @@ last_tried_at
 last_updated
 last_used_at
 last_watched_at
+last_watched_days
 last_year
 later
 latest
@@ -1050,6 +1069,7 @@ launch
 layer
 leans
 leave_folders
+leaves_at
 leechers
 left
 left_out
@@ -1076,6 +1096,7 @@ limit_down
 limit_up
 limits
 line
+line_asks
 lines
 link
 linked
@@ -1099,6 +1120,7 @@ local_recent
 locked
 locked_note
 log
+log_level
 login_expiry
 login_qr
 login_url
@@ -1129,16 +1151,24 @@ manifest_sha256
 mapped
 mappedMovieId
 mappedSeriesId
+marked
 match
 matched
 matched_at
 matched_by_id
+matches
 matchingSubtitles
 max
 max_age_days
+max_inactive_seeding_time
+max_inactive_seeding_time_enabled
 max_rating
+max_ratio
+max_ratio_enabled
 max_rps
 max_s
+max_seeding_time
+max_seeding_time_enabled
 max_uses
 may_ask
 mb
@@ -1418,6 +1448,7 @@ outside_recent
 overlap
 overview
 overviewTranslations
+own_copy
 own_keys_note
 own_only
 owned
@@ -1437,6 +1468,7 @@ pack
 pack_alerts
 pack_digest
 pack_id
+pack_minutes
 pack_slot_ids
 pack_window
 packages
@@ -1529,10 +1561,13 @@ plays
 plex
 plex_available
 plex_friends
+plex_label
 plex_name
+plex_watchlist_add
 plex_watchlists
 plex_watchlists_everyone
 plugin
+plugin_file
 plugins
 points
 pop
@@ -1562,6 +1597,7 @@ pressings
 pressings_chosen
 prev
 preview
+previewed_at
 previous
 previousAiring
 primary-type
@@ -1816,6 +1852,7 @@ seasons_off
 secondary-types
 secondaryYearSourceId
 secondary_types
+seconds
 secret
 secret_set
 secrets_set
@@ -1823,6 +1860,7 @@ section
 secure_url
 security
 seed
+seed_goal
 seed_name
 seed_weight
 seeder
@@ -2069,6 +2107,7 @@ text
 theaters
 theirs
 thetvdb
+thread_id
 through
 thumb
 ticket
@@ -2115,6 +2154,7 @@ to_version
 token
 token_endpoint
 token_endpoint_auth_method
+too_wide
 took
 tool
 top
@@ -2217,6 +2257,7 @@ unkeep_deleted
 unkeep_deleted_episodes
 unkeep_deleted_movies
 unknown
+unmarked
 unmatched
 unreachable
 unresolved
