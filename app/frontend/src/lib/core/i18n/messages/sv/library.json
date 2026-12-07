@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "1 fil raderad",
 	"library.deleted.deletedMany": "{n} filer raderade",
 	"library.deleted.deleteFailed": "Det gick inte att radera filerna",
+	"library.import.seasonsHave": "Avsnitt jag har, plus kommande",
+	"library.import.seasonsHaveHelp": "Avsnitt du redan har fortsätter få bättre kopior, plus allt som sänds från i dag. Saknade gamla avsnitt söks inte.",
 	"library.byHand.nothingByName": "Inget i Biblioteket med det namnet. Lägg först till filmen eller serien.",
 	"library.byHand.placeholder": "Film eller serie i Biblioteket",
 	"library.upkeep.title": "Underhåll",

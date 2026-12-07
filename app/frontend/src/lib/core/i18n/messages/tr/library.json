@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "1 dosya silindi",
 	"library.deleted.deletedMany": "{n} dosya silindi",
 	"library.deleted.deleteFailed": "Dosyalar silinemedi",
+	"library.import.seasonsHave": "Elimdeki bölümler, artı gelecekler",
+	"library.import.seasonsHaveHelp": "Elinizdeki bölümler daha iyi kopyalar almaya devam eder, artı bugünden itibaren yayınlanan her şey. Eksik eski bölümler aranmaz.",
 	"library.byHand.nothingByName": "Kütüphanede bu adla bir şey yok. Önce filmi ya da diziyi ekle.",
 	"library.byHand.placeholder": "Kütüphanedeki film ya da dizi",
 	"library.upkeep.title": "Bakım",

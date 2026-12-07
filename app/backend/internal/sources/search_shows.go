@@ -220,6 +220,21 @@ func (s *Searcher) loadShow(ctx context.Context, ti mediafiles.Title, ver mediaf
 		}
 		set.eps = append(set.eps, e)
 	}
+	// A leftover file in the folder may be an empty episode: no copy is
+	// looked for beside it until a person matches or dismisses it.
+	refs := make([]mediafiles.EpisodeRef, len(set.eps))
+	for i, e := range set.eps {
+		refs[i] = e.ref
+	}
+	held, err := mediafiles.LeftoverEpisodes(ctx, db, ver.ID, set.order(), func() ([]mediafiles.EpisodeRef, error) { return refs, nil })
+	if err != nil {
+		return set, err
+	}
+	for i := range set.eps {
+		if e := &set.eps[i]; e.sl != nil && e.sl.FileID == nil && held[e.it.ID] {
+			e.kept = false
+		}
+	}
 	// The last dated episode of each season, to spot placeholders after it.
 	last := map[int]epSlot{}
 	for _, e := range set.eps {

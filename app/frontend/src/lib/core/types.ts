@@ -213,6 +213,8 @@ export interface VersionView {
 	library_folder_id: number;
 	folder_path: string;
 	keep_up_to_date: boolean;
+	/** What this Version wants of a show's episodes listed later: follow the episode and the Version, want them, or skip them. */
+	new_episodes: 'follow' | 'want' | 'skip';
 	/** The Version's Library folder is look-only: HolyArrs never changes or deletes its files. */
 	look_only?: boolean;
 }
@@ -453,6 +455,7 @@ export interface ReleasePage {
 	limit: number;
 	offset: number;
 	running_job_ids?: number[];
+	sources?: { id: number; name: string }[];
 	// The Pick rules changed after the listed search, so its verdicts may be out of date.
 	rules_changed?: boolean;
 	// Only with no releases: the newest finished search and what came of it.

@@ -118,6 +118,7 @@ var loopOwners = map[string]Owner{
 	"omdb_scores":      Media,
 	"trakt_ratings":    Media,
 	"wishlist":         wishlist,
+	"follow_notices":   Media,
 	"music_warm":       music,
 	"trailer_pass":     Media,
 }

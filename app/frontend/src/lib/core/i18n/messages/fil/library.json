@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "1 file ang natanggal",
 	"library.deleted.deletedMany": "{n} file ang natanggal",
 	"library.deleted.deleteFailed": "Hindi natanggal ang mga file",
+	"library.import.seasonsHave": "Mga episode na meron ako, at ang mga susunod",
+	"library.import.seasonsHaveHelp": "Patuloy na makakakuha ng mas magandang kopya ang mga episode na meron ka na, pati lahat ng ipapalabas simula ngayon. Hindi hinahanap ang mga lumang episode na kulang.",
 	"library.byHand.nothingByName": "Walang ganoong pangalan sa Library. Idagdag muna ang pelikula o show.",
 	"library.byHand.placeholder": "Pelikula o show sa Library",
 	"library.upkeep.title": "Pag-aalaga",

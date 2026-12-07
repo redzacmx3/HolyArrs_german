@@ -532,6 +532,7 @@ POST /api/v1/library/cleanup-rules settings
 POST /api/v1/library/cleanup-rules/preview see
 POST /api/v1/library/copies/search control
 POST /api/v1/library/copies/search/preview control
+POST /api/v1/library/stats/check control
 POST /api/v1/links/{kind}/{id}/restart admin
 POST /api/v1/live/interest see
 POST /api/v1/manual-import control
@@ -633,6 +634,7 @@ POST /api/v1/subtitles/missing/search control
 POST /api/v1/subtitles/search control
 POST /api/v1/subtitles/{id}/clean delete
 POST /api/v1/subtitles/{id}/sync control
+POST /api/v1/subtitles/{id}/sync/undo control
 POST /api/v1/subtitles/{id}/turn-down control
 POST /api/v1/system/key-kit admin
 POST /api/v1/titles add

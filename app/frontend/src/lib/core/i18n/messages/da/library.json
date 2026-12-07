@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "1 fil slettet",
 	"library.deleted.deletedMany": "{n} filer slettet",
 	"library.deleted.deleteFailed": "Filerne kunne ikke slettes",
+	"library.import.seasonsHave": "Afsnit jeg har, plus kommende",
+	"library.import.seasonsHaveHelp": "Afsnit du allerede har, får fortsat bedre kopier, plus alt der sendes fra i dag. Manglende gamle afsnit søges ikke.",
 	"library.byHand.nothingByName": "Intet i Biblioteket med det navn. Tilføj filmen eller serien først.",
 	"library.byHand.placeholder": "Film eller serie i Biblioteket",
 	"library.upkeep.title": "Vedligehold",

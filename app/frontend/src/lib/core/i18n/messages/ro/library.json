@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "1 fișier șters",
 	"library.deleted.deletedMany": "{n} fișiere șterse",
 	"library.deleted.deleteFailed": "Fișierele nu au putut fi șterse",
+	"library.import.seasonsHave": "Episoadele pe care le am, plus cele viitoare",
+	"library.import.seasonsHaveHelp": "Episoadele pe care le ai deja primesc în continuare copii mai bune, plus tot ce apare de azi încolo. Episoadele vechi lipsă nu sunt căutate.",
 	"library.byHand.nothingByName": "Nimic în Bibliotecă cu acest nume. Adaugă mai întâi filmul sau serialul.",
 	"library.byHand.placeholder": "Film sau serial din Bibliotecă",
 	"library.upkeep.title": "Întreținere",
