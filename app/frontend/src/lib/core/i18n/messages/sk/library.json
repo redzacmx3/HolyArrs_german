@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "Zmazaný 1 súbor",
 	"library.deleted.deletedMany": "Zmazané súbory: {n}",
 	"library.deleted.deleteFailed": "Súbory sa nepodarilo zmazať",
+	"library.import.seasonsHave": "Diely, ktoré mám, a budúce",
+	"library.import.seasonsHaveHelp": "Diely, ktoré už máte, naďalej dostávajú lepšie kópie, plus všetko, čo sa vysiela od dnes. Chýbajúce staršie diely sa nehľadajú.",
 	"library.byHand.nothingByName": "V Knižnici nič s týmto názvom. Najprv pridajte film alebo seriál.",
 	"library.byHand.placeholder": "Film alebo seriál v Knižnici",
 	"library.upkeep.title": "Údržba",

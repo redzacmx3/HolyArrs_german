@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "1 archivo eliminado",
 	"library.deleted.deletedMany": "{n} archivos eliminados",
 	"library.deleted.deleteFailed": "No se pudieron eliminar los archivos",
+	"library.import.seasonsHave": "Episodios que tengo, y los futuros",
+	"library.import.seasonsHaveHelp": "Los episodios que ya tienes siguen recibiendo copias mejores, y todo lo que se emita desde hoy. Los episodios pasados que faltan no se buscan.",
 	"library.byHand.nothingByName": "No hay nada en la Biblioteca con ese nombre. Primero añade la película o serie.",
 	"library.byHand.placeholder": "Película o serie de la Biblioteca",
 	"library.upkeep.title": "Mantenimiento",

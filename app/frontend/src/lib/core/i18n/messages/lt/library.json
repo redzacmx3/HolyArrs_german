@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "Ištrintas 1 failas",
 	"library.deleted.deletedMany": "Ištrinta failų: {n}",
 	"library.deleted.deleteFailed": "Nepavyko ištrinti failų",
+	"library.import.seasonsHave": "Turimos serijos ir būsimos",
+	"library.import.seasonsHaveHelp": "Jau turimos serijos toliau gauna geresnes kopijas, taip pat viskas, kas rodoma nuo šiandien. Trūkstamų senų serijų neieškoma.",
 	"library.byHand.nothingByName": "Bibliotekoje nėra nieko tokiu pavadinimu. Pirmiausia pridėkite filmą ar serialą.",
 	"library.byHand.placeholder": "Filmas ar serialas Bibliotekoje",
 	"library.upkeep.title": "Priežiūra",

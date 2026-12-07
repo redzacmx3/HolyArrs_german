@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "1 個のファイルを削除しました",
 	"library.deleted.deletedMany": "{n} 個のファイルを削除しました",
 	"library.deleted.deleteFailed": "ファイルを削除できませんでした",
+	"library.import.seasonsHave": "持っているエピソードとこれからのもの",
+	"library.import.seasonsHaveHelp": "手元のエピソードはより良いコピーに更新され続け、今日以降に放送されるものもすべて対象です。足りない過去のエピソードは検索しません。",
 	"library.byHand.nothingByName": "その名前の作品はライブラリにありません。先に映画か番組を追加してください。",
 	"library.byHand.placeholder": "ライブラリの映画または番組",
 	"library.upkeep.title": "整理",

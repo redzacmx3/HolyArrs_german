@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "Удалён 1 файл",
 	"library.deleted.deletedMany": "Удалено файлов: {n}",
 	"library.deleted.deleteFailed": "Не удалось удалить файлы",
+	"library.import.seasonsHave": "Мои эпизоды и будущие",
+	"library.import.seasonsHaveHelp": "Эпизоды, которые у вас уже есть, продолжают получать лучшие копии, плюс всё, что выходит с сегодняшнего дня. Недостающие старые эпизоды не ищутся.",
 	"library.byHand.nothingByName": "В Медиатеке нет ничего с таким названием. Сначала добавьте фильм или сериал.",
 	"library.byHand.placeholder": "Фильм или сериал в Медиатеке",
 	"library.upkeep.title": "Обслуживание",

@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "Izdzēsts 1 fails",
 	"library.deleted.deletedMany": "Izdzēsti faili: {n}",
 	"library.deleted.deleteFailed": "Failus neizdevās izdzēst",
+	"library.import.seasonsHave": "Manas sērijas un nākamās",
+	"library.import.seasonsHaveHelp": "Jau esošās sērijas turpina saņemt labākas kopijas, kā arī viss, kas tiek rādīts no šodienas. Trūkstošās vecās sērijas netiek meklētas.",
 	"library.byHand.nothingByName": "Bibliotēkā nav nekā ar šādu nosaukumu. Vispirms pievieno filmu vai seriālu.",
 	"library.byHand.placeholder": "Filma vai seriāls Bibliotēkā",
 	"library.upkeep.title": "Uzturēšana",

@@ -278,16 +278,24 @@ func renumberApplied(w *writer, ms []migration) (map[int]bool, error) {
 		for _, r := range all {
 			taken[r.v] = true
 		}
-		for _, r := range all {
-			m, ok := byStem[migrationStem(r.name)]
-			to := m.version
-			if ok && !files[r.name] && stems[migrationStem(r.name)] == 1 && to != r.v && !taken[to] {
-				if _, err := tx.Exec("UPDATE schema_migrations SET version = ?, name = ? WHERE version = ?", to, m.name, r.v); err != nil {
-					return err
+		// Passes until nothing moves: when every fork migration moves up by
+		// the same few numbers, a record's new number is still held by the
+		// one after it until that one has moved.
+		for moved := true; moved; {
+			moved = false
+			for i, r := range all {
+				m, ok := byStem[migrationStem(r.name)]
+				to := m.version
+				if ok && !files[r.name] && stems[migrationStem(r.name)] == 1 && to != r.v && !taken[to] {
+					if _, err := tx.Exec("UPDATE schema_migrations SET version = ?, name = ? WHERE version = ?", to, m.name, r.v); err != nil {
+						return err
+					}
+					log.Printf("store: migration %s is now number %d", r.name, to)
+					delete(taken, r.v)
+					taken[to] = true
+					all[i] = row{to, m.name}
+					moved = true
 				}
-				log.Printf("store: migration %s is now number %d", r.name, to)
-				delete(taken, r.v)
-				taken[to] = true
 			}
 		}
 		for v := range taken {

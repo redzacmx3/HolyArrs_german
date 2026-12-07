@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "Obrisan je 1 fajl",
 	"library.deleted.deletedMany": "Obrisano fajlova: {n}",
 	"library.deleted.deleteFailed": "Fajlove nije bilo moguće obrisati",
+	"library.import.seasonsHave": "Епизоде које имам, плус будуће",
+	"library.import.seasonsHaveHelp": "Епизоде које већ имате и даље добијају боље копије, плус све што се емитује од данас. Старије епизоде које недостају се не траже.",
 	"library.byHand.nothingByName": "У Библиотеци нема ничега под тим називом. Прво додај филм или серију.",
 	"library.byHand.placeholder": "Филм или серија у Библиотеци",
 	"library.upkeep.title": "Одржавање",

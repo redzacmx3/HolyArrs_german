@@ -510,6 +510,8 @@
 	"library.deleted.deletedOne": "ลบ 1 ไฟล์แล้ว",
 	"library.deleted.deletedMany": "ลบ {n} ไฟล์แล้ว",
 	"library.deleted.deleteFailed": "ลบไฟล์ไม่ได้",
+	"library.import.seasonsHave": "ตอนที่ฉันมี และตอนที่จะมา",
+	"library.import.seasonsHaveHelp": "ตอนที่คุณมีอยู่แล้วจะได้สำเนาที่ดีกว่าต่อไป รวมถึงทุกอย่างที่ออกอากาศตั้งแต่วันนี้ ตอนเก่าที่ขาดไปจะไม่ถูกค้นหา",
 	"library.byHand.nothingByName": "ไม่มีเรื่องชื่อนั้นในไลบรารี เพิ่มภาพยนตร์หรือซีรีส์ก่อน",
 	"library.byHand.placeholder": "ภาพยนตร์หรือซีรีส์ในไลบรารี",
 	"library.upkeep.title": "การดูแล",
