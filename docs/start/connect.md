@@ -7,7 +7,7 @@ sidebar: { order: 4, label: "Step 4 of 5: Connect" }
 
 Connect one downloader and one source. When both pass **Test**, HolyArrs can find and fetch titles.
 
-HolyArrs does not download by itself. A **downloader** (qBittorrent, SABnzbd and others) fetches files. A **source** is a feed HolyArrs searches for releases. Four torrent sites are built in (Knaben, TorrentsCSV, SubsPlease and IPTorrents); for other sites, link Prowlarr or Jackett.
+HolyArrs does not download by itself. A **downloader** (qBittorrent, SABnzbd and others) fetches files. A **source** is a feed HolyArrs searches for releases. Six torrent sites are built in (Knaben, TorrentsCSV, SubsPlease, Nyaa, YTS and IPTorrents); for other sites, link Prowlarr or Jackett.
 
 ## Before you start
 
@@ -88,7 +88,6 @@ Prowlarr pushes its sites to HolyArrs and keeps them current. HolyArrs pulls fro
 | **Reach the local network** | Off for a downloader on the internet | on |
 | **HolyArrs can change this Downloader** | Off: new downloads still go in, nothing existing is paused or removed | on |
 | **Try the next Downloader** | Sends to the next one of the same kind if one refuses | on |
-| Send spacing | Gap between sends to one downloader | 2 s |
 
 Stored keys are encrypted and never shown again. Moving a downloader to a new host needs the key typed again. Full page: [Downloaders](../../downloads/downloaders/).
 

@@ -72,6 +72,9 @@ const join = (...parts: (string | false | null | undefined)[]) => parts.filter(B
 /** Capitalises the first letter but leaves names like "qBittorrent" and "iPhone" alone. */
 export const cap = (s: string) => (s && !/^[a-z][A-Z]/.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
 
+/** A health check's message. A newer release's drops "(this is 1.3.23)": the row's name already says this version, and phones cut the line before the news (#1554). */
+export const checkMessage = (d: Record<string, unknown>) => (d.check === 'update' ? str(d.message).replace(/\s*\([^)]*\)$/, '') : str(d.message));
+
 const problemWords: Record<string, string> = {
 	get picture() { return say('downloads.hl.problem.picture'); },
 	get sound() { return say('downloads.hl.problem.sound'); },
@@ -138,7 +141,7 @@ export function plainWhy(reason: string): string {
 	const dl = /^the downloader says (.+)$/i.exec(s);
 	if (dl) s = dl[1].toLowerCase() === 'error' ? say('downloads.hl.dlError') : say('downloads.hl.dlSays', { says: dl[1] });
 	s = s.replace(/[;,]?\s*(look at the import plan|match the files by hand)$/i, '');
-	s = s.replace(/\bno Usenet Downloader is set up\b/i, say('downloads.hl.noUsenetDl')).replace(/\bno torrent Downloader is set up\b/i, say('downloads.hl.noTorrentDl'));
+	s = s.replace(/\bno Usenet Downloader is set up\b/i, say('downloads.hl.noUsenetDl')).replace(/\bno torrent Downloader is set up\b/i, say('downloads.hl.noTorrentDl')).replace(/\bautomatic downloads are off\b/i, say('downloads.hl.autoOff'));
 	s = s.replace(/\bno Release passed the Pick rules\b/i, say('downloads.hl.nothingGood')).replace(/\bRelease(s?)\b/g, 'download$1').replace(/\bPick rules\b/g, say('downloads.hl.qualityRules'));
 	return s;
 }
@@ -170,6 +173,8 @@ export function folderName(e: EventRecord): string {
 export function eventText(e: EventRecord, ctx: LineContext = {}): RowText {
 	const name = e.title_name ?? askedName(e) ?? 'HolyArrs';
 	const d = e.Data ?? {};
+	// The stored Summary names the title in English even when the row shows it in the picked language.
+	const rawName = e.title_original ?? name;
 	const now = ctx.now ?? new Date();
 	const kind = e.TitleID ? ctx.titles?.get(e.TitleID)?.kind : undefined;
 	const eps = episodeBits(e.episode);
@@ -196,8 +201,8 @@ export function eventText(e: EventRecord, ctx: LineContext = {}): RowText {
 		}
 		case 'list_synced': return t(TAG.added, say('downloads.hl.addedList'));
 		case 'title_removed': return t(TAG.removed, join(say('downloads.hl.removedLib'), d.delete_files === true ? say('downloads.hl.filesDeleted') : say('downloads.hl.filesKept')));
-		case 'episodes_removed': return t(TAG.removed, withoutTitle(e.Summary, name) || say('downloads.hl.episodesRemoved'));
-		case 'movie_file_removed': return t(TAG.removed, withoutTitle(e.Summary, name) || say('downloads.hl.filesDeleted'));
+		case 'episodes_removed': return t(TAG.removed, withoutTitle(e.Summary, rawName) || say('downloads.hl.episodesRemoved'));
+		case 'movie_file_removed': return t(TAG.removed, withoutTitle(e.Summary, rawName) || say('downloads.hl.filesDeleted'));
 		case 'folder_scanned': {
 			const v = Array.isArray(d.versions) ? (d.versions as Record<string, unknown>[]) : [];
 			const none = v.length > 0 && v.every((x) => x.exists === false);
@@ -207,7 +212,7 @@ export function eventText(e: EventRecord, ctx: LineContext = {}): RowText {
 			const changes = [num(d.missing) && say('downloads.hl.nMissing', { n: num(d.missing) }), num(d.back) && say('downloads.hl.nBack', { n: num(d.back) }), num(d.found) && say('downloads.hl.nFound', { n: num(d.found) }), num(d.unreachable) && say('downloads.hl.nOut', { n: num(d.unreachable) })].filter(Boolean) as string[];
 			return t(TAG.checked, join(say('downloads.hl.checkedN', { what: plural(num(d.folders) || 1, 'Library folder') }), changes.length ? changes.join(', ') : say('downloads.hl.nothingChanged')));
 		}
-		case 'library_scanned': return t(TAG.checked, join(say('downloads.hl.checkedFolders'), withoutTitle(e.Summary, name)));
+		case 'library_scanned': return t(TAG.checked, join(say('downloads.hl.checkedFolders'), withoutTitle(e.Summary, rawName)));
 		case 'library_folder_health':
 			return str(d.health) && str(d.health) !== 'ok' ? t(TAG.failed, join(say('downloads.hl.folderOut'), plainWhy(str(d.reason)))) : t(TAG.checked, say('downloads.hl.folderFine'));
 		case 'title_refreshed': {
@@ -221,7 +226,7 @@ export function eventText(e: EventRecord, ctx: LineContext = {}): RowText {
 		}
 		case 'album_changed': {
 			const album = /^.*?:\s*(.+?):\s*Keep up to date (on|off)$/i.exec(e.Summary)?.[1];
-			return t(TAG.changed, join(album, keepLine(d) || withoutTitle(e.Summary, name)));
+			return t(TAG.changed, join(album, keepLine(d) || withoutTitle(e.Summary, rawName)));
 		}
 		case 'season_changed': return t(TAG.changed, join(say('downloads.hl.season', { n: num(d.season) }), keepLine(d) || say('downloads.hl.settingsChanged')));
 		case 'title_edited': {
@@ -267,20 +272,20 @@ export function eventText(e: EventRecord, ctx: LineContext = {}): RowText {
 		case 'import_partly_done': return t({ ...TAG.came, tone: 'wait' }, join(say('downloads.hl.partly'), Array.isArray(d.cleanup_wait) && d.cleanup_wait.length ? cleanupHold(d.cleanup_wait.map(String)) : say('downloads.hl.needLook')));
 		case 'import_failed':
 		case 'import_rejected': return t(TAG.failed, plainWhy(str(d.reason)) || say('downloads.hl.nothingPlaced'));
-		case 'file_replaced': return t(TAG.came, join(say('downloads.hl.better'), say('downloads.hl.oldAside')));
+		case 'file_replaced': return t(TAG.came, join(say('downloads.hl.better'), d.deleted === true ? '' : say('downloads.hl.oldAside')));
 		case 'adopted': {
 			const files = num(d.files), albums = num(d.albums);
 			return t(TAG.came, join(say('downloads.hl.foundFolder'), albums ? say('downloads.hl.inAlbums', { tracks: plural(files, 'track'), albums: plural(albums, 'album') }) : files ? plural(files, 'file') : ''));
 		}
 		case 'file_missing': return t(TAG.failed, missingLine(e));
 		case 'file_back': return t(TAG.fixed, say('downloads.hl.fileBack'));
-		case 'file_held': return t(TAG.changed, say('downloads.hl.fileHeld'));
+		case 'file_held': return t(TAG.changed, say(d.deleted === true ? 'mediafiles.delete.goneForGood' : 'downloads.hl.fileHeld'));
 		case 'file_hold_failed': return t(TAG.failed, say('downloads.hl.holdFailed'));
 		case 'holding_cleaned': return t(TAG.changed, say('downloads.hl.holdingCleaned'));
 		case 'free_space_low': return t(TAG.warning, join(say('downloads.hl.lowSpace'), plainWhy(str(d.reason) || str(d.message)).replace(/\s*\([^)]*\)$/, '')));
 		case 'needs_decision': return t(TAG.needs, plainWhy(str(d.reason)));
 		case 'stopped_looking': return t(TAG.changed, join(say('downloads.hl.stoppedLooking'), plainWhy(str(d.reason))));
-		case 'health_broken': return t(str(d.state) === 'warning' ? TAG.warning : TAG.failed, plainWhy(str(d.message) || withoutTitle(e.Summary, name)));
+		case 'health_broken': return t(str(d.state) === 'warning' ? TAG.warning : TAG.failed, plainWhy(checkMessage(d) || withoutTitle(e.Summary, rawName)));
 		case 'health_recovered': return t(TAG.fixed, join(say('downloads.hl.workingAgain'), str(d.subject)));
 		// The tag says the step; the line keeps only who and what ("Maya · Every album").
 		case 'ask_made': return named(TAG.asked, who(e, ctx) || mine(e, str(d.asked_by)) || say('downloads.hl.aMember'), cap(str(d.albums) || str(d.seasons)));
@@ -300,9 +305,9 @@ export function eventText(e: EventRecord, ctx: LineContext = {}): RowText {
 			const plain = str(d.name) || bareNames(e.actor_name);
 			const user = (plain && asActor(plain, e.actor_name)) || shownPerson(e.actor_name) || '';
 			const said = e.Summary.trim();
-			return plain && said.startsWith(plain) ? { name, bits, tag: TAG.changed, line: user + said.slice(plain.length) } : t(TAG.changed, plainWhy(withoutTitle(said, name)) || say('downloads.hl.somethingChanged'));
+			return plain && said.startsWith(plain) ? { name, bits, tag: TAG.changed, line: user + said.slice(plain.length) } : t(TAG.changed, plainWhy(withoutTitle(said, rawName)) || say('downloads.hl.somethingChanged'));
 		}
-		case 'library_folder_unreachable': return t(TAG.failed, join(folderName(e), folderGone(e)) || plainWhy(withoutTitle(e.Summary, name)));
+		case 'library_folder_unreachable': return t(TAG.failed, join(folderName(e), folderGone(e)) || plainWhy(withoutTitle(e.Summary, rawName)));
 		case 'secrets_imported': return t(TAG.changed, join(say('downloads.hl.settingsImported'), say('downloads.hl.nSet', { n: num(d.set) })));
 		case 'media_server_told': return t(TAG.checked, say('downloads.hl.mediaTold'));
 		case 'media_server_failed': return t(TAG.failed, join(say('downloads.hl.mediaFailed'), plainWhy(str(d.reason) || str(d.error))));
@@ -311,15 +316,15 @@ export function eventText(e: EventRecord, ctx: LineContext = {}): RowText {
 			const why = plainWhy(str(d.reason) || str(d.error));
 			return t(TAG.failed, join(to || say('downloads.hl.alertNotSent'), to && why.startsWith(to) ? cap(why.slice(to.length).replace(/^\s*(answered|says|said)?\s*/i, '')) : why));
 		}
-		case 'ai_action_failed': return t(TAG.failed, cap(plainWhy(str(d.error) || str(d.reason))) || withoutTitle(e.Summary, name));
+		case 'ai_action_failed': return t(TAG.failed, cap(plainWhy(str(d.error) || str(d.reason))) || withoutTitle(e.Summary, rawName));
 	}
 	if (k.startsWith('subtitle_')) {
 		const bad = /failed|none|not_found/.test(k);
-		return t(bad ? { word: say('downloads.hl.tag.subtitles'), icon: 'subtitle', tone: 'wait' } : TAG.changed, withoutTitle(e.Summary, name) || say('downloads.hl.subtitlesChanged'));
+		return t(bad ? { word: say('downloads.hl.tag.subtitles'), icon: 'subtitle', tone: 'wait' } : TAG.changed, withoutTitle(e.Summary, rawName) || say('downloads.hl.subtitlesChanged'));
 	}
-	if (k.startsWith('library_folder_')) return t(/unreach|missing|fail/.test(k) ? TAG.failed : TAG.checked, plainWhy(withoutTitle(e.Summary, name)));
-	if (k.startsWith('ask_')) return t(TAG.asked, markAsked(withoutTitle(e.Summary, name), e.asked_names));
-	return t(TAG.changed, plainWhy(withoutTitle(e.Summary, name)) || say('downloads.hl.somethingChanged'));
+	if (k.startsWith('library_folder_')) return t(/unreach|missing|fail/.test(k) ? TAG.failed : TAG.checked, plainWhy(withoutTitle(e.Summary, rawName)));
+	if (k.startsWith('ask_')) return t(TAG.asked, markAsked(withoutTitle(e.Summary, rawName), e.asked_names));
+	return t(TAG.changed, plainWhy(withoutTitle(e.Summary, rawName)) || say('downloads.hl.somethingChanged'));
 }
 
 /** The words of a History row; a folded download says how far it got. */
@@ -360,7 +365,8 @@ function foldedText(row: HistoryRow, ctx: LineContext): RowText {
 		const why = plainWhy(str(bad?.Data?.reason)) || (failed.key === 'imported' ? say('downloads.hl.nothingPlaced') : say('downloads.hl.dlFailed'));
 		return { ...head, tag: TAG.failed, line: scrub(why, head.name) };
 	}
-	if (row.events.some((e) => e.Kind === 'file_replaced')) return { ...head, tag: TAG.came, line: join(say('downloads.hl.better'), res, size, say('downloads.hl.oldAside')) };
+	const replaced = row.events.filter((e) => e.Kind === 'file_replaced');
+	if (replaced.length) return { ...head, tag: TAG.came, line: join(say('downloads.hl.better'), res, size, replaced.every((e) => e.Data?.deleted === true) ? '' : say('downloads.hl.oldAside')) };
 	if (row.steps.find((s) => s.key === 'imported')?.state === 'done') return { ...head, tag: TAG.came, line: join(res, size) };
 	return head;
 }

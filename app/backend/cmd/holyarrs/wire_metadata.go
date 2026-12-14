@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/HolyArrs/holyarrs/app/backend/internal/accounts"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/database"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/secrets"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/metadata"
@@ -16,7 +17,7 @@ import (
 // ownMusic is MusicBrainz asked directly. It answers only in Your own keys
 // mode (the metadata server answers in its own mode, and off asks nothing);
 // HOLYARRS_DIRECT_SOURCES=1 (developers only) keeps it on in every mode.
-func ownMusic(s *database.Store, version string, hosted *metadata.Hosted) metadata.ArtistProvider {
+func ownMusic(s *database.Store, version string, hosted *metadata.Hosted) *metadata.MusicBrainz {
 	mb := musicSource(s, version)
 	if !directSources() {
 		mb.Allowed = hosted.Modes.Direct
@@ -95,7 +96,8 @@ func (a *handlers) metadataModeHandlers() *metadata.ModeHandlers {
 // traktAuth keeps the Trakt sign-in, shared by Outside lists and the watch
 // history read.
 func traktAuth(vault *secrets.Vault) *metadata.TraktAuth {
-	return &metadata.TraktAuth{Secrets: vault, Base: os.Getenv("HOLYARRS_TRAKT_URL")}
+	return &metadata.TraktAuth{Secrets: vault, Base: os.Getenv("HOLYARRS_TRAKT_URL"),
+		OwnerID: func(ctx context.Context) int64 { return accounts.OwnerID(ctx, vault.Store().Read()) }}
 }
 
 // traktRatings reads Library titles' Trakt ratings with the Trakt client id.

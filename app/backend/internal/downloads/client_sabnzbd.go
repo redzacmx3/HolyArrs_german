@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/doctor"
@@ -35,7 +37,14 @@ type Sabnzbd struct {
 	http  *http.Client
 	meter sabMeter
 	now   func() time.Time // nil is time.Now
+	// noStatsAt is when server_stats last answered 404, in Unix seconds; 0
+	// while it answers. SAB-like apps such as Decypharr have no such call.
+	noStatsAt atomic.Int64
 }
+
+// sabStatsRetry is how long a client without server_stats is not asked for
+// it again.
+const sabStatsRetry = 10 * time.Minute
 
 type sabQueue struct {
 	Queue struct {
@@ -115,13 +124,44 @@ func (s *Sabnzbd) HasCategory(ctx context.Context, cat string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var c struct {
-		Categories []string `json:"categories"`
+	cats, err := sabCategories(b)
+	if err != nil {
+		return false, err
 	}
-	if err := json.Unmarshal(b, &c); err != nil {
-		return false, fmt.Errorf("sabnzbd get_cats: %w", err)
+	return hasCategory(cats, cat), nil
+}
+
+// sabCategories reads a category list: SABnzbd's {"categories": [names]},
+// or the {"name": ...} objects and bare lists SAB-like apps such as
+// Decypharr send. Any other answer is an error, as before.
+func sabCategories(b []byte) ([]string, error) {
+	raw := json.RawMessage(b)
+	if t := bytes.TrimSpace(b); len(t) == 0 || t[0] != '[' {
+		var wrapped struct {
+			Categories json.RawMessage `json:"categories"`
+		}
+		if err := json.Unmarshal(b, &wrapped); err != nil || len(wrapped.Categories) == 0 {
+			return nil, fmt.Errorf("sabnzbd get_cats: no category list in the answer")
+		}
+		raw = wrapped.Categories
 	}
-	return hasCategory(c.Categories, cat), nil
+	var names []string
+	if json.Unmarshal(raw, &names) == nil {
+		return names, nil
+	}
+	var objs []struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(raw, &objs); err != nil {
+		return nil, fmt.Errorf("sabnzbd get_cats: %w", err)
+	}
+	out := []string{}
+	for _, o := range objs {
+		if o.Name != "" {
+			out = append(out, o.Name)
+		}
+	}
+	return out, nil
 }
 
 // finishedFolders tells where SABnzbd puts finished jobs, as it sees them: its
@@ -205,6 +245,11 @@ func (s *Sabnzbd) Add(ctx context.Context, r AddRequest) (string, error) {
 			name = safeFileName(r.Name) + ".nzb"
 		}
 		b, err = s.callFile(ctx, "addfile", q, name, r.File)
+		if errors.Is(err, errSabNo) {
+			if why := s.refusal(ctx, name); why != "" {
+				err = fmt.Errorf("%w: %s", errSabNo, why)
+			}
+		}
 	} else {
 		q.Set("name", r.URL)
 		b, err = s.call(ctx, "addurl", q, true)
@@ -222,6 +267,30 @@ func (s *Sabnzbd) Add(ctx context.Context, r AddRequest) (string, error) {
 		return "", errors.New("sabnzbd refused the NZB")
 	}
 	return out.IDs[0], nil
+}
+
+// refusal is SABnzbd's own warning about the uploaded file, "" when it has
+// none: addfile answers a bad NZB with no reason at all.
+func (s *Sabnzbd) refusal(ctx context.Context, file string) string {
+	b, err := s.call(ctx, "warnings", nil, true)
+	if err != nil {
+		return ""
+	}
+	var w struct {
+		Warnings []struct {
+			Text string `json:"text"`
+		} `json:"warnings"`
+	}
+	if json.Unmarshal(b, &w) != nil {
+		return ""
+	}
+	for i := len(w.Warnings) - 1; i >= 0; i-- { // newest last
+		text, _, _ := strings.Cut(html.UnescapeString(w.Warnings[i].Text), "\n")
+		if strings.Contains(text, file) {
+			return cleanLine(text)
+		}
+	}
+	return ""
 }
 
 // List returns the jobs in category.

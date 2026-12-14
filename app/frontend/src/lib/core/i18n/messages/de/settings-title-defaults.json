@@ -1,7 +1,7 @@
 {
-	"settings.titleDefaults.saved": "Standards für Filme und Serien gespeichert",
-	"settings.titleDefaults.title": "Standards für Filme und Serien",
-	"settings.titleDefaults.titleReadOnly": "Standards für Filme und Serien, nur lesbar",
+	"settings.titleDefaults.saved": "Film- und Serien-Standards gespeichert",
+	"settings.titleDefaults.title": "Film- und Serien-Standards",
+	"settings.titleDefaults.titleReadOnly": "Film- und Serien-Standards, nur lesen",
 	"settings.titleDefaults.readOnly": "Zum Ändern brauchst du die Berechtigung für Einstellungen.",
 	"settings.titleDefaults.movies": "Filme",
 	"settings.titleDefaults.folder": "Bibliotheksordner",
@@ -24,5 +24,11 @@
 	"settings.titleDefaults.order": "Folgenreihenfolge",
 	"settings.titleDefaults.details": "Details von",
 	"settings.titleDefaults.tvdbKey": "TheTVDB braucht einen eigenen Schlüssel. <a>Füge einen hinzu</a>, um es zu nutzen.",
-	"settings.titleDefaults.where": "Jeder <a>Bibliotheksordner</a> hat eine eigene Qualität. <a2>Anfrageregeln</a2> und <a3>Externe Listen</a3> behalten ihre eigenen Einstellungen."
+	"settings.titleDefaults.where": "Jeder <a>Bibliotheksordner</a> hat eine eigene Qualität. <a2>Anfrageregeln</a2> und <a3>Externe Listen</a3> behalten ihre eigenen Einstellungen.",
+	"settings.titleDefaults.fourK": "Auch eine 4K-Kopie behalten",
+	"settings.titleDefaults.fourKHint": "Eine zweite Variante für jeden neuen Titel, egal wie er hinzugefügt wird",
+	"settings.titleDefaults.fourKFolder": "4K-Bibliotheksordner",
+	"settings.titleDefaults.fourKSameFolder": "Der Ordner der Qualität, sonst derselbe",
+	"settings.titleDefaults.fourKQuality": "4K-Qualität",
+	"settings.titleDefaults.fourKNamed": "Die Qualität namens 4K"
 }

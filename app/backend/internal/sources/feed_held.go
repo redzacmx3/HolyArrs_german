@@ -40,9 +40,23 @@ func (s *Searcher) freeFailedHeld(ctx context.Context, by domain.Actor, held map
 
 // grabHeld chooses the Held Releases whose wait is over and returns how many Slots were settled.
 func (s *Searcher) grabHeld(ctx context.Context, by domain.Actor, jobID *int64, now time.Time) (int, error) {
+	if err := s.freeStallHeld(ctx, by, now); err != nil {
+		return 0, err
+	}
 	slots, err := mediafiles.HeldSlotsDue(ctx, s.Store.Read(), now)
 	if err != nil {
 		return 0, err
+	}
+	// While automatic downloads are off a wait that is over sends nothing: the
+	// Slot goes back to looking and says why, and a person can still choose.
+	if s.autoOff(ctx) {
+		for _, sl := range slots {
+			_ = s.Store.Write(ctx, func(tx *sql.Tx) error {
+				return unholdTx(tx, *sl.HeldReleaseID, autoOffWhy, by, sl.ID)
+			})
+			s.publish("slot", map[string]any{"id": sl.ID, "state": mediafiles.SlotWanted, "reason": autoOffWhy})
+		}
+		return 0, nil
 	}
 	n := 0
 	done := map[int64]bool{}
@@ -96,6 +110,18 @@ func (s *Searcher) grabHeld(ctx context.Context, by domain.Actor, jobID *int64, 
 			done[sl.ID] = true
 			continue
 		}
+		// A copy no longer kept up to date is not grabbed when its wait ends.
+		if c, err := s.loadSlot(ctx, sl.ID); err == nil && !slotKept(c) {
+			s.dropHeldNotKept(ctx, sl.ID, rel, by)
+			done[sl.ID] = true
+			continue
+		}
+
+		// A policy that now holds or refuses the Release keeps an older timed wait from grabbing it.
+		if s.dueHeldBlocked(ctx, mediafiles.Slot{ID: sl.ID, ItemID: sl.ItemID, VersionID: sl.VersionID}, rel, by, now) {
+			done[sl.ID] = true
+			continue
+		}
 
 		// A season pack or album held for several Slots is chosen for all on its pick list that still hold it.
 		// A Release with no pick list (one left waiting by an older build) is chosen for every due Slot of this Version that holds it.
@@ -111,10 +137,35 @@ func (s *Searcher) grabHeld(ctx context.Context, by domain.Actor, jobID *int64, 
 				}
 			}
 		}
+		// Every Slot still waits on this Release now, and each is checked by its own policy; a blocked or moved one stays out.
+		if len(pick) > 1 {
+			ok := pick[:0:0]
+			for _, id := range pick {
+				if h, err := mediafiles.HeldReleaseOf(ctx, s.Store.Read(), id); err != nil || !h.Valid || h.Int64 != rel.ID {
+					continue
+				}
+				if id != sl.ID && s.dueHeldBlocked(ctx, mediafiles.Slot{ID: id}, rel, by, now) {
+					done[id] = true
+					continue
+				}
+				if id != sl.ID {
+					if c, err := s.loadSlot(ctx, id); err == nil && !slotKept(c) {
+						s.dropHeldNotKept(ctx, id, rel, by)
+						done[id] = true
+						continue
+					}
+				}
+				ok = append(ok, id)
+			}
+			pick = ok
+		}
 		for _, id := range pick {
 			done[id] = true
 		}
-		if err := s.settleChosenMany(ctx, pick, rel.ID, rel.Name, by); errors.Is(err, ErrBusy) {
+		if len(pick) == 0 {
+			continue
+		}
+		if err := s.settleChosenMany(withDue(ctx, rel.ID, now), pick, rel.ID, rel.Name, by); errors.Is(err, ErrBusy) {
 			continue
 		} else if err != nil {
 			return n, err
@@ -130,6 +181,38 @@ func (s *Searcher) grabHeld(ctx context.Context, by domain.Actor, jobID *int64, 
 		}
 	}
 	return n, nil
+}
+
+// heldNotKeptWhy is the reason on a Slot taken out of its wait because its
+// copy is no longer kept up to date.
+const heldNotKeptWhy = "Version not kept up to date"
+
+// dropHeldNotKept takes one Slot out of its wait on rel: back to wanted, or
+// to in_library when it has a file, as a stopped copy's Slots are.
+func (s *Searcher) dropHeldNotKept(ctx context.Context, slotID int64, rel domain.Release, by domain.Actor) {
+	_ = s.Store.Write(ctx, func(tx *sql.Tx) error {
+		list, err := mediafiles.SlotsHeldBy(tx, rel.ID)
+		if err != nil {
+			return err
+		}
+		for _, h := range list {
+			if h.ID != slotID {
+				continue
+			}
+			if err := mediafiles.ClearSlotHeldTx(tx, h.ID); err != nil {
+				return err
+			}
+			if !h.HasFile {
+				return mediafiles.MoveSlotTx(tx, h.ID, mediafiles.SlotWanted, heldNotKeptWhy, by)
+			}
+			// held cannot go straight to in_library.
+			if err := mediafiles.MoveSlotTx(tx, h.ID, mediafiles.SlotBetterWanted, heldNotKeptWhy, by); err != nil {
+				return err
+			}
+			return mediafiles.MoveSlotTx(tx, h.ID, mediafiles.SlotInLibrary, heldNotKeptWhy, by)
+		}
+		return nil
+	})
 }
 
 // freeUnfilledHeld sends a waiting Slot back to looking when the Release it

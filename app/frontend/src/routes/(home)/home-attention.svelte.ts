@@ -9,7 +9,7 @@ import type { Tint } from '#lib/core/settings.ts';
 import type { HomeContext } from './home-context.ts';
 import { t } from '#lib/core/i18n/i18n.svelte.ts';
 
-export function createHomeAttention(ctx: Pick<HomeContext, 'checks' | 'health' | 'settled' | 'uncheckedParts' | 'folders' | 'owner' | 'rows' | 'admin' | 'downloads' | 'manager' | 'uncheckedDl' | 'uncheckedHealth' | 'home' | 'asks'>) {
+export function createHomeAttention(ctx: Pick<HomeContext, 'checks' | 'health' | 'settled' | 'uncheckedParts' | 'folders' | 'owner' | 'rows' | 'admin' | 'downloads' | 'manager' | 'uncheckedDl' | 'uncheckedHealth' | 'home' | 'asks' | 'askCounts' | 'toApprove' | 'waitingTotal'>) {
 	const failingChecks = (kind: string) => (ctx.checks?.checks ?? []).filter((c) => c.kind === kind && shownState(c) !== 'ok');
 	const srcs = $derived(partCount(ctx.health?.sources, failingChecks('source').map((c) => c.subject)));
 	const dls = $derived(partCount(ctx.health?.downloaders, failingChecks('downloader').map((c) => c.subject)));
@@ -19,11 +19,13 @@ export function createHomeAttention(ctx: Pick<HomeContext, 'checks' | 'health' |
 	// Hands-off mode: files stay in the Downloader, so Home asks for no Library folder.
 	const handsOff = $derived(session.s.handsOff);
 	const steps = $derived([
-		...(handsOff ? [] : [{ done: ctx.folders.length > 0, text: t('home.chooseALibraryFolder'), detail: t('home.tellHolyarrsWhereFinished'), href: '/settings/library-folders', cta: t('home.chooseAFolder') }]),
-		...(noSources ? [] : [{ done: srcs.total > 0, text: t('home.addASource'), detail: t('home.connectAPlaceWhere'), href: '/settings/sources', cta: t('home.addASource') }]),
-		{ done: dls.total > 0, text: t('home.addADownloader'), detail: t('home.connectTheAppThat'), href: '/settings/downloaders', cta: t('home.addADownloader') },
-		{ done: false, text: t('home.addYourFirstTitle'), detail: t('home.searchForSomethingNew'), href: '/search', cta: t('home.findATitle') }
+		...(handsOff ? [] : [{ done: ctx.folders.length > 0, text: t('home.chooseALibraryFolder'), detail: t('home.tellHolyarrsWhereFinished'), label: t('home.library'), href: '/settings/library-folders', cta: t('home.chooseAFolder') }]),
+		...(noSources ? [] : [{ done: srcs.total > 0, text: t('home.addASource'), detail: t('home.connectAPlaceWhere'), label: t('home.sources'), href: '/settings/sources', cta: t('home.addASource') }]),
+		{ done: dls.total > 0, text: t('home.addADownloader'), detail: t('home.connectTheAppThat'), label: t('home.downloaders'), href: '/settings/downloaders', cta: t('home.addADownloader') },
+		{ done: false, text: t('home.addYourFirstTitle'), detail: t('home.searchForSomethingNew'), label: '', href: '/search', cta: t('home.findATitle') }
 	]);
+	/** The parts setup covers, for the Finish setup card; empty until they are read, so nothing done shows as missing. */
+	const setupParts = $derived(partsRead ? steps.filter((s) => s.label) : []);
 	const doneCount = $derived(steps.filter((s) => s.done).length);
 	const nextStep = $derived(steps.find((s) => !s.done) ?? steps[steps.length - 1]);
 
@@ -104,12 +106,18 @@ export function createHomeAttention(ctx: Pick<HomeContext, 'checks' | 'health' |
 	const libCards = $derived(libraryCards(ctx.home?.library, ctx.manager ? '/downloads' : undefined));
 	const diskTotal = $derived(libCards.reduce((t, c) => t + c.size, 0));
 	const showDisk = $derived(ctx.owner && libCards.length > 0);
-	const waiting = $derived(ctx.asks.filter((a) => a.state === 'asked'));
+	const waiting = $derived(ctx.toApprove);
+	// The numbers are the server's totals: the rows are only a first page. A turned-down ask is not open.
+	const mineOpen = $derived((ctx.askCounts?.pending ?? 0) + (ctx.askCounts?.processing ?? 0));
+	const mineDeclined = $derived(ctx.askCounts?.turned_down ?? 0);
 	const mine = $derived(ctx.asks.filter((a) => a.mine && a.state !== 'available'));
 	const mineShown = $derived(mine.slice(0, 20));
 
 	return {
-		get mine() { return mine; },
+		get mineOpen() { return mineOpen; },
+		get mineDeclined() { return mineDeclined; },
+		get mineApproved() { return ctx.askCounts?.processing ?? 0; },
+		get waitingCount() { return ctx.waitingTotal; },
 		get mineShown() { return mineShown; },
 		get libCards() { return libCards; },
 		get showDisk() { return showDisk; },
@@ -132,6 +140,7 @@ export function createHomeAttention(ctx: Pick<HomeContext, 'checks' | 'health' |
 		get dls() { return dls; },
 		get doneCount() { return doneCount; },
 		get steps() { return steps; },
+		get setupParts() { return setupParts; },
 		get nextStep() { return nextStep; },
 	};
 }

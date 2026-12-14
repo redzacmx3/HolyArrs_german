@@ -14,7 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	domain "github.com/HolyArrs/holyarrs/app/backend/internal/core/model"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/mediafiles"
@@ -47,6 +46,9 @@ type Target struct {
 	ReleaseName string // the grabbed release's name, when the download is a grab
 	Protocol    string // the Downloader's protocol, stored on the File
 	oneVideo    bool   // the download holds a single video (movieName)
+	// Others are the library's other movies: a grabbed file that names one
+	// of them is never placed on this movie.
+	Others []mediafiles.TitleRef
 }
 
 func (t Target) fileName(p releasename.Result, source string) string {
@@ -54,9 +56,9 @@ func (t Target) fileName(p releasename.Result, source string) string {
 	if t.Naming != nil {
 		ns = *t.Naming
 	}
-	ext := filepath.Ext(source)
+	base, ext := libraryExt(source)
 	if !ns.RenameOnImport {
-		return EditionFileName(mediafiles.CleanWith(ns, strings.TrimSuffix(filepath.Base(source), ext))+strings.ToLower(ext), mediafiles.CleanWith(ns, t.Edition))
+		return EditionFileName(mediafiles.CleanWith(ns, base)+strings.ToLower(ext), mediafiles.CleanWith(ns, t.Edition))
 	}
 	release, p := t.movieName(source, p)
 	facts := mediafiles.FactsFrom(t.TitleName, t.Year, t.IDs, p, release, ext).WithTorrent(t.ReleaseName)
@@ -71,6 +73,40 @@ func (t Target) fileName(p releasename.Result, source string) string {
 	}
 	name := mediafiles.FileName(ns, facts)
 	return NameWithEdition(ns, name, t.Edition)
+}
+
+// libraryExt splits a video's file name into its name and the extension it
+// gets in the Library. A ".ts" or ".m2ts" ending on a file that is Matroska
+// or MP4 inside ("x.mkv.ts", #1615) takes the real extension, and an inner
+// extension that says the same is dropped from the name.
+func libraryExt(source string) (base, ext string) {
+	name := filepath.Base(source)
+	ext = filepath.Ext(name)
+	base = strings.TrimSuffix(name, ext)
+	if l := strings.ToLower(ext); l != ".ts" && l != ".m2ts" {
+		return base, ext
+	}
+	real := mediafiles.SniffedExt(source)
+	if real == "" {
+		return base, ext
+	}
+	if inner := filepath.Ext(base); strings.EqualFold(inner, real) {
+		return strings.TrimSuffix(base, inner), strings.ToLower(inner)
+	}
+	return base, real
+}
+
+// releaseStem is a video's file name as a release name: without its
+// extension, and without the video extension under a ".ts" or ".m2ts"
+// ("x.mkv.ts"). It reads the name only, so it holds after a file has moved.
+func releaseStem(source string) string {
+	name := filepath.Base(source)
+	ext := strings.ToLower(filepath.Ext(name))
+	name = name[:len(name)-len(ext)]
+	if inner := filepath.Ext(name); (ext == ".ts" || ext == ".m2ts") && videoExt[strings.ToLower(inner)] {
+		name = strings.TrimSuffix(name, inner)
+	}
+	return name
 }
 
 var videoExt = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".m4v": true, ".ts": true, ".m2ts": true, ".wmv": true,
@@ -161,54 +197,6 @@ func Scan(root string) ([]Candidate, error) {
 		return nil
 	})
 	return out, err
-}
-
-func isSample(path string, p releasename.Result) bool {
-	if p.Has("sample") {
-		return true
-	}
-	for _, part := range strings.Split(filepath.ToSlash(strings.ToLower(path)), "/") {
-		if part == "sample" || part == "samples" {
-			return true
-		}
-	}
-	base := strings.ToLower(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
-	for _, w := range strings.FieldsFunc(base, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-		if w == "sample" {
-			return true
-		}
-	}
-	return false
-}
-
-func sampleByLength(facts map[string]any, minutes int) bool {
-	secs := factInt(facts, "runtime_seconds")
-	if secs <= 0 {
-		return false
-	}
-	if secs < 15 {
-		return true
-	}
-	if minutes <= 0 {
-		return false
-	}
-	least := 15
-	switch {
-	case minutes > 30:
-		least = 10 * 60
-	case minutes > 10:
-		least = 5 * 60
-	case minutes > 3:
-		least = 90
-	}
-	return secs < least
-}
-
-func lengthWords(secs int) string {
-	if secs < 120 {
-		return strconv.Itoa(secs) + " seconds"
-	}
-	return strconv.Itoa(secs/60) + " minutes"
 }
 
 func confidence(c releasename.Conf) float64 {
@@ -549,6 +537,13 @@ func place(s mediafiles.PlanStep, ops Ops, resumeFrom time.Time) mediafiles.Plac
 		return r
 	}
 	if errors.Is(linkErr, fs.ErrExist) {
+		if s.Move && sameFile(s.SourceFile, s.TargetPath) {
+			// The move linked the target but could not drop the source
+			// (#1847): the file is in place, the download keeps its name.
+			r.Outcome, r.PlacedBy = "placed", "hardlink"
+			r.Error = moveNote
+			return r
+		}
 		r.Outcome, r.Error = "refused", "a file appeared at the target"
 		return r
 	}
@@ -587,6 +582,19 @@ func insideReal(root, p string) bool {
 	}
 }
 
+// inSameNamedFolder returns the file inside p when p is a folder holding a
+// regular file of the same name, else p. rdt-client names a file without the
+// torrent folder that shares its name.
+func inSameNamedFolder(p string) string {
+	if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+		in := filepath.Join(p, filepath.Base(p))
+		if fi, err := os.Stat(in); err == nil && fi.Mode().IsRegular() {
+			return in
+		}
+	}
+	return p
+}
+
 func candidates(root string, files []domain.SeenFile) ([]Candidate, []mediafiles.PlanStep) {
 	var cands []Candidate
 	var bad []mediafiles.PlanStep
@@ -600,6 +608,9 @@ func candidates(root string, files []domain.SeenFile) ([]Candidate, []mediafiles
 			}
 		}
 		cand := filepath.Join(root, filepath.FromSlash(name))
+		if ok {
+			cand = inSameNamedFolder(cand)
+		}
 		if ok {
 			ok = under(root, cand)
 		}
@@ -642,6 +653,10 @@ type Importer struct {
 	// Library folder and rel its path there before, so the torrent that gave
 	// it can move to its category for replaced torrents.
 	OnReplaced func(ctx context.Context, root, rel string)
+	// OnReplacedFiles runs once per import with every Library file that import
+	// replaced, carrying its pre-removal FileInfo so cross-seeds and adopted
+	// torrents can be matched in one torrent-list pass.
+	OnReplacedFiles func(ctx context.Context, files []ReplacedFile)
 	// OnFilesGone runs when a finished download's files were all taken by
 	// another app before the import, so a rescan can link the copy that app
 	// placed in the Title's folder.

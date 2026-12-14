@@ -5,6 +5,7 @@ import (
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/outbound"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,9 @@ type StatusAnswer struct {
 	Known []string `json:"known"`
 	// MetadataUp says the metadata server answers.
 	MetadataUp bool `json:"metadata_up"`
+	// NoHardlink maps the text of a no-hardlink warning to its Library
+	// folder, so the row can offer "Copying is expected".
+	NoHardlink map[string]int64 `json:"no_hardlink,omitempty"`
 }
 
 type NamedState struct{ Name, State string }
@@ -141,6 +145,13 @@ func SettingsStatus(in StatusInput) StatusAnswer {
 			sev = "error"
 		}
 		add(StatusItem{to.group, to.page, text, sev}, c.Kind+":"+c.Subject)
+		// A folder check only warns for no hardlinks; its other problems are errors.
+		if id, err := strconv.ParseInt(strings.TrimPrefix(c.Key, "library_folder:"), 10, 64); err == nil && c.State == Warning {
+			if a.NoHardlink == nil {
+				a.NoHardlink = map[string]int64{}
+			}
+			a.NoHardlink[text] = id
+		}
 	}
 	for _, s := range in.States {
 		to, ok := stateTarget[s.Kind]
@@ -185,6 +196,9 @@ func SettingsStatus(in StatusInput) StatusAnswer {
 		for _, d := range in.Downloaders {
 			if d.State == "not_answering" || d.State == "sign_in_refused" {
 				add(StatusItem{"copies", "/settings/downloaders", "The Downloader " + d.Name + " is not answering", "error"}, "downloader:"+d.Name)
+			}
+			if d.State == "stalled" {
+				add(StatusItem{"copies", "/settings/downloaders", "The Downloader " + d.Name + " stalled and has not moved since", "warning"}, "downloader:"+d.Name)
 			}
 		}
 	}
@@ -422,9 +436,10 @@ func (a *StatusHandlers) statusInput(ctx context.Context, now time.Time) (Status
 	if err != nil {
 		return in, err
 	}
+	stalled, _, _ := downloads.StalledDownloaders(ctx, db, now) // no answer leaves the health as it is
 	in.Downloaders = []NamedState{}
 	for _, d := range dls {
-		in.Downloaders = append(in.Downloaders, NamedState{d.Name, downloads.HealthOf(d, now).State})
+		in.Downloaders = append(in.Downloaders, NamedState{d.Name, downloads.StalledHealth(downloads.HealthOf(d, now), stalled[d.ID]).State})
 	}
 	if a.NewestBackup != nil {
 		if newest, ok := a.NewestBackup(); ok {

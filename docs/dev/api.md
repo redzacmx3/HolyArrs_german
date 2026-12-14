@@ -27,6 +27,8 @@ You should get JSON back. Errors are `{"error": "plain words"}` with an HTTP sta
 | Scope | Allows |
 |---|---|
 | `health_read` | Only the health feed, for monitoring tools |
+| `metrics_read` | Only `/metrics`, for Prometheus |
+| `calendar_read` | Only the calendar feed, `/api/v1/calendar.ics`. A key with only this scope may be sent as `?key=` |
 | `read` | The read routes, health feed included |
 | `write` | Changes, except admin routes and controls |
 | `admin` | People, invites, ask limits, API keys, passwords and two-factor, sign-in settings, restore |
@@ -34,6 +36,20 @@ You should get JSON back. Errors are `{"error": "plain words"}` with an HTTP sta
 | `all` | `read`, `write` and `admin`. Not `control` |
 
 Give a monitoring tool `health_read` and nothing else.
+
+### Show download progress on a request
+
+`GET /api/v1/asks` and `GET /api/v1/asks/{id}` add a `download` object to an approved ask while something is on the way for it. Callers with the Approve permission get it on every ask; anyone else gets it on their own asks.
+
+| Field | Meaning |
+|---|---|
+| `phase` | The same words as the Downloads screen, such as `downloading`, `stalled`, `importing` or `needs_a_decision` |
+| `downloads` | How many downloads are counted |
+| `progress` | From 0 to 1, all of them together |
+| `size`, `size_done`, `size_left` | Bytes. Left out while one size is not known |
+| `eta` | Seconds. Left out when one download has no estimate |
+
+It counts only the ask's own copy, seasons, episodes or albums. A season pack counts whole. `step` still says where the ask is when there is no `download`.
 
 ### Find a route
 

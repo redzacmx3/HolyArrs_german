@@ -16,6 +16,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/doctor"
@@ -51,9 +52,16 @@ type Qbittorrent struct {
 	verMu      sync.Mutex
 	ver        [3]int
 	verAt      time.Time
+	// noFeedAt is when the client last turned out to have no change feed (a
+	// qBittorrent stand-in such as Decypharr or zurg), in Unix seconds; 0
+	// while it has one.
+	noFeedAt atomic.Int64
 	// cats are the Downloader's own categories; Pause all and Resume all
 	// touch only torrents in them.
 	cats []string
+	// annMu guards ann, the last per-torrent answer of trackerWorks (see settleAnnounce).
+	annMu sync.Mutex
+	ann   map[string]announceSeen
 }
 
 // qbitTorrent is one row of torrents/info. Pointer fields are the ones older clients leave out.
@@ -63,6 +71,7 @@ type qbitTorrent struct {
 	InfohashV1  string   `json:"infohash_v1"`
 	Name        string   `json:"name"`
 	Category    string   `json:"category"`
+	Tags        string   `json:"tags"` // comma separated
 	SavePath    string   `json:"save_path"`
 	ContentPath string   `json:"content_path"`
 	Size        int64    `json:"size"`
@@ -310,6 +319,12 @@ func (q *Qbittorrent) Get(ctx context.Context, id string) (Job, error) {
 		return Job{}, ErrNotFound
 	}
 	j := js[0]
+	if q.noFeedAt.Load() != 0 && j.Progress >= 1 {
+		// Stand-ins name files in their own ways, so a finished download is
+		// read from disk at its content path instead. Until then the names
+		// still serve the fake-file check.
+		return j, nil
+	}
 	b, err := q.call(ctx, http.MethodGet, "torrents/files", url.Values{"hash": {j.ID}})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -347,9 +362,6 @@ func rootedFileNames(files []File, save, content string) []File {
 	for _, f := range files {
 		rooted = rooted || strings.HasPrefix(strings.ReplaceAll(f.Name, `\`, "/"), "/")
 	}
-	if !rooted && !folder {
-		return files
-	}
 	s, c := path.Clean(strings.ReplaceAll(save, `\`, "/")), path.Clean(raw)
 	prefix := ""
 	switch {
@@ -357,6 +369,19 @@ func rootedFileNames(files []File, save, content string) []File {
 	case strings.HasPrefix(c, strings.TrimSuffix(s, "/")+"/"):
 		prefix = strings.TrimPrefix(c, strings.TrimSuffix(s, "/")+"/")
 	default:
+		return files
+	}
+	// Several files below a content path that none of them starts with: that
+	// path is their folder even without a trailing separator (rdt-client, #1544).
+	if !rooted && !folder && len(files) > 1 && prefix != "" {
+		folder = true
+		for _, f := range files {
+			if strings.HasPrefix(strings.ReplaceAll(f.Name, `\`, "/"), prefix+"/") {
+				folder = false
+			}
+		}
+	}
+	if !rooted && !folder {
 		return files
 	}
 	if !folder {
@@ -608,12 +633,23 @@ func jobFromTorrent(t qbitTorrent) Job {
 	if alt == strings.ToLower(t.Hash) {
 		alt = ""
 	}
-	return Job{ID: strings.ToLower(t.Hash), AltID: alt, Name: t.Name, Category: t.Category, SavePath: save, ContentPath: t.ContentPath,
+	return Job{ID: strings.ToLower(t.Hash), AltID: alt, Name: t.Name, Category: t.Category, Tags: splitTags(t.Tags), SavePath: save, ContentPath: t.ContentPath,
 		Size: t.Size, Progress: t.Progress, Speed: t.DLSpeed, UpSpeed: max(t.UPSpeed, 0), Seeds: max(t.NumSeeds, 0), Peers: max(t.NumLeechs, 0), SeedsTotal: max(t.NumComplete, 0), PeersTotal: max(t.NumIncompl, 0), ETA: eta, State: state, Detail: detail,
 		AddedAt: max(t.AddedOn, 0), Ratio: max(t.Ratio, 0), Limits: t.limits(),
 		DoneAt: max(t.DoneOn, 0), QueuePos: max(t.QueuePos, 0), Tracker: HostOnly(t.Tracker), TrackerProblem: t.problem(),
 		LimitDown: max(t.DLLimit, 0), LimitUp: max(t.UPLimit, 0),
 		LastActivity: max(t.LastAct, 0), SeedingTime: max(t.SeedTime, 0), SeenComplete: max(t.SeenDone, 0), Uploaded: max(t.Uploaded, 0), TimeActive: max(t.TimeActive, 0), Availability: t.avail()}
+}
+
+// splitTags reads qBittorrent's "a, b" tag list; nil when there are none.
+func splitTags(s string) []string {
+	var out []string
+	for _, v := range strings.Split(s, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // moveWait is how long a finished torrent may sit in the temporary folder
@@ -646,6 +682,7 @@ func (t qbitTorrent) avail() *float64 {
 }
 
 // problem names the tracker trouble, if any. An active torrent that has trackers but none answering counts as an announce problem.
+// OtherErr is set when any one announce address failed; settleAnnounce clears it when another tracker still works.
 func (t qbitTorrent) problem() string {
 	switch {
 	case t.TrackerErr:
@@ -721,5 +758,6 @@ func (q *Qbittorrent) info(ctx context.Context, f url.Values) ([]Job, error) {
 	for i, t := range ts {
 		out[i] = jobFromTorrent(t)
 	}
+	q.settleAnnounce(ctx, ts, out)
 	return out, nil
 }

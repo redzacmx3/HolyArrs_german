@@ -5,7 +5,7 @@
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { DEFAULT_RATINGS, MAX_RATINGS, RATING_SOURCES, ratingPicks, resetRatingPicks, setRatingPick } from '#lib/ui/rating-picks.svelte.ts';
-	import { theme, setTheme, type ThemeChoice, motionPref, setMotionPref, type MotionChoice, backdrop, setBackdrop, type Backdrop, ABOUT_ITEMS, aboutIsDefault, aboutPicks, resetAboutPicks, setAboutPick, Table, LanguagePicker, LanguageRetry } from '#lib/accounts/index.ts';
+	import { ThemePicker, ThemeAdmin, motionPref, setMotionPref, particlesPref, setParticlesPref, setParticlesAmount, type MotionChoice, backdrop, setBackdrop, type Backdrop, ABOUT_ITEMS, aboutIsDefault, aboutPicks, resetAboutPicks, setAboutPick, Table, LanguagePicker, LanguageRetry } from '#lib/accounts/index.ts';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/core/api.ts';
 	import { plainMessage as message } from '#lib/core/settings.ts';
@@ -18,7 +18,6 @@
 	const aboutGroups = ['Information', 'Production', 'Links', 'Ratings', 'Feel'] as const;
 	const isDefault = $derived(!ratingPicks.custom && ratingPicks.list.length === DEFAULT_RATINGS.length && DEFAULT_RATINGS.every((r) => ratingPicks.list.includes(r)));
 
-	let themeChoice = $state<ThemeChoice>(theme.choice);
 	let backdropChoice = $state<Backdrop>(backdrop.value);
 	const backdrops = $derived<{ value: Backdrop; label: string }[]>([
 		{ value: 'plain', label: t('settings.appearance.plain') },
@@ -34,38 +33,39 @@
 		{ value: 'full', label: t('settings.appearance.lookFull') },
 		{ value: 'minimal', label: t('settings.appearance.lookMinimal') }
 	]);
-	const themes = $derived<{ value: ThemeChoice; label: string; icon: 'sun' | 'moon' | 'settings' }[]>([
-		{ value: 'light', label: t('settings.appearance.light'), icon: 'sun' },
-		{ value: 'dark', label: t('settings.appearance.dark'), icon: 'moon' },
-		{ value: 'system', label: t('settings.appearance.automatic'), icon: 'settings' }
-	]);
 
-	// App-wide looks (settings people only): trailers that play by themselves and the sign-in page art.
+	// App-wide looks (settings people only): trailers and the sign-in page.
+	type AppLooks = { autoplay_trailers: boolean; signin_library_art?: boolean; discreet_signin?: boolean };
 	let autoplay = $state<boolean | null>(null);
 	let signinArt = $state(false);
+	let discreetSignin = $state(false);
 	let busy = $state(false);
 	let appError = $state('');
 	async function loadApp() {
 		try {
-			const s = await api.get<{ autoplay_trailers: boolean; signin_library_art?: boolean }>('/settings/ui');
+			const s = await api.get<AppLooks>('/settings/ui');
 			autoplay = s.autoplay_trailers;
 			signinArt = s.signin_library_art === true;
+			discreetSignin = s.discreet_signin === true;
 		} catch {
 			autoplay = null;
 		}
 	}
-	async function saveApp(field: 'autoplay_trailers' | 'signin_library_art', on: boolean, box: HTMLInputElement) {
+	async function saveApp(field: keyof AppLooks, on: boolean, box: HTMLInputElement) {
 		busy = true;
 		appError = '';
 		try {
-			const s = await api.put<{ autoplay_trailers?: boolean; signin_library_art?: boolean }>('/settings/ui', { [field]: on });
+			const s = await api.put<AppLooks>('/settings/ui', { [field]: on });
 			if (field === 'autoplay_trailers') {
 				autoplay = s.autoplay_trailers ?? on;
 				setAutoplaySetting(autoplay);
 				toasts.push(autoplay ? t('settings.appearance.autoplayOn') : t('settings.appearance.autoplayOff'), 'ok');
-			} else {
+			} else if (field === 'signin_library_art') {
 				signinArt = s.signin_library_art ?? on;
 				toasts.push(signinArt ? t('settings.appearance.artLibrary') : t('settings.appearance.artTrending'), 'ok');
+			} else {
+				discreetSignin = s.discreet_signin ?? on;
+				toasts.push(t('settings.appearance.discreetSigninSaved'), 'ok');
 			}
 		} catch (e) {
 			// Put the box back and say why next to it, so a failed save is never silent.
@@ -114,15 +114,20 @@
 	});
 </script>
 
-<svelte:head><title>{t('settings.appearance.title')} · HolyArrs</title></svelte:head>
+<svelte:head><title>{t('core.settings.appearance.label')} · HolyArrs</title></svelte:head>
 
 <PageHeader title={t('settings.appearance.title')} />
 
-<SettingsCard id="theme-card" title={t('settings.appearance.theme')} description={t('settings.appearance.savedHere')} icon="appearance">
-	<div id="theme" tabindex="-1">
-		<SegmentedControl label={t('settings.appearance.theme')} options={themes} bind:value={themeChoice} onchange={(v) => setTheme(v)} />
-	</div>
+
+<SettingsCard id="theme-card" title={t('accounts.theme.themesTitle')} description={t('accounts.theme.themesDesc')} icon="appearance">
+	<div id="theme" tabindex="-1"><ThemePicker /></div>
 </SettingsCard>
+
+{#if session.s.role === 'owner' || session.s.role === 'admin'}
+	<SettingsCard id="theme-admin-card" title={t('settings.appearance.themeAdmin')} description={t('settings.appearance.themeAdminDesc')} icon="appearance">
+		<ThemeAdmin />
+	</SettingsCard>
+{/if}
 
 <SettingsCard id="look-card" title={t('settings.appearance.look')} description={t('settings.appearance.lookDesc')} icon="appearance">
 	<div id="look" tabindex="-1">
@@ -183,8 +188,12 @@
 				<span><b>{t('settings.appearance.autoplay')}</b><br /><span class="hint">{t('settings.appearance.autoplayHint')}</span></span>
 			</label>
 			<label class="checkline" data-testid="signin-art-setting">
-				<input id="signin-art" type="checkbox" checked={signinArt} disabled={busy} onchange={(e) => saveApp('signin_library_art', e.currentTarget.checked, e.currentTarget)} />
+				<input id="signin-art" type="checkbox" checked={signinArt} disabled={busy || discreetSignin} onchange={(e) => saveApp('signin_library_art', e.currentTarget.checked, e.currentTarget)} />
 				<span><b>{t('settings.appearance.signinArt')}</b><br /><span class="hint">{t('settings.appearance.signinArtHint')}</span></span>
+			</label>
+			<label class="checkline">
+				<input id="discreet-signin" type="checkbox" checked={discreetSignin} disabled={busy} onchange={(e) => saveApp('discreet_signin', e.currentTarget.checked, e.currentTarget)} />
+				<span><b>{t('settings.appearance.discreetSignin')}</b><br /><span class="hint">{t('settings.appearance.discreetSigninHint')}</span></span>
 			</label>
 			{#if appError}<p class="app-error" role="alert" data-testid="autoplay-error">{appError}</p>{/if}
 		</div>
@@ -220,12 +229,22 @@
 		<SegmentedControl label={t('settings.appearance.motion')} options={motions} bind:value={motionChoice} onchange={(v) => setMotionPref(v)} />
 		{#if motionChoice === 'system'}<p class="motion-line">{t('settings.appearance.motionNote')}</p>{/if}
 	</div>
+	<label class="switch particles-row" data-testid="show-particles"><input type="checkbox" checked={particlesPref.on} onchange={(e) => setParticlesPref(e.currentTarget.checked)} /><span class="sw" aria-hidden="true"></span><span>{t('accounts.theme.showParticles')}</span></label>
+	<p class="motion-line particles-note">{t('accounts.theme.showParticlesNote')}</p>
+	{#if particlesPref.on}
+		<label class="amount-row" data-testid="particle-amount">
+			<span>{t('accounts.theme.particleAmount')}</span>
+			<input type="range" min="0" max="100" step="5" value={particlesPref.amount} oninput={(e) => setParticlesAmount(Number(e.currentTarget.value))} aria-valuetext="{particlesPref.amount * 2}%" />
+			<output>{particlesPref.amount * 2}%</output>
+		</label>
+		<p class="motion-line particles-note">{t('accounts.theme.particleAmountNote')}</p>
+	{/if}
 </SettingsCard>
 
 <style>
 	.app-error { margin: 8px 0 0; color: var(--fail-text, var(--fail)); font: var(--t-subhead); overflow-wrap: anywhere; }
 	/* Group names inside the sheet: room above, no divider lines through or under them. */
-	.grp { margin: 0; padding-top: 22px !important; padding-bottom: 2px !important; box-shadow: none !important; color: var(--text-muted); font: 600 11px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+	.grp { padding-top: 22px !important; padding-bottom: 2px !important; box-shadow: none !important; }
 	.grp:first-child { padding-top: 16px !important; }
 	/* One row height and one divider for every switch row. */
 	.picks { display: flex; flex-direction: column; gap: 0; margin: 0; padding-block: 0 !important; list-style: none; box-shadow: none !important; }
@@ -233,4 +252,11 @@
 	.picks > li + li { box-shadow: inset 0 1px 0 var(--line); }
 	.look-hint { margin: 8px 0 0; color: var(--text-muted); font: var(--t-subhead); }
 	.motion-line { margin: 0; padding-block: 14px; color: var(--text-muted); font: var(--t-subhead); }
+	.particles-row { min-height: 44px; box-shadow: inset 0 1px 0 var(--line); }
+	.particles-note { padding-block: 0 14px; }
+	/* Label, slider and value on one line, with the same divider as the switch rows. */
+	.amount-row { display: grid; grid-template-columns: max-content minmax(80px, 1fr) 5ch; align-items: center; gap: 12px; min-height: 44px; box-shadow: inset 0 1px 0 var(--line); font: var(--t-body); color: var(--text); }
+	.amount-row span { white-space: nowrap; }
+	.amount-row input { width: 100%; accent-color: var(--accent); }
+	.amount-row output { color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: end; }
 </style>

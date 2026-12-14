@@ -6,5 +6,8 @@
 	"mediaservers.owned.notRead": "Noch nicht gelesen",
 	"mediaservers.owned.saved": "Gespeichert",
 	"mediaservers.owned.savedReading": "Gespeichert. Die Bibliotheken werden jetzt gelesen",
-	"mediaservers.owned.saveFailed": "Die vorhandenen Bibliotheken konnten nicht gespeichert werden"
+	"mediaservers.owned.saveFailed": "Die vorhandenen Bibliotheken konnten nicht gespeichert werden",
+	"mediaservers.read.title": "Bibliotheken, die HolyArrs liest",
+	"mediaservers.read.hint": "Wiedergabeverlauf, Standardspuren und Labels lesen nur die hier eingeschalteten Bibliotheken, damit Plex wenig belastet wird.",
+	"mediaservers.read.saveFailed": "Die zu lesenden Bibliotheken konnten nicht gespeichert werden"
 }

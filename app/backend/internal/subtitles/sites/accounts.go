@@ -45,9 +45,29 @@ func newOpenSubtitles(c *client) *openSubtitles {
 }
 
 // osStatus reads the site's own error answers. A 406 means no downloads are
-// left today and carries the time the count resets.
+// left today and carries the time the count resets. The sign-in answers a wrong
+// username or password with 400, not 401.
+//
+// Only the sign-in and a call carrying its token can say the account details
+// are wrong. The site also answers 401 or 403 when it throttles or blocks the
+// API key for a while, or when the gateway in front of it turns a call away,
+// and then two accounts fail in the same second. Those rest the site briefly
+// as refused, so a working login is not paused for half a day.
 func osStatus(resp *http.Response, body []byte) error {
-	if resp.StatusCode != http.StatusNotAcceptable {
+	code := resp.StatusCode
+	signIn := resp.Request != nil && strings.HasSuffix(resp.Request.URL.Path, "/login")
+	withToken := resp.Request != nil && resp.Request.Header.Get("Authorization") != ""
+	switch {
+	case signIn && (code == http.StatusBadRequest || code == http.StatusUnauthorized):
+		return &Error{Kind: KindLoginRefused, Msg: resp.Status}
+	case withToken && code == http.StatusUnauthorized:
+		// The token was refused. Download signs in again once, and a refusal
+		// of the fresh token stays a refused login.
+		return &Error{Kind: KindLoginRefused, Msg: resp.Status}
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		return &Error{Kind: KindRefused, Msg: "the site turned the call away for now (" + resp.Status + ")"}
+	}
+	if code != http.StatusNotAcceptable {
 		return nil
 	}
 	var q struct {
@@ -261,7 +281,7 @@ func (o *openSubtitles) Search(ctx context.Context, q Query) ([]Candidate, error
 			c.MatchedByID = (imdb > 0 && f.IMDbID == imdb) || (tmdb > 0 && f.TMDBID == tmdb)
 		}
 		if a.MovieHashMatch && q.Hash != "" {
-			c.MatchedByID = true
+			c.MatchedByID, c.HashMatch = true, true
 		}
 		out = append(out, c)
 	}
@@ -292,7 +312,11 @@ func (o *openSubtitles) signIn(ctx context.Context, fresh bool) (string, error) 
 	if err != nil {
 		var se *Error
 		if errors.As(err, &se) && se.Kind == KindLoginRefused {
-			return "", &Error{Kind: KindLoginRefused, Msg: "the site refused the username, password or API key"}
+			msg := "the site refused the username, password or API key"
+			if strings.Contains(o.c.cfg.Username, "@") {
+				msg = "the site refused the sign-in: use your OpenSubtitles.com username, not your email"
+			}
+			return "", &Error{Kind: KindLoginRefused, Msg: msg, Status: se.Status, Said: se.Said}
 		}
 		return "", err
 	}
@@ -310,6 +334,13 @@ func (o *openSubtitles) signIn(ctx context.Context, fresh bool) (string, error) 
 	}
 	o.token, o.tokenAt, o.vip = res.Token, time.Now(), res.User.VIP
 	return o.token, nil
+}
+
+// CheckSignIn signs in, or reuses a recent sign-in, so a site test can show a
+// wrong username or password that a search alone never uses.
+func (o *openSubtitles) CheckSignIn(ctx context.Context) error {
+	_, err := o.signIn(ctx, false)
+	return err
 }
 
 func (o *openSubtitles) Download(ctx context.Context, c Candidate) ([]byte, error) {

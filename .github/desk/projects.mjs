@@ -1,10 +1,11 @@
 // Keeps the two org projects current for every open issue and pull request in
 // the HolyArrs org: HolyArrs Dashboard (private, number 1) and HolyArrs Roadmap
-// (public, number 2). Adds what is missing, moves Status where it differs and
-// archives items that closed or merged. Writes only what differs. Used by
+// (public, number 2). Adds what is missing, moves Status where it differs (pull
+// requests and other-repo issues only; see place) and
+// archives items that closed or merged (closed issues still in Reply stay on the Dashboard). Writes only what differs. Used by
 // desk.yml and locally for a dry check:
 //   GH_TOKEN=$(gh auth token) node .github/desk/projects.mjs --dry
-import { DESK_FIELD, ROADMAP_FIELD } from './decide.mjs';
+import { DESK_FIELD, ROADMAP_FIELD, NEEDS_INFO, STAGES, isUs, isBotLogin } from './decide.mjs';
 
 export const ORG = 'HolyArrs';
 export const DASHBOARD = 1;
@@ -14,14 +15,57 @@ export const PERMISSION_HINT = 'HolyArrs Bot needs org permission: Projects (wri
 // A release milestone is an open one named like 1.3.26. "Later" is not a release.
 export const isRelease = (m) => !!m && m.state === 'OPEN' && /^\d+\.\d+\.\d+$/.test(m.title ?? '');
 
+// Issues in this repo carry the Desk and Roadmap issue fields, and the boards
+// group them by those fields. The bot never writes a board Status for them, so
+// a move shows as one line on the issue, not two. They are on the Dashboard
+// (its Issues view groups by Desk) and on the Roadmap only with a Roadmap value. Pull requests and issues in the other repos have no fields: they live
+// on the Dashboard by Status as before.
+export const MAIN_REPO = `${ORG}/HolyArrs`;
+
+// Labels that say nothing about what part of HolyArrs a pull request touches.
+const NOT_AREA = new Set([...STAGES, '⚠️ Breaking', '⛔ Blocked', '🧩 Upstream', 'dependencies', 'javascript']);
+export const isOurReleasePR = (pr) => /^release \d+\.\d+\.\d+\b/i.test(pr.title ?? '')
+  || /^merge[- ]?back\b.*\brelease\b/i.test(pr.title ?? '') || /^release\//.test(pr.headRef ?? '');
+
+// Dashboard Status of one open pull request, first match wins. Pure.
+// null = not on the board (our own release and merge-back PRs).
+// pr: {title, headRef, isDraft, assignees, labels, milestone, comments:[{author, isBot, createdAt}], reviews:[{author, state, submittedAt}]}
+export function prStatus(pr) {
+  if (isOurReleasePR(pr)) return null;
+  if (!pr.assignees?.length || !(pr.labels ?? []).some((l) => !NOT_AREA.has(l))) return 'New';
+  // Someone else spoke last (bot comments don't count either way).
+  const talk = [...(pr.comments ?? []), ...(pr.reviews ?? []).filter((r) => r.body).map((r) => ({ author: r.author, createdAt: r.submittedAt }))]
+    .filter((c) => !c.isBot && !isBotLogin(c.author)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+  const last = talk.at(-1);
+  if (last && !isUs(last)) return 'Reply';
+  const ours = (pr.reviews ?? []).filter((r) => isUs(r) && ['APPROVED', 'CHANGES_REQUESTED'].includes(r.state))
+    .sort((a, b) => (a.submittedAt < b.submittedAt ? -1 : 1)).at(-1);
+  if (isRelease(pr.milestone)) return 'Scheduled';
+  if (pr.isDraft || ours?.state === 'CHANGES_REQUESTED') return 'Waiting';
+  return 'Planned';
+}
+
 // Where one open issue or pull request belongs. Pure.
-// Returns { dashboard, roadmap }; null roadmap = not on the public Roadmap.
+// Returns { dashboard, roadmap, fieldOnly }; null = not on that project.
+// fieldOnly: on the Roadmap, add the card but never set or move its Status.
+// The Dashboard Status always mirrors Desk, so issues and PRs group together.
 export function place(item) {
+  // A closed issue whose Desk is still Reply is waiting on an answer: it stays on
+  // the Dashboard with Status Reply, so the board can sort it to the top.
+  if (item.closedReply) return { dashboard: 'Reply', roadmap: null, fieldOnly: false };
   if (item.isPR) {
-    const release = isRelease(item.milestone);
-    return { dashboard: release ? 'Fixing' : 'New', roadmap: release ? 'Fixing' : 'In review' };
+    const status = prStatus(item);
+    if (!status) return { dashboard: null, roadmap: null, fieldOnly: false };
+    return { dashboard: status, roadmap: !item.private && isRelease(item.milestone) ? 'Scheduled' : null, fieldOnly: false };
   }
-  return { dashboard: item.desk ?? 'New', roadmap: item.roadmap ?? null };
+  // A PR is on the public Roadmap only while it is in a release; otherwise its linked issue shows the idea.
+  // The public Roadmap shows every open issue: untriaged ones under New.
+  // Private repos (security-advisory forks and the like) never reach the public Roadmap.
+  // Waiting on the reporter shows publicly as Needs info (board Status only; the
+  // Roadmap issue field keeps the stage, since its options can't change without a reset).
+  let roadmap = item.private ? null : item.roadmap ?? 'New';
+  if (roadmap && roadmap !== 'New' && item.labels?.includes(NEEDS_INFO)) roadmap = 'Needs info';
+  return { dashboard: item.desk ?? 'New', roadmap, fieldOnly: false };
 }
 
 // What to do on one project, given the open items and the project's current items. Pure.
@@ -30,21 +74,37 @@ export function plan(openItems, current, which) {
   const byContent = new Map(current.map((c) => [c.contentId, c]));
   const add = [], move = [], archive = [];
   for (const it of openItems) {
-    const want = place(it)[which];
+    const where = place(it);
+    const fieldOnly = false; // Status mirrors Desk/Roadmap on both projects
+    const want = where[which];
     const have = byContent.get(it.id);
-    if (!have) { if (want) add.push({ contentId: it.id, status: want, label: it.label }); continue; }
+    if (!have) { if (want) add.push({ contentId: it.id, status: fieldOnly ? null : want, label: it.label }); continue; }
+    if (fieldOnly) continue;
     // An issue with no Roadmap value keeps whatever the Roadmap shows.
     if (want && have.status !== want) move.push({ itemId: have.itemId, status: want, from: have.status, label: it.label });
   }
-  for (const c of current) if (c.open === false) archive.push({ itemId: c.itemId, label: c.label });
+  // The public Roadmap is fail-closed: an open card that no longer belongs there (its repo went private,
+  // or it was added by hand) comes off too. Draft cards (no content) are left alone.
+  // On the Dashboard only our own release PRs come off this way.
+  {
+    const known = new Set(openItems.map((it) => it.id));
+    for (const c of current) {
+      if (c.open && known.has(c.contentId) && !place(openItems.find((it) => it.id === c.contentId))[which]) archive.push({ itemId: c.itemId, label: c.label });
+    }
+  }
+  const keep = new Set(openItems.filter((it) => place(it)[which]).map((it) => it.id));
+  for (const c of current) if (c.open === false && !keep.has(c.contentId)) archive.push({ itemId: c.itemId, label: c.label });
   return { add, move, archive };
 }
 
 const SEARCH = `query($q:String!,$cursor:String){ rateLimit{remaining} search(type:ISSUE,query:$q,first:50,after:$cursor){ pageInfo{hasNextPage endCursor} nodes{
   __typename
-  ... on Issue { id number repository{nameWithOwner} milestone{title state}
+  ... on Issue { id number repository{nameWithOwner isPrivate} milestone{title state} labels(first:30){ nodes{ name } }
     issueFieldValues(first:10){ nodes{ ... on IssueFieldSingleSelectValue { name field { ... on IssueFieldSingleSelect { id } } } } } }
-  ... on PullRequest { id number repository{nameWithOwner} milestone{title state} } } } }`;
+  ... on PullRequest { id number title isDraft headRefName repository{nameWithOwner isPrivate} milestone{title state}
+    assignees(first:5){ nodes{ login } } labels(first:30){ nodes{ name } }
+    comments(last:20){ nodes{ createdAt author{ login __typename } } }
+    reviews(last:20){ nodes{ state submittedAt body author{ login __typename } } } } } } }`;
 const PROJECT = `query($org:String!,$n:Int!,$cursor:String){ organization(login:$org){ projectV2(number:$n){ id
   field(name:"Status"){ ... on ProjectV2SingleSelectField { id options{ id name } } }
   items(first:100,after:$cursor){ pageInfo{hasNextPage endCursor} nodes{ id
@@ -52,23 +112,45 @@ const PROJECT = `query($org:String!,$n:Int!,$cursor:String){ organization(login:
     content{ __typename ... on Issue { id number state repository{nameWithOwner} } ... on PullRequest { id number state repository{nameWithOwner} } } } } } } }`;
 const ADD = `mutation($p:ID!,$c:ID!){ addProjectV2ItemById(input:{projectId:$p,contentId:$c}){ item{ id } } }`;
 const SET = `mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){ updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){ projectV2Item{ id } } }`;
+const UNARCHIVE = `mutation($p:ID!,$i:ID!){ unarchiveProjectV2Item(input:{projectId:$p,itemId:$i}){ item{ id } } }`;
 const ARCHIVE = `mutation($p:ID!,$i:ID!){ archiveProjectV2Item(input:{projectId:$p,itemId:$i}){ item{ id } } }`;
 
 const labelOf = (n) => `${n.repository?.nameWithOwner?.split('/')[1] ?? '?'}#${n.number}`;
 
-export async function listOpen(github) {
+// Closed issues in this repo still in Reply. Search can't filter on Desk, so it
+// reads closed issues updated in the last 90 days (a pending answer means a
+// recent comment) and keeps the Reply ones.
+export async function listClosedReply(github, now = new Date()) {
+  const since = new Date(now.getTime() - 90 * 864e5).toISOString().slice(0, 10);
+  const rows = await listOpen(github, `repo:${MAIN_REPO} is:issue is:closed updated:>=${since}`);
+  return rows.filter((r) => r.desk === 'Reply').map((r) => ({ ...r, closedReply: true }));
+}
+
+const who = (a) => ({ author: a?.login ?? null, isBot: a?.__typename === 'Bot' });
+function prFields(n) {
+  return {
+    title: n.title, headRef: n.headRefName, isDraft: !!n.isDraft,
+    assignees: n.assignees?.nodes.map((a) => a.login) ?? [], labels: n.labels?.nodes.map((l) => l.name) ?? [],
+    comments: n.comments?.nodes.map((c) => ({ ...who(c.author), createdAt: c.createdAt })) ?? [],
+    reviews: n.reviews?.nodes.map((r) => ({ ...who(r.author), state: r.state, submittedAt: r.submittedAt, body: r.body })) ?? [],
+  };
+}
+
+export async function listOpen(github, q = `org:${ORG} is:open`) {
   const out = [];
   let cursor = null;
   for (;;) {
-    const d = await github.graphql(SEARCH, { q: `org:${ORG} is:open`, cursor });
+    const d = await github.graphql(SEARCH, { q, cursor });
     if (d.rateLimit && d.rateLimit.remaining < 300) throw new Error(`Rate limit low (${d.rateLimit.remaining} left); stopped early`);
     for (const n of d.search.nodes) {
       if (!n?.id) continue;
       const vals = n.issueFieldValues?.nodes ?? [];
       out.push({
-        id: n.id, label: labelOf(n), isPR: n.__typename === 'PullRequest', milestone: n.milestone ?? null,
+        id: n.id, label: labelOf(n), repo: n.repository?.nameWithOwner ?? null, private: n.repository?.isPrivate !== false, isPR: n.__typename === 'PullRequest', milestone: n.milestone ?? null,
         desk: vals.find((v) => v?.field?.id === DESK_FIELD)?.name ?? null,
         roadmap: vals.find((v) => v?.field?.id === ROADMAP_FIELD)?.name ?? null,
+        labels: n.labels?.nodes.map((l) => l.name) ?? [],
+        ...(n.__typename === 'PullRequest' ? prFields(n) : {}),
       });
     }
     if (!d.search.pageInfo.hasNextPage) return out;
@@ -103,28 +185,31 @@ async function write(github, query, vars) {
 }
 
 export async function syncProjects(github, { dry = false, log = console.log } = {}) {
-  const open = await listOpen(github);
+  const open = [...await listOpen(github), ...await listClosedReply(github)];
   const result = {};
   for (const [name, number, which] of [['Dashboard', DASHBOARD, 'dashboard'], ['Roadmap', ROADMAP, 'roadmap']]) {
     const proj = await readProject(github, number);
     const p = plan(open, proj.items, which);
-    const option = (s) => {
-      const id = proj.options[s];
-      if (!id) throw new Error(`${name} has no Status option "${s}"`);
-      return id;
-    };
+    // A Status the project doesn't have (a hand-made Desk value, say) is skipped with a warning,
+    // so one odd item never stops the rest of the sync.
+    const missing = (x) => { if (!x.status || proj.options[x.status]) return false; log(`${name}: skip ${x.label}, no Status option "${x.status}"`); return true; };
+    p.add = p.add.filter((a) => !missing(a));
+    p.move = p.move.filter((m) => !missing(m));
+    const option = (s) => proj.options[s];
     for (const a of p.add) {
-      log(`${name}: add ${a.label} as ${a.status}`);
+      log(`${name}: add ${a.label}${a.status ? ` as ${a.status}` : ''}`);
       if (dry) continue;
       const itemId = (await write(github, ADD, { p: proj.id, c: a.contentId })).addProjectV2ItemById.item.id;
-      await write(github, SET, { p: proj.id, i: itemId, f: proj.fieldId, o: option(a.status) });
+      // A card archived earlier comes back from ADD still archived; bring it back. No-op otherwise.
+      await write(github, UNARCHIVE, { p: proj.id, i: itemId }).catch(() => {});
+      if (a.status) await write(github, SET, { p: proj.id, i: itemId, f: proj.fieldId, o: option(a.status) });
     }
     for (const m of p.move) {
       log(`${name}: ${m.label} ${m.from} -> ${m.status}`);
       if (!dry) await write(github, SET, { p: proj.id, i: m.itemId, f: proj.fieldId, o: option(m.status) });
     }
     for (const a of p.archive) {
-      log(`${name}: archive ${a.label} (closed)`);
+      log(`${name}: archive ${a.label}`);
       if (!dry) await write(github, ARCHIVE, { p: proj.id, i: a.itemId });
     }
     result[name] = { added: p.add.length, moved: p.move.length, archived: p.archive.length };

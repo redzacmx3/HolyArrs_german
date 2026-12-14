@@ -30,6 +30,23 @@ type PickRulesInput struct {
 	Name  string                   `json:"name"`
 	Kinds []string                 `json:"kinds"`
 	Body  mediafiles.PickRulesBody `json:"body"`
+	// ReleasePolicy is an authorized choice of the release policy provider
+	// (empty clears it); only a caller that checked the owner sets it. Left
+	// nil, an update keeps the stored provider and a new rule has none,
+	// whatever Body.ReleasePolicy says.
+	ReleasePolicy *string `json:"-"`
+	// The Library folders for new titles on these rules: left out keeps the
+	// saved one, 0 clears it.
+	MovieFolderID *int64 `json:"movie_folder_id"`
+	ShowFolderID  *int64 `json:"show_folder_id"`
+}
+
+// explicitPolicy is the provider a change authorized, or "".
+func (in PickRulesInput) explicitPolicy() string {
+	if in.ReleasePolicy == nil {
+		return ""
+	}
+	return *in.ReleasePolicy
 }
 
 // Use counts what uses one Pick rule. Requests counts the ask settings and
@@ -48,8 +65,10 @@ func (u Use) Total() int {
 }
 
 // askRuleKeys and defaultRuleKeys are the settings that name Pick rules, with the kind each is for.
-var askRuleKeys = map[string]string{"ask_pick_rules_id": "movie", "ask_show_pick_rules_id": "show", "ask_music_pick_rules_id": "music"}
-var defaultRuleKeys = map[string]string{"movie_pick_rules_id": "movie", "show_pick_rules_id": "show"}
+var askRuleKeys = map[string]string{"ask_pick_rules_id": "movie", "ask_show_pick_rules_id": "show", "ask_music_pick_rules_id": "music",
+	"ask_anime_pick_rules_id": "movie", "ask_show_anime_pick_rules_id": "show", "ask_anime_four_k_pick_rules_id": "movie", "ask_show_anime_four_k_pick_rules_id": "show"}
+var defaultRuleKeys = map[string]string{"movie_pick_rules_id": "movie", "show_pick_rules_id": "show",
+	"movie_four_k_pick_rules_id": "movie", "show_four_k_pick_rules_id": "show"}
 
 // pickRulesUse counts the uses of id and the kinds they need.
 func pickRulesUse(ctx context.Context, q Reader, id int64) (Use, map[string]bool, error) {
@@ -94,7 +113,7 @@ func pickRulesUse(ctx context.Context, q Reader, id int64) (Use, map[string]bool
 		return u, nil, err
 	}
 	// Outside lists add movies or shows: each list counts with its own kind.
-	rows, err = q.QueryContext(ctx, `SELECT title_kind FROM outside_lists WHERE pick_rules_id = ?`, id)
+	rows, err = q.QueryContext(ctx, `SELECT title_kind FROM outside_lists WHERE pick_rules_id = ? OR four_k_pick_rules_id = ?`, id, id)
 	if err != nil {
 		return u, nil, err
 	}
@@ -112,7 +131,9 @@ func pickRulesUse(ctx context.Context, q Reader, id int64) (Use, map[string]bool
 		return u, nil, err
 	}
 	rows, err = q.QueryContext(ctx, `SELECT grp, key FROM settings WHERE value = ? AND key IN
-		('ask_pick_rules_id', 'ask_show_pick_rules_id', 'ask_music_pick_rules_id', 'movie_pick_rules_id', 'show_pick_rules_id')`, strconv.FormatInt(id, 10))
+		('ask_pick_rules_id', 'ask_show_pick_rules_id', 'ask_music_pick_rules_id', 'movie_pick_rules_id', 'show_pick_rules_id',
+		'ask_anime_pick_rules_id', 'ask_show_anime_pick_rules_id', 'ask_anime_four_k_pick_rules_id', 'ask_show_anime_four_k_pick_rules_id',
+		'movie_four_k_pick_rules_id', 'show_four_k_pick_rules_id')`, strconv.FormatInt(id, 10))
 	if err != nil {
 		return u, nil, err
 	}
@@ -154,6 +175,7 @@ func nameTaken(tx *sql.Tx, name string, not int64) error {
 // CreatePickRules checks and stores new Pick rules.
 func CreatePickRules(ctx context.Context, st *database.Store, in PickRulesInput, by domain.Actor) (mediafiles.PickRules, error) {
 	in.Name = strings.TrimSpace(in.Name)
+	in.Body.ReleasePolicy = in.explicitPolicy()
 	p := mediafiles.PickRules{Name: in.Name, Kinds: in.Kinds, Revision: 1, Body: in.Body}
 	if err := mediafiles.CheckPickRules(in.Name, in.Kinds, in.Body); err != nil {
 		return p, err
@@ -165,8 +187,10 @@ func CreatePickRules(ctx context.Context, st *database.Store, in PickRulesInput,
 		if err := checkOwnKeys(tx, in.Body); err != nil {
 			return err
 		}
-		_, err := database.Insert(tx, "pick_rules", &p, by)
-		return err
+		if _, err := database.Insert(tx, "pick_rules", &p, by); err != nil {
+			return err
+		}
+		return setRulesFolders(tx, p.ID, p.Kinds, in.MovieFolderID, in.ShowFolderID)
 	})
 	return p, err
 }
@@ -178,12 +202,16 @@ func CreatePickRules(ctx context.Context, st *database.Store, in PickRulesInput,
 func UpdatePickRules(ctx context.Context, st *database.Store, id int64, in PickRulesInput, by domain.Actor, then ...func(tx *sql.Tx) error) (mediafiles.PickRules, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	var p mediafiles.PickRules
+	in.Body.ReleasePolicy = in.explicitPolicy()
 	if err := mediafiles.CheckPickRules(in.Name, in.Kinds, in.Body); err != nil {
 		return p, err
 	}
 	err := st.Write(ctx, func(tx *sql.Tx) error {
 		if err := database.Get(ctx, tx, "pick_rules", id, &p); err != nil {
 			return err
+		}
+		if in.ReleasePolicy == nil {
+			in.Body.ReleasePolicy = p.Body.ReleasePolicy
 		}
 		if p.Preset && (in.Name != p.Name || !sameKinds(in.Kinds, p.Kinds)) {
 			return ErrPresetLocked
@@ -211,6 +239,9 @@ func UpdatePickRules(ctx context.Context, st *database.Store, id int64, in PickR
 		p.Name, p.Kinds, p.Body = in.Name, in.Kinds, in.Body
 		p.Revision++
 		if err := database.Update(tx, "pick_rules", &p, by); err != nil {
+			return err
+		}
+		if err := setRulesFolders(tx, id, p.Kinds, in.MovieFolderID, in.ShowFolderID); err != nil {
 			return err
 		}
 		for _, f := range then {
@@ -283,12 +314,14 @@ func PickRulesUses(ctx context.Context, st *database.Store) (map[int64]Use, erro
 		func(u *Use, n int) { u.LibraryFolders += n }); err != nil {
 		return nil, err
 	}
-	if err := count(`SELECT pick_rules_id, count(*) FROM outside_lists WHERE pick_rules_id IS NOT NULL GROUP BY pick_rules_id`,
+	if err := count(`SELECT r.id, count(*) FROM outside_lists l JOIN pick_rules r ON r.id IN (l.pick_rules_id, l.four_k_pick_rules_id) GROUP BY r.id`,
 		func(u *Use, n int) { u.OutsideLists += n }); err != nil {
 		return nil, err
 	}
 	rows, err := q.QueryContext(ctx, `SELECT grp, key, value FROM settings WHERE key IN
-		('ask_pick_rules_id', 'ask_show_pick_rules_id', 'ask_music_pick_rules_id', 'movie_pick_rules_id', 'show_pick_rules_id')`)
+		('ask_pick_rules_id', 'ask_show_pick_rules_id', 'ask_music_pick_rules_id', 'movie_pick_rules_id', 'show_pick_rules_id',
+		'ask_anime_pick_rules_id', 'ask_show_anime_pick_rules_id', 'ask_anime_four_k_pick_rules_id', 'ask_show_anime_four_k_pick_rules_id',
+		'movie_four_k_pick_rules_id', 'show_four_k_pick_rules_id')`)
 	if err != nil {
 		return nil, err
 	}

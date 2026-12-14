@@ -45,6 +45,9 @@ export interface Empty {
 	action?: EmptyAction;
 }
 
+/** The download itself failed or was removed, whether or not another copy has replaced it. */
+export const didFail = (r: Pick<RowBits, 'phase'>): boolean => r.phase === 'failed' || r.phase === 'vanished';
+
 /** Places one row on its fine-grained stage. */
 export function stageOf(r: RowBits): Stage {
 	// A torrent checking its data or moving to a new folder is busy, not waiting.
@@ -128,19 +131,43 @@ export function pick<T extends RowBits>(rows: T[], tabs: Tab[], show: string, su
 	return rows.filter((r) => stages.has(stageOf(r)));
 }
 
+/** Count of rows per stage in one pass. */
+function stageCounts(rows: RowBits[]): Map<Stage, number> {
+	const byStage = new Map<Stage, number>();
+	for (const r of rows) {
+		const s = stageOf(r);
+		byStage.set(s, (byStage.get(s) ?? 0) + 1);
+	}
+	return byStage;
+}
+
 /** Every tab with its row count. */
 export function counts(rows: RowBits[], tabs: Tab[]): Counted[] {
-	const stages = rows.map(stageOf);
-	const out: Counted[] = [];
-	for (const t of tabs) {
-		const k: Counted = { key: t.key, label: t.label, count: stages.filter((s) => t.stages.includes(s)).length, hint: t.hint };
-		out.push(k);
-	}
-	return out;
+	const byStage = stageCounts(rows);
+	return tabs.map((t) => ({
+		key: t.key,
+		label: t.label,
+		count: t.stages.reduce((a, s) => a + (byStage.get(s) ?? 0), 0),
+		hint: t.hint
+	}));
 }
 
 /** Torrents a view answer left out, per Downloader id: its protocol and how many per stage (its outside_rest). */
 export type Rest = Record<string, { protocol?: string; stages?: Partial<Record<Stage, number>> }>;
+
+/** Two left-out sets added together per Downloader: the outside torrents and HolyArrs' own older downloads (own_rest) count on the tabs the same way. */
+export function mergeRest(a: Rest, b: Rest): Rest {
+	const out: Rest = {};
+	for (const part of [a, b]) {
+		for (const [id, e] of Object.entries(part)) {
+			const into = (out[id] ??= { protocol: e.protocol, stages: {} });
+			into.protocol ??= e.protocol;
+			const stages = (into.stages ??= {});
+			for (const [s, n] of Object.entries(e.stages ?? {}) as [Stage, number][]) stages[s] = (stages[s] ?? 0) + n;
+		}
+	}
+	return out;
+}
 
 /** The left-out torrents of every Downloader, per stage; with src only those of that protocol. */
 export function restSum(rest: Rest, src = ''): Partial<Record<Stage, number>> {
@@ -183,8 +210,13 @@ export function moreOf(o: { rest: Rest; src: '' | 'usenet' | 'torrent'; partial:
 /** A tab's sub-tabs with their counts. */
 export function subCounts(rows: RowBits[], tab: Tab | undefined): Counted[] {
 	if (!tab) return [];
-	const stages = rows.map(stageOf);
-	return tab.subs.map((s) => ({ key: s.key, label: s.label, count: stages.filter((x) => s.stages.includes(x)).length, hint: s.hint }));
+	const byStage = stageCounts(rows);
+	return tab.subs.map((s) => ({
+		key: s.key,
+		label: s.label,
+		count: s.stages.reduce((a, st) => a + (byStage.get(st) ?? 0), 0),
+		hint: s.hint
+	}));
 }
 
 /** True for a season pack that still has episodes it has not taken yet. */
@@ -201,7 +233,7 @@ export function packLine(r: Pick<RowBits, 'pack'>): string {
 
 /** The row's word in the status column; it follows the sub-tab words. A download removed outside HolyArrs, a failed copy already replaced, or a torrent the Downloader marks errored or missing its files reads accordingly. A season pack whose taken episodes are in waits for the next ones. */
 export function statusWord(r: RowBits): string {
-	if (r.phase === 'failed' || r.phase === 'vanished') return t('downloads.status.failed');
+	if (didFail(r)) return t('downloads.status.failed');
 	const stage = stageOf(r);
 	if ((stage === 'done' || stage === 'seeding') && partialPack(r)) return t('downloads.status.packWaiting');
 	switch (stage) {
@@ -312,9 +344,10 @@ const KIND_NOUN: Record<string, string> = {
 };
 
 /** The empty-state card for the list as filtered: a search with no hits, a kind filter with no rows, or the tab (or sub-tab) itself. */
-export function emptyOf(tab: string, sub = '', term = '', kind = '', tabs: Tab[] = TABS, source = ''): Empty {
+export function emptyOf(tab: string, sub = '', term = '', kind = '', tabs: Tab[] = TABS, source = '', filtersHideAll = false): Empty {
 	const q = term.trim();
 	if (q) return { title: t('downloads.empty.noMatches', { q }), text: '', glyph: 'search', action: { label: t('downloads.list.clearSearch'), act: 'clear' } };
+	if (filtersHideAll) return { title: t('mediafiles.releaseSheet.noFilterMatches').replace(/[.。]$/, ''), text: '', glyph: 'filter', action: { label: t('downloads.empty.showAll'), act: 'all' } };
 	if (kind && KIND_NOUN[kind]) {
 		return { title: t('downloads.empty.noKind', { kind: KIND_NOUN[kind] }), text: '', glyph: 'filter', action: { label: t('downloads.empty.showAll'), act: 'all' } };
 	}

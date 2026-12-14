@@ -1,7 +1,7 @@
 {
 	"settings.sourceDetail.pageTitle": "Zustand von {name}",
-	"settings.sourceDetail.source": "Quelle",
-	"settings.sourceDetail.sources": "Quellen",
+	"settings.sourceDetail.source": "Indexer",
+	"settings.sourceDetail.sources": "Indexer",
 	"settings.sourceDetail.subtitle": "{format} · {protocol} · Priorität {priority} · {uses}",
 	"settings.sourceDetail.tryNow": "Jetzt testen",
 	"settings.sourceDetail.glance": "Auf einen Blick",
@@ -29,7 +29,7 @@
 	"settings.sourceDetail.timeLabel": "Durchschnittliche Antwortzeit pro Tag",
 	"settings.sourceDetail.timeTitle": "{day}: {avg}",
 	"settings.sourceDetail.recent": "Letzte Aufrufe",
-	"settings.sourceDetail.noRecent": "Keine Aufrufe. Teste sie unter Quellen.",
+	"settings.sourceDetail.noRecent": "Noch keine Aufrufe. Teste ihn unter Indexer.",
 	"settings.sourceDetail.when": "Wann",
 	"settings.sourceDetail.what": "Was",
 	"settings.sourceDetail.result": "Ergebnis",
@@ -38,5 +38,11 @@
 	"settings.sourceDetail.noTimes": "Noch keine Antworten",
 	"settings.sourceDetail.lastResult": "Letztes Ergebnis",
 	"settings.sourceDetail.lastPick": "Zuletzt gewählt {ago}",
-	"settings.sourceDetail.noPick": "Noch nichts gewählt"
+	"settings.sourceDetail.noPick": "Noch nichts gewählt",
+	"settings.sourceDetail.kind.down": "Ausgefallen",
+	"settings.sourceDetail.kind.rateLimited": "Anfragen begrenzt",
+	"settings.sourceDetail.kind.loginRefused": "Anmeldung abgelehnt",
+	"settings.sourceDetail.kind.brokenDefinition": "Fehlerhafte Definition",
+	"settings.sourceDetail.kind.blocked": "Blockiert",
+	"settings.sourceDetail.kind.failed": "Fehlgeschlagen"
 }

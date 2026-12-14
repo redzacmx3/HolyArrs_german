@@ -65,6 +65,11 @@ func (s *Service) applyRenameLocked(ctx context.Context, plan []RenameStep, jobI
 		}
 		rows = append(rows, rw)
 	}
+	type folderRow struct {
+		id       int64
+		from, to string
+	}
+	var folders []folderRow
 	err := s.Store.Write(ctx, func(tx *sql.Tx) error {
 		for i := range rows {
 			rw := &rows[i]
@@ -89,9 +94,25 @@ func (s *Service) applyRenameLocked(ctx context.Context, plan []RenameStep, jobI
 				}
 				proofIndex++
 			}
+		}
+		// A show whose folder moves moves whole or not at all: one File
+		// that cannot be recorded keeps every episode and the folder put.
+		held := map[int64]bool{}
+		for _, rw := range rows {
+			if rw.prepErr != nil && rw.st.FolderTo != "" {
+				held[rw.st.VersionID] = true
+			}
+		}
+		for i := range rows {
+			rw := &rows[i]
+			st := rw.st
+			if rw.prepErr == nil && held[st.VersionID] && st.FolderTo != "" {
+				rw.prepErr = errors.New("another episode of this show cannot move, so its folder and files stay")
+			}
 			if rw.prepErr != nil {
 				continue
 			}
+			from := filepath.Join(st.root, filepath.FromSlash(st.From))
 			res, err := tx.Exec(`INSERT INTO rename_steps (created_at, job_id, file_id, from_path, to_path, to_rel, state, error) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
 				database.FormatTime(s.now()), nullID(jobID), st.FileID, from,
 				filepath.Join(st.root, filepath.FromSlash(st.To)), st.To, rw.proof.value)
@@ -99,7 +120,7 @@ func (s *Service) applyRenameLocked(ctx context.Context, plan []RenameStep, jobI
 				return err
 			}
 			rw.id, _ = res.LastInsertId()
-			proofIndex = 0
+			proofIndex := 0
 			for _, m := range st.Subtitles {
 				if m.Skip != "" || m.To == "" {
 					continue
@@ -116,6 +137,23 @@ func (s *Service) applyRenameLocked(ctx context.Context, plan []RenameStep, jobI
 				sid, _ := res.LastInsertId()
 				rw.subs = append(rw.subs, sid)
 			}
+		}
+		// Each moving show folder gets one step, written after its files so
+		// it runs (and is finished after a crash) once they moved.
+		seen := map[int64]bool{}
+		for _, rw := range rows {
+			st := rw.st
+			if rw.prepErr != nil || st.FolderTo == "" || seen[st.VersionID] {
+				continue
+			}
+			seen[st.VersionID] = true
+			fr := folderRow{from: filepath.Join(st.root, filepath.FromSlash(st.FolderFrom)), to: filepath.Join(st.root, filepath.FromSlash(st.FolderTo))}
+			id, err := mediafiles.InsertFolderStep(tx, database.FormatTime(s.now()), nullID(jobID), st.FileID, fr.from, fr.to, st.FolderTo, st.FolderFrom)
+			if err != nil {
+				return err
+			}
+			fr.id = id
+			folders = append(folders, fr)
 		}
 		return nil
 	})
@@ -191,6 +229,14 @@ func (s *Service) applyRenameLocked(ctx context.Context, plan []RenameStep, jobI
 				continue
 			}
 			step.Subtitles[i].Result = "renamed"
+		}
+	}
+	for _, fr := range folders {
+		if err := s.finishFolderStep(ctx, fr.id, by); err != nil {
+			failed++
+			if firstErr == nil {
+				firstErr = err
+			}
 		}
 	}
 	if progress != nil && len(rows) > 0 {
@@ -354,8 +400,12 @@ func (s *Service) finishRename(ctx context.Context, stepID, fileID int64, from, 
 		}
 		// The movie's whole folder moved (Group by genre, or a new folder
 		// name from the pattern): the Version's folder follows it.
-		if od, nd := path.Dir(f.RelativePath), path.Dir(toRel); od != nd && (path.Base(od) == path.Base(nd) || path.Dir(od) == path.Dir(nd)) {
-			if _, err := tx.Exec("UPDATE versions SET folder_name = ? WHERE id = ? AND folder_name = ?", nd, f.VersionID, od); err != nil {
+		// A folder renamed and grouped in one go leaves a top folder for a
+		// grouped one; a season folder made inside a show's is neither.
+		if od, nd := path.Dir(f.RelativePath), path.Dir(toRel); od != nd && (path.Base(od) == path.Base(nd) || path.Dir(od) == path.Dir(nd) || path.Dir(od) == "." && !strings.HasPrefix(nd, od+"/")) {
+			// A show's folder moves only by its own folder step.
+			if _, err := tx.Exec(`UPDATE versions SET folder_name = ? WHERE id = ? AND folder_name = ?
+				AND title_id NOT IN (SELECT id FROM titles WHERE kind = 'show')`, nd, f.VersionID, od); err != nil {
 				return err
 			}
 		}
@@ -404,6 +454,12 @@ func (s *Service) recoverRenamesLocked(ctx context.Context, by domain.Actor) (in
 	n := 0
 	var firstErr error
 	for _, p := range ps {
+		if p.part == "folder" {
+			if err := s.finishFolderStep(ctx, p.id, by); err != nil && firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
 		if p.part == "subtitle" {
 			// A subtitle follows only a video that moved. Its video step is
 			// the File's last video step written before it; its state is
@@ -461,12 +517,18 @@ func (s *Service) recoverRenamesLocked(ctx context.Context, by domain.Actor) (in
 		n++
 	}
 	s.catchUpMovieFolders(ctx)
+	s.catchUpShowFolders(ctx)
 	return n, firstErr
 }
 
 // Rename queues a rename Job for the given Titles (all when empty),
 // limited to fileIDs when given.
 func (s *Service) Rename(ctx context.Context, titleIDs, fileIDs []int64, planHash string, by domain.Actor) (int64, error) {
+	return s.RenameWith(ctx, titleIDs, fileIDs, planHash, false, by)
+}
+
+// RenameWith is Rename that, with showFolders, also renames show folders.
+func (s *Service) RenameWith(ctx context.Context, titleIDs, fileIDs []int64, planHash string, showFolders bool, by domain.Actor) (int64, error) {
 	ts := make([]any, 0, len(titleIDs))
 	for _, id := range titleIDs {
 		ts = append(ts, id)
@@ -475,7 +537,11 @@ func (s *Service) Rename(ctx context.Context, titleIDs, fileIDs []int64, planHas
 	for _, id := range fileIDs {
 		fs = append(fs, id)
 	}
-	id, _, err := s.Queue.Enqueue(ctx, KindRename, nil, map[string]any{"title_ids": ts, "file_ids": fs, "plan_hash": planHash}, renameKey(titleIDs), by)
+	params := map[string]any{"title_ids": ts, "file_ids": fs, "plan_hash": planHash}
+	if showFolders {
+		params["show_folders"] = true
+	}
+	id, _, err := s.Queue.Enqueue(ctx, KindRename, nil, params, renameKey(titleIDs), by)
 	return id, err
 }
 
@@ -518,7 +584,8 @@ func (s *Service) handleRename(ctx context.Context, r *jobs.Run) error {
 	defer unlock()
 	// A recovery that fails marks its steps failed; it never blocks this run.
 	_, recoverErr := s.recoverRenamesLocked(ctx, by)
-	plan, hash, err := PlanRenameHashed(ctx, s.Store.Read(), idsParam(r.Job.Params["title_ids"]))
+	showFolders, _ := r.Job.Params["show_folders"].(bool)
+	plan, hash, err := PlanRenameHashedWith(ctx, s.Store.Read(), idsParam(r.Job.Params["title_ids"]), showFolders)
 	if err != nil {
 		return err
 	}
@@ -531,9 +598,17 @@ func (s *Service) handleRename(ctx context.Context, r *jobs.Run) error {
 			keep[id] = true
 		}
 		var sub []RenameStep
+		split := map[int64]bool{} // a show folder moves with all its episodes or not at all
 		for _, st := range plan {
 			if keep[st.FileID] {
 				sub = append(sub, st)
+			} else if st.FolderTo != "" {
+				split[st.VersionID] = true
+			}
+		}
+		for i := range sub {
+			if split[sub[i].VersionID] {
+				sub[i].Skip, sub[i].To = "its show folder moves only with every episode", ""
 			}
 		}
 		plan = sub
@@ -604,23 +679,46 @@ func (s *Service) emptyOldMovieFolder(ctx context.Context, d, nd, toRel string, 
 		return
 	}
 	rel = filepath.ToSlash(rel)
+	// A file a scan only noted (found, tied to nothing: an extra video in
+	// an Extras folder) is no reason to stay: it moves with the folder and
+	// its row follows.
 	tracked := map[string]bool{}
+	notes := map[int64]string{}
 	esc := strings.NewReplacer(`!`, `!!`, "%", `!%`, "_", `!_`).Replace(rel)
-	rows, err := s.Store.Read().QueryContext(ctx, `SELECT f.relative_path FROM files f JOIN versions v ON v.id = f.version_id
+	rows, err := s.Store.Read().QueryContext(ctx, `SELECT f.id, f.relative_path, f.origin = 'found' AND f.slot_ids = '[]' FROM files f JOIN versions v ON v.id = f.version_id
 		WHERE v.library_folder_id = ? AND lower(f.relative_path) LIKE lower(?) ESCAPE '!'`, lfID, esc+"/%")
 	if err != nil {
 		return
 	}
 	for rows.Next() {
+		var id int64
 		var p string
-		if rows.Scan(&p) == nil {
-			if top, _, _ := strings.Cut(strings.TrimPrefix(p, rel+"/"), "/"); top != "" {
+		var note bool
+		if rows.Scan(&id, &p, &note) == nil {
+			if note {
+				notes[id] = p
+			} else if top, _, _ := strings.Cut(strings.TrimPrefix(p, rel+"/"), "/"); top != "" {
 				tracked[strings.ToLower(top)] = true
 			}
 		}
 	}
 	rows.Close()
 	moveSidecars(d, nd, tracked)
+	if nrel, err := filepath.Rel(root, nd); err == nil && len(notes) > 0 {
+		nrel = filepath.ToSlash(nrel)
+		_ = s.Store.Write(ctx, func(tx *sql.Tx) error {
+			for id, p := range notes {
+				np := nrel + p[len(rel):]
+				if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(np))); err != nil {
+					continue // it stayed (its name was taken in the new folder)
+				}
+				if _, err := tx.Exec("UPDATE files SET relative_path = ? WHERE id = ?", np, id); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	}
 	removeIDFiles(d)
 	_ = os.Remove(d) // only when empty
 }

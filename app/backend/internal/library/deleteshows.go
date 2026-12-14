@@ -31,19 +31,20 @@ var (
 
 // RemoveScope is the part of a show or artist a delete takes: one season or
 // some episodes (episode ids) of a show, one album (part id) or some tracks
-// (track ids) of an artist, or one file of a movie. Empty means the whole
-// title.
+// (track ids) of an artist, one file of a movie, or one Version (copy) of
+// a movie or show. Empty means the whole title.
 type RemoveScope struct {
 	Season     *int    `json:"season,omitempty"`
 	EpisodeIDs []int64 `json:"episode_ids,omitempty"`
 	AlbumID    *int64  `json:"album_id,omitempty"`
 	TrackIDs   []int64 `json:"track_ids,omitempty"`
 	FileID     *int64  `json:"file_id,omitempty"`
+	VersionID  *int64  `json:"version_id,omitempty"`
 }
 
 // Whole says the scope is the whole title.
 func (sc RemoveScope) Whole() bool {
-	return sc.Season == nil && len(sc.EpisodeIDs) == 0 && sc.AlbumID == nil && len(sc.TrackIDs) == 0 && sc.FileID == nil
+	return sc.Season == nil && len(sc.EpisodeIDs) == 0 && sc.AlbumID == nil && len(sc.TrackIDs) == 0 && sc.FileID == nil && sc.VersionID == nil
 }
 
 // music says the scope is part of an artist.
@@ -52,7 +53,7 @@ func (sc RemoveScope) music() bool { return sc.AlbumID != nil || len(sc.TrackIDs
 // Check says what is wrong with a scope: more than one part chosen.
 func (sc RemoveScope) Check() error {
 	n := 0
-	for _, set := range []bool{sc.Season != nil, len(sc.EpisodeIDs) > 0, sc.AlbumID != nil, len(sc.TrackIDs) > 0, sc.FileID != nil} {
+	for _, set := range []bool{sc.Season != nil, len(sc.EpisodeIDs) > 0, sc.AlbumID != nil, len(sc.TrackIDs) > 0, sc.FileID != nil, sc.VersionID != nil} {
 		if set {
 			n++
 		}
@@ -159,7 +160,7 @@ func planRemoveEpisodes(ctx context.Context, db Reader, titleID int64, sc Remove
 		scope = "tracks"
 	}
 	p := RemovePlan{TitleID: t.ID, Name: t.Name, Scope: scope, Season: sc.Season, Episodes: []string{}, Choice: c, Held: []RemoveFile{}, Kept: []RemoveFile{},
-		HoldingDays: rules.HoldingDays, AlbumID: sc.AlbumID, Album: albumName}
+		HoldingDays: rules.HoldingDays, DeleteAtOnce: rules.DeleteAtOnce, AlbumID: sc.AlbumID, Album: albumName}
 	label := func(sid int64) string { return EpisodeLabel(ctx, db, sid) }
 	if sc.music() {
 		p.Tracks = []string{}
@@ -232,7 +233,9 @@ func planRemoveEpisodes(ctx context.Context, db Reader, titleID int64, sc Remove
 			rel, _ := filepath.Rel(lf.Path, to)
 			rf.To = filepath.ToSlash(rel)
 			rf.Why = fmt.Sprintf("goes to the holding folder for %d days", rules.HoldingDays)
-			if rules.HoldingDays == 0 {
+			if rules.DeleteAtOnce {
+				rf.Why = "is deleted for good"
+			} else if rules.HoldingDays == 0 {
 				rf.Why = "goes to the holding folder until you empty it"
 			}
 			rf.Subtitles = holdSubtitles(lf.Path, f.RelativePath, now)
@@ -248,6 +251,9 @@ func planRemoveEpisodes(ctx context.Context, db Reader, titleID int64, sc Remove
 			p.Kept = append(p.Kept, h)
 		}
 		p.Held = []RemoveFile{}
+	}
+	if err := addLeftovers(ctx, db, &p, t, sc.Season, false, now); err != nil {
+		return p, t, nil, err
 	}
 	_ = db.QueryRowContext(ctx, `SELECT count(*) FROM downloads WHERE state IN ('sent', 'queued', 'downloading', 'stalled', 'paused')
 		AND EXISTS (SELECT 1 FROM json_each(downloads.slot_ids) j JOIN slots s ON s.id = j.value WHERE s.item_id IN (SELECT id FROM items WHERE title_id = ? AND `+
@@ -399,6 +405,7 @@ func (s *Service) RemoveEpisodes(ctx context.Context, titleID int64, sc RemoveSc
 	}
 	if c.DeleteFiles {
 		s.removeEmptyFolders(ctx, t.ID, p.Held, false)
+		removeLeftoverDirs(p.Held)
 	}
 	p.Applied = true
 	what := t.Name + " " + strings.Join(p.Episodes, ", ")

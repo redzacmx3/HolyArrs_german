@@ -142,6 +142,9 @@ func (s *Searcher) Choose(ctx context.Context, releaseID, slotID int64, force bo
 	if err != nil {
 		return Choice{}, ErrNoSlot
 	}
+	if mediafiles.SlotLookOnly(ctx, db, slotID) {
+		return Choice{}, lookOnlyChoiceErr()
+	}
 	if !canTakePick(c.sl.State) && !StuckChoice(c.sl, time.Now()) && s.settleGone(ctx, c.sl) {
 		if c, err = s.loadSlot(ctx, slotID); err != nil {
 			return Choice{}, ErrNoSlot
@@ -158,12 +161,17 @@ func (s *Searcher) Choose(ctx context.Context, releaseID, slotID int64, force bo
 		overridden = append(overridden, dangerousWhy)
 	}
 
+	if why := policyRefusedFor(rel.Verdict, slotID); why != "" {
+		refused = true
+		overridden = append(overridden, why)
+	}
+
 	// A music Slot that already has a copy as good is treated as refused, not silently replaced.
 	if c.cur != nil && mediafiles.IsMusicRules(c.pr.Body) {
 		jr := mediafiles.ReleaseFacts{Name: rel.Name, Parse: releasename.Parse(rel.Name, releasename.Hints{Size: rel.Size, Music: true}), Size: rel.Size, Protocol: rel.Protocol}
-		if !mediafiles.Gains(jr, c.pr.Body, c.cur) {
+		if why := mediafiles.GainsWhy(jr, c.pr.Body, c.cur); why != "" {
 			refused = true
-			overridden = append(overridden, trackName(c.it)+" already has a copy as good")
+			overridden = append(overridden, trackName(c.it)+" "+why)
 		}
 	}
 	if refused {
@@ -338,11 +346,14 @@ func (s *Searcher) RemoveHeld(ctx context.Context, id int64, by domain.Actor) (i
 		if id > 0 && len(ids) == 0 {
 			return ErrState
 		}
-		for _, rid := range ids {
-			if err := markRemovedByHandTx(tx, rid, by); err != nil {
+		for _, h := range ids {
+			if err := markRemovedByHandTx(tx, h.id, by); err != nil {
 				return err
 			}
-			if err := unholdTx(tx, rid, "Held Release removed by hand", by); err != nil {
+			if err := unholdTx(tx, h.id, "Held Release removed by hand", by); err != nil {
+				return err
+			}
+			if err := mediafiles.ClearStallTx(tx, h.name); err != nil {
 				return err
 			}
 			n++
@@ -384,17 +395,45 @@ func (s *Searcher) List(ctx context.Context, state string, limit, offset int) ([
 	if err != nil {
 		return nil, 0, err
 	}
-	out := make([]ListedRelease, 0, len(rels))
-	for _, r := range rels {
-		l := ListedRelease{Release: r}
-		l.SourceName = sourceName(ctx, db, r.SourceID)
-		if only := TurnedDownSlots(r); state == "turned_down" && len(only) > 0 {
-			l.SlotID = only[0]
-		} else if len(r.MatchedSlotIDs) > 0 {
-			l.SlotID = r.MatchedSlotIDs[0]
-			l.TitleID, l.TitleName, l.Version, _ = mediafiles.SlotNames(ctx, db, l.SlotID)
+	srcIDs := make([]int64, 0, len(rels))
+	seenSrc := make(map[int64]bool, len(rels))
+	slotIDs := make([]int64, 0, len(rels))
+	seenSlot := make(map[int64]bool, len(rels))
+	// named marks rows whose Slot is a matched one; a Slot turned down
+	// alone gets no Title, as before.
+	named := make([]bool, len(rels))
+	out := make([]ListedRelease, len(rels))
+	for i, r := range rels {
+		out[i] = ListedRelease{Release: r}
+		if r.SourceID != 0 && !seenSrc[r.SourceID] {
+			seenSrc[r.SourceID] = true
+			srcIDs = append(srcIDs, r.SourceID)
 		}
-		out = append(out, l)
+		if only := TurnedDownSlots(r); state == "turned_down" && len(only) > 0 {
+			out[i].SlotID = only[0]
+		} else if len(r.MatchedSlotIDs) > 0 {
+			sid := r.MatchedSlotIDs[0]
+			out[i].SlotID = sid
+			named[i] = true
+			if !seenSlot[sid] {
+				seenSlot[sid] = true
+				slotIDs = append(slotIDs, sid)
+			}
+		}
+	}
+	srcMap, err := sourceNames(ctx, db, srcIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	slotMap, err := mediafiles.SlotNamesBatch(ctx, db, slotIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range out {
+		out[i].SourceName = srcMap[out[i].SourceID]
+		if sn, ok := slotMap[out[i].SlotID]; ok && named[i] {
+			out[i].TitleID, out[i].TitleName, out[i].Version = sn.TitleID, sn.Title, sn.Version
+		}
 	}
 	return out, total, nil
 }
@@ -526,6 +565,7 @@ func (s *Searcher) packSlots(ctx context.Context, rel domain.Release) (out []int
 		return nil, nil, kind
 	}
 	jr := mediafiles.ReleaseFacts{Name: rel.Name, Parse: releasename.Parse(rel.Name, releasename.Hints{Size: rel.Size, Show: kind == "show", Music: kind == "artist"}), Size: rel.Size, Protocol: rel.Protocol}
+	ups := s.policyUpgrades(ctx, rel.Name, rel.MatchedSlotIDs)
 	for _, id := range rel.MatchedSlotIDs {
 		if !s.takesPick(ctx, id) || turnedDownFor(rel, id) {
 			continue
@@ -540,12 +580,16 @@ func (s *Searcher) packSlots(ctx context.Context, rel domain.Release) (out []int
 			}
 			continue
 		}
-		if c, err := s.loadSlot(ctx, id); err == nil && c.cur != nil && !mediafiles.Gains(jr, c.pr.Body, c.cur) {
+		if c, err := s.loadSlot(ctx, id); err == nil && c.cur != nil && !gainsAdvised(jr, c, ups[id]) {
+			why := mediafiles.GainsWhy(jr, c.pr.Body, c.cur)
+			if why == "" {
+				why = "already has a copy as good"
+			}
 			what := episodeLabel(c.it)
 			if kind == "artist" {
 				what = trackName(c.it)
 			}
-			skipped = append(skipped, what+" already has a copy as good")
+			skipped = append(skipped, what+" "+why)
 			continue
 		}
 		out = append(out, id)
@@ -656,14 +700,6 @@ func (s *Searcher) albumSearchSlots(ctx context.Context, rel domain.Release) (ga
 	return gain, asGood, kept, part.Name
 }
 
-// episodeLabel names an episode as S01E02 for messages.
-func episodeLabel(it mediafiles.Item) string {
-	if it.Numbers.Season == nil || it.Numbers.Episode == nil {
-		return "an episode"
-	}
-	return fmt.Sprintf("S%02dE%02d", *it.Numbers.Season, *it.Numbers.Episode)
-}
-
 // chooseMany picks one Release for several Slots at once. Slots that cannot take it are passed over, and it fails only when none can. An album with left-out tracks needs force because the copies would mix.
 func (s *Searcher) chooseMany(ctx context.Context, rel domain.Release, slots []int64, skipped []string, album, force bool, also []string, by domain.Actor) (Choice, error) {
 	ch := Choice{ReleaseID: rel.ID, SlotID: slots[0], Warnings: []string{}}
@@ -690,6 +726,12 @@ func (s *Searcher) chooseMany(ctx context.Context, rel domain.Release, slots []i
 	}
 	const notAired = "the Release gate is skipped: some episodes have not aired yet"
 	var took []int64
+	db := s.Store.Read()
+	slots = slices.DeleteFunc(slices.Clone(slots), func(id int64) bool { return mediafiles.SlotLookOnly(ctx, db, id) })
+	if len(slots) == 0 {
+		return Choice{}, lookOnlyChoiceErr()
+	}
+	ch.SlotID = slots[0]
 	err := s.Store.Write(ctx, func(tx *sql.Tx) error {
 		for _, id := range slots {
 			if _, err := freeStuckChoiceTx(ctx, tx, id, by); err != nil {

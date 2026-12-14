@@ -51,6 +51,10 @@ type Handlers struct {
 	Notify func(ctx context.Context, plugin, subject, text string) error
 
 	pageToks *streams
+	// Access is who the owner let open a page besides themselves.
+	Access func(plugin, page string) (who string, kids bool)
+	// Name is a plugin's display name; nil or "" leaves only its id.
+	Name     func(plugin string) string
 	notified notifyLimit
 }
 
@@ -85,10 +89,14 @@ func (h *Handlers) Routes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/plugin-hooks/metadata", h.answer(Metadata))
 	m.HandleFunc("GET /api/v1/plugin-hooks/botcheck", h.next(Botcheck))
 	m.HandleFunc("POST /api/v1/plugin-hooks/botcheck", h.answer(Botcheck))
+	m.HandleFunc("GET /api/v1/plugin-hooks/mediaserver", h.next(MediaServer))
+	m.HandleFunc("POST /api/v1/plugin-hooks/mediaserver", h.answer(MediaServer))
 	m.HandleFunc("GET /api/v1/plugin-hooks/import-check", h.next(ImportCheck))
 	m.HandleFunc("POST /api/v1/plugin-hooks/import-check", h.answer(ImportCheck))
 	m.HandleFunc("GET /api/v1/plugin-hooks/subtitles", h.next(Subtitles))
 	m.HandleFunc("POST /api/v1/plugin-hooks/subtitles", h.answer(Subtitles))
+	m.HandleFunc("GET /api/v1/plugin-hooks/release-policy", h.next(ReleasePolicy))
+	m.HandleFunc("POST /api/v1/plugin-hooks/release-policy", h.answerPolicy)
 	// App side.
 	m.HandleFunc("GET /api/v1/plugin-widgets", h.widgets)
 	m.HandleFunc("GET /api/v1/titles/{id}/plugin-sections", h.sections)

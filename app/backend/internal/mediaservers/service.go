@@ -4,10 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -27,8 +25,8 @@ import (
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/doctor"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/jobs"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/outbound"
-
 	"github.com/HolyArrs/holyarrs/app/backend/internal/core/secrets"
+	"github.com/HolyArrs/holyarrs/app/backend/internal/downloads"
 )
 
 // Changes a folder can have.
@@ -42,7 +40,7 @@ const (
 var (
 	ErrName     = errors.New("a media server needs a name of at most 80 characters")
 	ErrNameUsed = errors.New("another media server has that name")
-	ErrKind     = errors.New("kind must be plex, jellyfin, emby, subsonic, kodi or silo")
+	ErrKind     = errors.New("kind must be plex, jellyfin, emby, subsonic, kodi, silo or plugin")
 	ErrURL      = errors.New("the address must be an http or https link with a host, like http://192.168.1.10:32400")
 	ErrNoKey    = errors.New("paste the server's token (Plex) or API key (Jellyfin, Emby, Silo)")
 	ErrPathMap  = errors.New("give both sides of the path map, or neither")
@@ -53,38 +51,12 @@ var (
 
 // IsInputError says err is a refusal of what was sent.
 func IsInputError(err error) bool {
-	for _, e := range []error{ErrName, ErrNoUser, ErrNoKodiUser, ErrPlainHTTP, ErrKind, ErrURL, ErrNoKey, ErrPathMap, ErrWebURL, ErrKeyAgain} {
+	for _, e := range []error{ErrName, ErrNoUser, ErrNoKodiUser, ErrPlainHTTP, ErrPluginAddress, ErrKind, ErrURL, ErrNoKey, ErrPathMap, ErrWebURL, ErrKeyAgain} {
 		if errors.Is(err, e) {
 			return true
 		}
 	}
 	return false
-}
-
-// Input is what a person sets on a media server. An empty token keeps the
-// stored one.
-type Input struct {
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`
-	URL   string `json:"url"`
-	Token string `json:"token"`
-	// Username is the sign-in name of a Subsonic-style music server; Token
-	// is then its password.
-	Username   string `json:"username"`
-	Enabled    *bool  `json:"enabled"`
-	OnImport   *bool  `json:"on_import"`
-	OnRename   *bool  `json:"on_rename"`
-	OnDelete   *bool  `json:"on_delete"`
-	PathFrom   string `json:"path_from"`
-	PathTo     string `json:"path_to"`
-	AllowLocal *bool  `json:"allow_local_network"`
-	// PlainPassword sends a Subsonic-style server the password itself
-	// (LDAP); only over https or to a local address.
-	PlainPassword *bool `json:"plain_password"`
-	// WebURL is where people's browsers open the server; empty clears it.
-	WebURL string `json:"web_url"`
-	// UsePlexSignIn takes the token from the owner's Plex sign-in.
-	UsePlexSignIn bool `json:"use_plex_sign_in"`
 }
 
 func orKeep(p *bool, keep bool) bool {
@@ -108,19 +80,23 @@ func fill(in Input, m *domain.MediaServer, isNew bool) error {
 		return ErrName
 	}
 	if isNew {
-		if in.Kind != "plex" && in.Kind != "jellyfin" && in.Kind != "emby" && in.Kind != "subsonic" && in.Kind != "kodi" && in.Kind != "silo" {
+		if in.Kind != "plex" && in.Kind != "jellyfin" && in.Kind != "emby" && in.Kind != "subsonic" && in.Kind != "kodi" && in.Kind != "silo" && in.Kind != "plugin" {
 			return ErrKind
 		}
 		m.Kind = in.Kind
 		m.Enabled, m.OnImport, m.OnRename, m.OnDelete, m.AllowLocal = true, true, true, true, true
 	}
 	if isNew || in.URL != "" {
-		if err := checkURL(in.URL); err != nil {
+		if isPlugin(*m) {
+			if _, ok := downloads.PluginID(strings.TrimSpace(in.URL)); !ok {
+				return ErrPluginAddress
+			}
+		} else if err := checkURL(in.URL); err != nil {
 			return err
 		}
 		m.URL = strings.TrimRight(strings.TrimSpace(in.URL), "/")
 	}
-	if isNew && in.Token == "" {
+	if isNew && in.Token == "" && !isPlugin(*m) {
 		return ErrNoKey
 	}
 	from, to := strings.TrimSpace(in.PathFrom), strings.TrimSpace(in.PathTo)
@@ -133,6 +109,7 @@ func fill(in Input, m *domain.MediaServer, isNew bool) error {
 	}
 	m.Name, m.PathFrom, m.PathTo, m.WebURL = name, from, to, web
 	m.Enabled = orKeep(in.Enabled, m.Enabled)
+	m.MonitorPlayback = m.Kind == "plex" && orKeep(in.MonitorPlayback, m.MonitorPlayback)
 	m.OnImport, m.OnRename, m.OnDelete = orKeep(in.OnImport, m.OnImport), orKeep(in.OnRename, m.OnRename), orKeep(in.OnDelete, m.OnDelete)
 	m.AllowLocal = orKeep(in.AllowLocal, m.AllowLocal)
 	m.PlainPassword = orKeep(in.PlainPassword, m.PlainPassword) && m.Kind == "subsonic"
@@ -156,12 +133,21 @@ func Add(ctx context.Context, s *database.Store, v *secrets.Vault, in Input, by 
 		if err := nameUsed(tx, m.Name, 0); err != nil {
 			return err
 		}
+		if isPlugin(m) {
+			return insertServer(tx, &m, by) // the plugin holds what its server needs
+		}
 		id, err := v.PutTx(tx, "media_server_token", secret, by)
 		if err != nil {
 			return err
 		}
 		m.TokenSecretID = &id
-		return insertServer(tx, &m, by)
+		if err := insertServer(tx, &m, by); err != nil {
+			return err
+		}
+		if m.MonitorPlayback {
+			return resetPlayback(ctx, tx, m.ID, false)
+		}
+		return nil
 	})
 	return m, err
 }
@@ -169,25 +155,30 @@ func Add(ctx context.Context, s *database.Store, v *secrets.Vault, in Input, by 
 // Change saves a media server; an empty token keeps the stored one, unless
 // the address moved to another host or scheme.
 func Change(ctx context.Context, s *database.Store, v *secrets.Vault, id int64, in Input, by domain.Actor) (domain.MediaServer, error) {
-	m, err := getServer(ctx, s.Read(), id)
-	if err != nil {
-		return m, err
-	}
-	old := m
-	if err := fill(in, &m, false); err != nil {
-		return old, err
-	}
-	if in.Token == "" && originOf(m.URL) != originOf(old.URL) {
-		return old, ErrKeyAgain
-	}
-	if in.Token == "" && strings.TrimSpace(in.Username) != "" {
-		return old, ErrNoUser // a new name needs its password
-	}
-	secret, err := secretOf(m.Kind, in)
-	if in.Token != "" && err != nil {
-		return old, err
-	}
-	err = s.Write(ctx, func(tx *sql.Tx) error {
+	var m, old domain.MediaServer
+	err := s.Write(ctx, func(tx *sql.Tx) error {
+		var err error
+		old, err = getServer(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		m = old
+		if err := fill(in, &m, false); err != nil {
+			return err
+		}
+		if isPlugin(m) {
+			in.Token, in.Username = "", ""
+		}
+		if in.Token == "" && !isPlugin(m) && originOf(m.URL) != originOf(old.URL) {
+			return ErrKeyAgain
+		}
+		if in.Token == "" && strings.TrimSpace(in.Username) != "" {
+			return ErrNoUser // a new name needs its password
+		}
+		secret, err := secretOf(m.Kind, in)
+		if in.Token != "" && err != nil {
+			return err
+		}
 		if err := nameUsed(tx, m.Name, m.ID); err != nil {
 			return err
 		}
@@ -203,12 +194,21 @@ func Change(ctx context.Context, s *database.Store, v *secrets.Vault, id int64, 
 			}
 			m.TokenSecretID = &nid
 		}
-		return updateServer(tx, &m, by)
+		if err := updateServer(tx, &m, by); err != nil {
+			return err
+		}
+		if old.MonitorPlayback != m.MonitorPlayback || (old.MonitorPlayback && (m.URL != old.URL || m.AllowLocal != old.AllowLocal || in.Token != "")) {
+			return resetPlayback(ctx, tx, id, false)
+		}
+		return nil
 	})
-	if err == nil && m.URL != old.URL {
+	if err != nil {
+		return old, err
+	}
+	if m.URL != old.URL {
 		forgetPeopleCheck(ctx, s, m.Kind)
 	}
-	return m, err
+	return m, nil
 }
 
 // Remove deletes a media server and its token.
@@ -224,6 +224,10 @@ func Remove(ctx context.Context, s *database.Store, v *secrets.Vault, id int64) 
 			if err := v.DeleteTx(ctx, tx, *m.TokenSecretID); err != nil {
 				return err
 			}
+		}
+		// A new server may get this id: it starts with a whole history read.
+		if err := database.PutSetting(tx, watchGroup, watchMarkKey+strconv.FormatInt(id, 10), "", domain.System, time.Now().UTC()); err != nil {
+			return err
 		}
 		return deleteServer(tx, id)
 	})
@@ -271,28 +275,60 @@ type Linker struct {
 	Delay time.Duration
 	// Paused (safe mode) keeps ReadWatchHistorySoon from reading.
 	Paused bool
+	// PluginServer is the media server the plugin with this id serves; nil
+	// (or a nil answer) means plugin servers are not running.
+	PluginServer func(id string) Provider
+	// refusedWatch keeps, per plugin server id, the row count of the last
+	// watch history pass that was refused as too small.
+	refusedWatch sync.Map
 
 	// reading lets one watch history pass run at a time; stopRead ends a
 	// background one.
 	reading  sync.Mutex
 	stopRead context.CancelFunc
+	// A first snapshot after startup cannot count time while HolyArrs was stopped.
+	playbackSeen sync.Map
+	// playbackShows keeps each playing show's outside ids, by server and Plex key.
+	playbackShows sync.Map
 
 	// formPost keeps whether each Subsonic-style server takes form POSTs.
 	formPost sync.Map
 
+	// paces holds each server's shared pace; index holds its Plex library
+	// lists (library_index.go).
+	paces sync.Map
+	index sync.Map
+	// jellyTracked keeps, per Jellyfin or Emby server and person, the
+	// default tracks choice they were last checked for and when.
+	jellyTracked sync.Map
+
 	// watch keeps each server's movie and series lists for WatchLinks.
 	watch watchCache
+	// Favs says which arrived titles become Jellyfin or Emby favourites.
+	Favs      Favourites
+	favouring sync.Mutex
 	// Asked lists asked-for titles for Plex labels (nil: no labels).
 	Asked AskedFunc
 	// Trakt, when someone signed in with Trakt, adds their Trakt watch
 	// history to the watch history read (nil: no Trakt).
 	Trakt *metadata.TraktAuth
+	// Simkl keeps each person's Simkl sign-in; their watched marks there
+	// count in their own Watched marks only.
+	Simkl *metadata.SimklAuth
 	// labelling lets one label pass run at a time; stopLabel ends a
 	// background one.
 	labelling sync.Mutex
 	stopLabel context.CancelFunc
 	// stopScanLabel ends the tries LabelAfterScan is waiting on.
 	stopScanLabel context.CancelFunc
+	// Art is the Library's pictures, for keeping them the same in Plex;
+	// arting lets one pass run at a time, stopArtwork ends a background one.
+	Art         ArtworkStore
+	arting      sync.Mutex
+	stopArtwork context.CancelFunc
+	// stopped is set by Stop: a send still running after it starts no new
+	// label tries, so shutdown never waits on them.
+	stopped bool
 	// Langs reads language codes for default tracks.
 	Langs TrackLanguages
 	// tracking lets one default track pass run at a time; stopTracks ends
@@ -336,6 +372,15 @@ func ChangeOf(e domain.Event) string {
 // Watch listens to stored Events and gathers the folders to tell about.
 func (l *Linker) Watch(ctx context.Context) {
 	l.Store.OnEvent(func(e domain.Event) {
+		if old, _ := e.Data["old_folder"].(string); e.Kind == domain.EventTitleMoved && old != "" && e.TitleID != nil {
+			// A show folder a rename moved: the old one is gone, the new one is new.
+			kind := mediafiles.TitleKind(ctx, l.Store.Read(), *e.TitleID)
+			l.queue(ctx, old, Deleted, kind)
+			for _, f := range l.Folders(ctx, *e.TitleID) {
+				l.queue(ctx, f, Modified, kind)
+			}
+			return
+		}
 		ch := ChangeOf(e)
 		if ch == "" || e.TitleID == nil {
 			return
@@ -356,7 +401,7 @@ func (l *Linker) FoldersOf(ctx context.Context, e domain.Event) []string {
 	db := l.Store.Read()
 	kind, root, artist, err := mediafiles.MainFolder(ctx, db, *e.TitleID)
 	if err != nil || kind != "artist" || artist == "" {
-		return l.Folders(ctx, *e.TitleID)
+		return l.changedFolders(ctx, e)
 	}
 	var rels []string
 	if raw, ok := e.Data["folders"].([]any); ok {
@@ -407,6 +452,24 @@ func (l *Linker) FoldersOf(ctx context.Context, e domain.Event) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// changedFolders are the folders of the copies (Versions) an Event names by
+// Slot or file, so a changed 1080p copy does not refresh the 4K folder. A
+// delete, or an Event naming neither, is about all of them.
+func (l *Linker) changedFolders(ctx context.Context, e domain.Event) []string {
+	if ChangeOf(e) != Deleted {
+		var slots []int64
+		for _, k := range []string{"placed_slot_ids", "slot_ids"} {
+			if slots = idList(e.Data[k]); len(slots) > 0 {
+				break
+			}
+		}
+		if out, err := mediafiles.SlotFolders(ctx, l.Store.Read(), *e.TitleID, slots); err == nil && len(out) > 0 {
+			return out
+		}
+	}
+	return l.Folders(ctx, *e.TitleID)
 }
 
 // idList reads a list of ids from Event data (numbers from JSON, or ids).
@@ -468,6 +531,7 @@ func (l *Linker) Wait() { l.wg.Wait() }
 func (l *Linker) Stop() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.stopped = true
 	if l.stopRead != nil {
 		l.stopRead()
 	}
@@ -476,6 +540,9 @@ func (l *Linker) Stop() {
 	}
 	if l.stopScanLabel != nil {
 		l.stopScanLabel()
+	}
+	if l.stopArtwork != nil {
+		l.stopArtwork()
 	}
 	if l.stopTracks != nil {
 		l.stopTracks()
@@ -576,73 +643,21 @@ func (l *Linker) record(ctx context.Context, m domain.MediaServer, sent []Update
 	_ = l.Store.AddEvent(context.WithoutCancel(ctx), e)
 }
 
-func (l *Linker) token(ctx context.Context, m domain.MediaServer) (string, error) {
-	if m.TokenSecretID == nil || l.Vault == nil {
-		return "", ErrNoKey
-	}
-	t, err := l.Vault.Get(ctx, *m.TokenSecretID)
-	if err != nil {
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
-		return "", errors.New("the token could not be read")
-	}
-	return t, nil
-}
-
-// client never follows redirects (the token stays with the server) and
-// reaches the local network only when the server may.
-func client(m domain.MediaServer) *http.Client {
-	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.Proxy = nil
-	t.DialContext = dialer(m)
-	return &http.Client{Timeout: 20 * time.Second, Transport: t,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-}
-
-// dialer connects under m's network rule: the local network only when
-// allowed, and never link-local or cloud metadata.
-func dialer(m domain.MediaServer) doctor.Dial {
-	if m.AllowLocal {
-		return outbound.PolicyDialer(outbound.NotMetadata).DialContext
-	}
-	return outbound.PolicyDialer(outbound.PublicOnly).DialContext
-}
-
-// maxAnswer is the most bytes of one media server answer read.
-const maxAnswer = 4 << 20
-
-// ownAlso is the app that may answer for a kind as well: Jellyfin grew out
-// of Emby and still names it.
-var ownAlso = map[string]string{"jellyfin": "emby", "emby": "jellyfin"}
-
-// do sends one request with the server's token and returns the body. The
-// error never holds the address or the token.
-func (l *Linker) do(ctx context.Context, m domain.MediaServer, method, path string, body []byte) ([]byte, error) {
-	var b []byte
-	err := l.doStream(ctx, m, method, path, body, maxAnswer, func(r io.Reader) error {
-		var err error
-		b, err = io.ReadAll(r)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return b, nil
-}
-
 // Tell asks the server to look at each folder again. Plex scans the movie,
 // TV or music library that holds the folder, only that folder; with no
-// library holding it, every library of the title's type is scanned. Jellyfin and Emby get one media
-// updated call with every folder and its change. Silo scans each folder. Jellyfin then gets one full
-// library refresh for the batch because Jellyfin 12.2 accepts the path report
-// without reliably indexing a newly created folder.
+// library holding it, every library of the title's type is scanned. Emby gets one media updated
+// call with every folder and its change. Silo scans each folder. Jellyfin refreshes the show or album
+// at each folder, or the library holding it (see jellyfinRefresh), and gets no path report: it acts on
+// one only after a minute, misses new albums, and repeats the work of the refresh.
 func (l *Linker) Tell(ctx context.Context, m domain.MediaServer, us []Update) error {
 	if len(us) == 0 {
 		return nil
 	}
 	if m.Kind == "kodi" {
 		return l.kodiTell(ctx, m, us)
+	}
+	if isPlugin(m) {
+		return l.pluginTell(ctx, m, us)
 	}
 	if m.Kind == "silo" {
 		return l.siloTell(ctx, m, us)
@@ -683,6 +698,9 @@ func (l *Linker) Tell(ctx context.Context, m domain.MediaServer, us []Update) er
 		}
 		return nil
 	}
+	if m.Kind == "jellyfin" {
+		return l.jellyfinRefresh(ctx, m, us)
+	}
 	type upd struct {
 		Path       string `json:"Path"`
 		UpdateType string `json:"UpdateType"`
@@ -694,14 +712,8 @@ func (l *Linker) Tell(ctx context.Context, m domain.MediaServer, us []Update) er
 		body.Updates = append(body.Updates, upd{Path: u.Path, UpdateType: u.Change})
 	}
 	b, _ := json.Marshal(body)
-	if _, err := l.do(ctx, m, http.MethodPost, "/Library/Media/Updated", b); err != nil {
-		return err
-	}
-	if m.Kind == "jellyfin" {
-		_, err := l.do(ctx, m, http.MethodPost, "/Library/Refresh", nil)
-		return err
-	}
-	return nil
+	_, err := l.do(ctx, m, http.MethodPost, "/Library/Media/Updated", b)
+	return err
 }
 
 // held is a Test line said while calls are held back; it unwraps to
@@ -721,6 +733,8 @@ func (l *Linker) Test(ctx context.Context, m domain.MediaServer) (string, error)
 		res, err = l.kodiTest(ctx, m)
 	} else if m.Kind == "silo" {
 		res, err = l.siloTest(ctx, m)
+	} else if isPlugin(m) {
+		res, err = l.pluginTest(ctx, m)
 	} else if m.Kind == "plex" {
 		var secs []plexSection
 		secs, err = l.plexSections(ctx, m)
@@ -739,7 +753,7 @@ func (l *Linker) Test(ctx context.Context, m domain.MediaServer) (string, error)
 					Name    string `xml:"friendlyName,attr"`
 					Version string `xml:"version,attr"`
 				}
-				if xml.Unmarshal(b, &root) == nil && root.Name != "" {
+				if outbound.UnmarshalXML(b, &root) == nil && root.Name != "" {
 					res = strings.TrimSpace(root.Name + " " + strings.SplitN(root.Version, "-", 2)[0])
 				}
 			}
@@ -768,7 +782,7 @@ func (l *Linker) Test(ctx context.Context, m domain.MediaServer) (string, error)
 		}
 		return res, &held{doctor.Mark(doctor.Timeout, nil)}
 	}
-	if c := doctor.Of(err); err != nil {
+	if c := doctor.Of(err); err != nil && !isPlugin(m) {
 		// Only a Test looks at what the name turned into; background calls
 		// stay quick.
 		if line := doctor.NameLine(c, m.URL, dialer(m)); line != "" {

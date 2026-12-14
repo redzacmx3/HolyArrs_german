@@ -130,17 +130,19 @@
 	// A dialog that opens takes focus, so an open preview shuts with it.
 	$effect(() => {
 		if (!open) return;
-		const off = () => modalOpen() && shut();
+		const off = () => blocked() && shut();
 		window.addEventListener('focusin', off, true);
 		return () => window.removeEventListener('focusin', off, true);
 	});
 
+	// Only the grow preview can sit inside a dialog; the small preview would end up under it.
+	const blocked = () => modalOpen(cover ? root : null);
 	// A drag on the row must not open previews under the pointer.
 	const dragging = () => !!root?.closest('.dragging');
 	// svelte-ignore state_referenced_locally
 	const hoverWait = previewDelay(cover ? GROW_DELAY : HOVER_DELAY);
 	const opener = dwell(hoverWait ?? 0, () => {
-		if (dragging() || scrollHold() || modalOpen()) return;
+		if (dragging() || scrollHold() || blocked()) return;
 		leaving = false;
 		open = true;
 	});
@@ -148,7 +150,7 @@
 	const closer = dwell(cover ? 60 : 140, () => (cover ? (leaving = true) : (open = false)));
 	const near = shelfNear();
 	function enter() {
-		if (!preview || !finePointer() || dragging() || scrollHold() || modalOpen()) return;
+		if (!preview || !finePointer() || dragging() || scrollHold() || blocked()) return;
 		closer.cancel();
 		if (open && leaving) leaving = false;
 		if (!open) {
@@ -280,7 +282,7 @@
 	.act { position: absolute; right: 8px; top: 8px; }
 	.act.below { top: 42px; }
 	.cover .art { margin-bottom: 0; }
-	.art img.inset { position: absolute; left: 8%; top: 50%; translate: 0 -50%; right: auto; bottom: auto; width: 34%; height: auto; aspect-ratio: 1; object-fit: cover; opacity: 1; border-radius: 6px; box-shadow: 0 6px 18px rgb(0 0 0 / .45); z-index: 1; }
+	.art img.inset { position: absolute; left: 8%; top: 50%; translate: 0 -50%; right: auto; bottom: auto; width: 34%; height: auto; aspect-ratio: 1; object-fit: cover; opacity: 1; border-radius: var(--r-sm); box-shadow: 0 6px 18px color-mix(in srgb, var(--shade, #000) 45%, transparent); z-index: 1; }
 	.big .art { border-radius: var(--r-panel); }
 	/* The grow preview replaces the art, so the original hides under it. */
 	.cover.grown .art { visibility: hidden; }

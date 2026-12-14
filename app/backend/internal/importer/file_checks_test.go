@@ -44,10 +44,46 @@ func TestHeldWhy(t *testing.T) {
 		{"no track list at all keeps the old hold (#1314)", f("first_audio_language", "it"), 124, "en", nil, true},
 		{"untagged first audio", f("runtime_seconds", 125*60), 124, "en", nil, false},
 		{"title language unknown", f("first_audio_language", "ko"), 124, "", nil, false},
+		{"Chinese audio on a Cantonese film (#1675)", f("first_audio_language", "zh"), 124, "cn", nil, false},
+		{"Cantonese audio on a Cantonese film (#1675)", f("first_audio_language", "yue"), 124, "cn", nil, false},
+		{"Cantonese audio, Chinese wanted (#1675)", f("first_audio_language", "yue"), 124, "en", []string{"zh"}, false},
+		{"English audio only on a Cantonese film (#1675)", f("first_audio_language", "en"), 124, "cn", nil, true},
 	}
 	for _, c := range cases {
 		if got := heldWhy(c.facts, c.minutes, c.original, c.wanted); (got != "") != c.held {
 			t.Errorf("%s: heldWhy = %q, held want %v", c.name, got, c.held)
 		}
+	}
+}
+
+// LengthOff judges a file already in the Library by the same limits as a
+// download, whatever shape the stored play length has (#1968).
+func TestLengthOff(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		facts   map[string]any
+		minutes int
+		off     bool
+	}{
+		{"Henry Sugar: 86 min file, 39 min listing", map[string]any{"runtime_seconds": float64(86 * 60)}, 39, true},
+		{"read back from the database as float64, close", map[string]any{"runtime_seconds": float64(100 * 60)}, 100, false},
+		{"exactly 15 min short of 100", map[string]any{"runtime_seconds": 85 * 60}, 100, false},
+		{"one second shorter", map[string]any{"runtime_seconds": 85*60 - 1}, 100, true},
+		{"exactly 50 min long on 100", map[string]any{"runtime_seconds": 150 * 60}, 100, false},
+		{"one second longer", map[string]any{"runtime_seconds": 150*60 + 1}, 100, true},
+		{"a sample", map[string]any{"runtime_seconds": 60}, 100, true},
+		{"not inspected", map[string]any{}, 100, false},
+		{"nil facts", nil, 100, false},
+		{"text, not a number", map[string]any{"runtime_seconds": "5160"}, 100, false},
+		{"negative", map[string]any{"runtime_seconds": -5}, 100, false},
+		{"runtime unknown", map[string]any{"runtime_seconds": 5160}, 0, false},
+		{"short film under 20 min", map[string]any{"runtime_seconds": 5160}, 19, false},
+	} {
+		if got := LengthOff(c.facts, c.minutes); (got != "") != c.off {
+			t.Errorf("%s: %q", c.name, got)
+		}
+	}
+	if got := LengthOff(map[string]any{"runtime_seconds": 5160}, 39); got != "it plays 86 min but the title runs 39 min; check it is the right one" {
+		t.Errorf("message changed, the translations key on it: %q", got)
 	}
 }

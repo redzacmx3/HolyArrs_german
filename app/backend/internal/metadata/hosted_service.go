@@ -54,6 +54,8 @@ type Hosted struct {
 	// Fallback sends TMDB reads to TMDB itself with the saved TMDB key while
 	// the server is down.
 	Fallback *Fallback
+	// allowLocal lets the server be on the local network (a lab server).
+	allowLocal bool
 	// stand is the TMDB stand-in (tests), "" for TMDB itself.
 	stand string
 }
@@ -71,15 +73,14 @@ func NewHosted(v *secrets.Vault) (*Hosted, error) {
 	if local {
 		allow = outbound.MetadataServiceLocal
 	}
-	d := outbound.PolicyDialer(allow)
 	// One pooled HTTP/2 transport for every call to the server: text
 	// answers here, and the server's pictures through the artwork client.
 	modes := EnvModes()
-	tr := &Gate{Next: NewServerTransport(outbound.WatchFakeIP(d.DialContext)), Modes: modes}
+	tr := &Gate{Next: NewServerTransport(outbound.BuiltinDialer(allow)), Modes: modes}
 	// Every call has its own end, so a silent server never holds a caller
 	// that set no deadline (an import's show lookups) forever.
 	cl := &http.Client{Timeout: hostedCallTimeout, Transport: keyCheck{next: tr, refused: dropUnknownKey(v)}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	h := &Hosted{HTTP: cl, Transport: tr, Gate: tr, Modes: modes, Vault: v}
+	h := &Hosted{HTTP: cl, Transport: tr, Gate: tr, Modes: modes, Vault: v, allowLocal: local}
 	access := installationAccess(v, func(ctx context.Context) (string, error) { return h.Service.Register(ctx) })
 	service, err := NewService(ServiceOptions{URL: ServiceURL(), HTTP: cl, Access: access, AllowLocal: local})
 	if err != nil {

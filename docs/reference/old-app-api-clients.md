@@ -1,6 +1,6 @@
 ---
 title: Old-app API clients
-description: Connect Seerr, Overseerr, Bazarr, Prowlarr, Unpackerr, Homepage and Helmarr to HolyArrs step by step.
+description: Connect Seerr, Overseerr, Agregarr, Bazarr, Prowlarr, Unpackerr, Homepage and Helmarr to HolyArrs step by step.
 level: Expert
 sidebar: { order: 2 }
 ---
@@ -47,10 +47,28 @@ If it does not work:
 | Progress bars | Read HolyArrs downloads, one line per episode. |
 | Available | A movie with a file. A season once every episode has a file; a season still airing stays partly available. |
 | Remove | Takes the title out of the Library. Files follow **Let these apps delete files**. An exclusion puts it on the Never-add list. |
-| Per-user tags | Made and kept, not attached to titles. |
+| Per-user tags | Attached to titles on add, import and edit, and returned on title responses; not used for Downloader or Source routing. |
 | Open in Sonarr/Radarr | Opens the title in HolyArrs. |
 
 </details>
+
+## Agregarr
+
+Agregarr has the same server form as Seerr. It fills in Sonarr's and Radarr's own ports, so change **Port**.
+
+1. In Agregarr, open **Settings > Downloads**, add a Sonarr server and fill in the fields as in the [Seerr table](#seerr-or-overseerr). Use `/sonarr` as **URL Base**.
+2. Click **Test**, pick a root folder and quality profile, then save.
+3. Add a Radarr server with the Radarr-side key and `/radarr`.
+
+Through a reverse proxy or Cloudflare, use port `443` with **Use SSL** on.
+
+| Symptom | Fix |
+|---|---|
+| **Test** times out on port 7878 or 8989 | Change **Port** to `6262`, or `443` through a proxy. |
+| **Test** fails with 401 | **URL Base** is empty, or the key is the other side's. |
+| **Test** fails with 404 | The feature is off, or **URL Base** is wrong. |
+
+The calls Agregarr's test makes have been checked against HolyArrs, and `monitorType` (`all`, `firstSeason`, `lastSeason`, `future`, `recent`, `existing`, `pilot`, `none`) and `searchOnAdd` map to HolyArrs season choices (`searchOnAdd` stays off when `monitorType` is `none`). Agregarr itself has not been tried end to end.
 
 ## Bazarr
 
@@ -60,7 +78,7 @@ If it does not work:
 4. Repeat in **Settings > Radarr** with `/radarr` and the Radarr-side key.
 5. Turn Bazarr's live feed off. HolyArrs has none; its scheduled sync finds new files.
 
-The built-in subtitle search is held back in this release, so use Bazarr for subtitles.
+HolyArrs includes built-in subtitle search (see [Subtitles](../library/subtitles.md)). Connect Bazarr here only if you prefer to keep Bazarr managing subtitles instead.
 
 <details class="ha-more"><summary>What syncs and what doesn't</summary>
 
@@ -115,6 +133,10 @@ The key's maker must be allowed to change settings and manage the Library, or Pr
 
 </details>
 
+## Download client lists
+
+Tools that look up the download clients in Sonarr and Radarr can read your Downloaders at `/sonarr/api/v3/downloadclient` and `/radarr/api/v3/downloadclient`. Each one shows its name, address, sign-in name, category and whether it is on. Passwords and keys show as `********`, so type them into the tool yourself. The list is read only, and Downloaders added by plugins are not in it.
+
 ## Unpackerr
 
 You don't need it. HolyArrs unpacks RAR sets itself during import, and imports only the files the download listed, so files Unpackerr unpacks beside them are never imported.
@@ -137,6 +159,8 @@ Searching and adding titles, the calendar, the download list, History, episode f
 2. You should see the show count, the download list, aired episodes with no file, and the calendar. Lists show 10 per page, newest first.
 
 The Radarr side answers the same lists as the Sonarr side: movies with no file (`/wanted/missing`), movies by release date (`/calendar`), the download list (`/queue/details`), its counts (`/queue/status`) and what is wrong (`/health`). Lists show 10 per page. A movie that is not out yet is listed as missing too, as in Radarr. The Homepage Radarr widget asks for the movies and the download list and its counts each time it draws, and HolyArrs answers all of them. It has not been tried against HolyArrs itself yet.
+
+For the Lidarr widget, use `http://your-server:6262/lidarr` and the Lidarr-side key. The widget shows the Library artist count, wanted album count, and music download count.
 
 ### Monitoring
 

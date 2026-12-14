@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"path"
 	"path/filepath"
 	"slices"
@@ -46,8 +47,9 @@ type epSlot struct {
 	ref mediafiles.EpisodeRef
 	it  mediafiles.Item
 	// sl is nil when the episode has no Slot in this Version.
-	sl  *mediafiles.Slot
-	cur *mediafiles.Current
+	sl      *mediafiles.Slot
+	cur     *mediafiles.Current
+	hasFile bool
 	// kept means the show is kept up to date and the Slot is wanted (mediafiles.SlotKept).
 	kept bool
 	// soon means aired, or airing within a day, when season packs may be taken.
@@ -84,6 +86,10 @@ type showSet struct {
 	// seasonNames are the show's real season names by season number, which
 	// Releases may use instead of "S02".
 	seasonNames map[int]string
+	// upgrades are the Slots a release policy says the Release judged now improves, with its reason; judgeShow sets it per Release.
+	upgrades map[int64]string
+	// protected holds the Slots whose copy is protected; a release policy never sees or upgrades them. Read once per judging pass, and only when the profile asks a policy.
+	protected map[int64]bool
 }
 
 // packWindow is how many episodes ahead the show takes season packs, or 0
@@ -108,15 +114,14 @@ func EpisodeLabel(it mediafiles.Item) string {
 	return fmt.Sprintf("S%02dE%02d", s, e)
 }
 
-// currentOf describes the file a Slot of Title ti holds for the
-// better-than-what-we-have step, or nil when it holds none.
-func currentOf(ctx context.Context, db *sql.DB, ti mediafiles.Title, sl mediafiles.Slot, pr mediafiles.PickRules) *mediafiles.Current {
+// currentOfFile describes the file a Slot of Title ti holds and whether that file is present.
+func currentOfFile(ctx context.Context, db *sql.DB, ti mediafiles.Title, sl mediafiles.Slot, pr mediafiles.PickRules) (*mediafiles.Current, bool) {
 	if sl.FileID == nil {
-		return nil
+		return currentOfServerCopy(ctx, db, ti, sl.ItemID, pr), false
 	}
 	var f mediafiles.File
 	if err := mediafiles.LoadFile(ctx, db, *sl.FileID, &f); err != nil || f.State != "present" {
-		return nil
+		return nil, false
 	}
 	name := strings.TrimSuffix(path.Base(f.RelativePath), path.Ext(f.RelativePath))
 	if f.ReleaseName != nil && *f.ReleaseName != "" {
@@ -126,17 +131,46 @@ func currentOf(ctx context.Context, db *sql.DB, ti mediafiles.Title, sl mediafil
 	_ = database.Get(ctx, db, "versions", sl.VersionID, &ver)
 	audio := mediafiles.FileLanguages(f.MediaInfo, ver.AudioLanguages)
 	if cur := mediafiles.CurrentOfOwnedFile(f, name, audio, ti, pr.Body); cur.Step != "" {
-		return &cur
+		return &cur, true
 	}
 	if mediafiles.IsMusicRules(pr.Body) {
 		if word := trackFormat(ctx, db, f); word != "" {
 			if cur := mediafiles.CurrentOf(name+" ["+word+"]", f.Size, f.AddedAt, pr.Body); cur.Step != "" {
 				cur.Protocol, _ = f.MediaInfo["protocol"].(string)
-				return &cur
+				return &cur, true
 			}
 		}
 	}
-	return nil
+	return nil, true
+}
+
+// currentOfServerCopy is the copy a media server holds of the Slot's item,
+// for a title added to get better copies than that one.
+func currentOfServerCopy(ctx context.Context, db *sql.DB, ti mediafiles.Title, itemID int64, pr mediafiles.PickRules) *mediafiles.Current {
+	if (ti.Kind != "movie" && ti.Kind != "show") || !mediafiles.UpgradesOverServer(ctx, db, ti.ID) {
+		return nil
+	}
+	var season, episode int
+	if ti.Kind == "show" {
+		var it mediafiles.Item
+		if mediafiles.LoadItem(ctx, db, itemID, &it) != nil {
+			return nil
+		}
+		if it.Numbers.Season != nil {
+			season = *it.Numbers.Season
+		}
+		if it.Numbers.Episode != nil {
+			episode = *it.Numbers.Episode
+		}
+	}
+	c, ok, err := mediafiles.ServerCopyOf(ctx, db, ti.Kind, ti.SourceIDs, season, episode)
+	if err != nil {
+		log.Printf("sources: server copies of title %d: %v", ti.ID, err)
+	}
+	if !ok {
+		return nil
+	}
+	return c.Current(ti, pr.Body)
 }
 
 // trackFormat is the format word of a track file: its extension, or for a file
@@ -216,7 +250,7 @@ func (s *Searcher) loadShow(ctx context.Context, ti mediafiles.Title, ver mediaf
 		}
 		e.wish, e.pr = wishOf(wishes, it, set.pr)
 		if e.sl != nil {
-			e.cur = currentOf(ctx, db, ti, *e.sl, e.pr)
+			e.cur, e.hasFile = currentOfFile(ctx, db, ti, *e.sl, e.pr)
 		}
 		set.eps = append(set.eps, e)
 	}
@@ -260,7 +294,7 @@ func (s *Searcher) loadShow(ctx context.Context, ti mediafiles.Title, ver mediaf
 }
 
 func (set showSet) ref() mediafiles.TitleRef {
-	r := mediafiles.TitleRef{ID: set.ti.ID, Name: set.ti.Name, Aliases: set.ti.Aliases, Kind: "show", SeasonNames: set.seasonNames}
+	r := mediafiles.TitleRef{ID: set.ti.ID, Name: set.ti.SearchName(), Aliases: set.ti.SearchAliases(), Kind: "show", SeasonNames: set.seasonNames}
 	if set.ti.Year != nil {
 		r.Year = *set.ti.Year
 	}
@@ -350,16 +384,53 @@ func (s *Searcher) judgeShow(ctx context.Context, set showSet, all []found, hand
 	body := w.body(w.target(set))
 	rels := make([]mediafiles.ReleaseFacts, len(all))
 	vs := make([]mediafiles.Verdict, len(all))
+	ms := make([]mediafiles.Match, len(all))
+	byIDs := make([]bool, len(all))
+	var asks []policyAsk
+	if body.ReleasePolicy != "" && s.ReleasePolicy != nil {
+		set.protected = map[int64]bool{}
+		for _, e := range set.eps {
+			if e.sl != nil && e.cur != nil && slotHasProtectedCopy(ctx, s.Store.Read(), e.sl.ID) {
+				set.protected[e.sl.ID] = true
+			}
+		}
+	}
 	for i, f := range all {
 		p := parseItem(f.item, releasename.Hints{Size: f.item.Size, Show: true, MultiLanguages: f.src.MultiLanguages, NoLanguage: f.src.NoLanguageLanguages}, tref)
 		rels[i] = mediafiles.ReleaseFacts{Name: f.item.Title, Parse: p, Size: f.item.Size, Protocol: f.item.Protocol, Seeders: f.item.Seeders, ClaimedSeeders: f.item.ClaimedSeeders,
-			PublishedAt: f.item.Published, InfoHash: f.item.InfoHash, SourcePriority: f.src.Priority, Dangerous: bad.has(listingHash(f.item.InfoHash, f.item.Link), f.item.Title)}
+			PublishedAt: f.item.Published, InfoHash: f.item.InfoHash, SourcePriority: f.src.Priority, Freeleech: f.item.Freeleech, Dangerous: bad.has(listingHash(f.item.InfoHash, f.item.Link), f.item.Title)}
 		m := mediafiles.MatchRelease(p, []mediafiles.TitleRef{tref})
 		byID := m.Title == nil && (f.byID || set.sameID(f.item))
 		if byID {
 			m = mediafiles.Match{Title: &tref, Conf: releasename.Sure, Detail: tref.Name + " by the id the Source gives"}
 		}
-		ss := mediafiles.SlotSet{Match: m, MinSeeders: f.src.MinSeeders, HandSearch: hand, Listing: set.listing, SkipGate: skipGate, Out: true,
+		ms[i], byIDs[i] = m, byID
+		if m.Title != nil && body.ReleasePolicy != "" {
+			// The slots the name's episodes match, before any per-Slot gain filter.
+			if slots := set.policySlots(p, refs, byItem); len(slots) > 0 {
+				asks = append(asks, policyAsk{idx: i, slots: slots})
+			}
+		}
+	}
+	var pv *policyView
+	if len(asks) > 0 {
+		current := map[int64]string{}
+		for _, a := range asks {
+			for _, id := range a.slots {
+				for k := range set.eps {
+					if e := &set.eps[k]; e.sl != nil && e.sl.ID == id && e.cur != nil {
+						current[id] = s.currentReleaseName(ctx, *e.sl)
+					}
+				}
+			}
+		}
+		pv = s.policyEvaluate(ctx, body.ReleasePolicy, all, asks, current)
+	}
+	for i, f := range all {
+		m, byID := ms[i], byIDs[i]
+		pv.prepare(i, &rels[i])
+		set.upgrades = pv.upgradesOf(i)
+		ss := mediafiles.SlotSet{Match: m, MinSeeders: f.src.MinSeeders, FreeleechOnly: f.src.Limits.FreeleechOnly, HandSearch: hand, Listing: set.listing, SkipGate: skipGate, Out: true,
 			Checks: checks}
 		if byID {
 			// Kept with the Release, so it stays matched when it is judged again while it waits.
@@ -368,6 +439,11 @@ func (s *Searcher) judgeShow(ctx context.Context, set showSet, all []found, hand
 		if ss.Match.Title != nil {
 			set.lines(&ss, rels[i], refs, byItem, rules, turnedFor)
 		}
+		if len(ss.SlotIDs) == 1 && ss.Current != nil {
+			// Judge compares one Slot's copy: the advice for that Slot.
+			rels[i].PolicyUpgrade = set.upgrades[ss.SlotIDs[0]]
+		}
+		rels[i].WholeMinutes = ss.WholeMinutes
 		vs[i] = copyChoiceVerdict(set.ti, set.ver, rels[i], w.judge(rels[i], ss, body))
 	}
 	if set.window > 0 {
@@ -387,7 +463,11 @@ func (s *Searcher) judgeShow(ctx context.Context, set showSet, all []found, hand
 			}
 		}
 	}
+	s.refuseOverLimits(ctx, rels, vs, time.Now())
 	s.holdStalled(ctx, rels, vs, hand, time.Now())
+	for i := range vs {
+		pv.finish(i, &vs[i])
+	}
 	if rules.packsFirst {
 		mediafiles.RankPacksFirst(rels, vs, body)
 	} else {
@@ -405,7 +485,7 @@ func matchFail(rule, detail string) mediafiles.Reason {
 func (set showSet) lines(ss *mediafiles.SlotSet, rel mediafiles.ReleaseFacts, refs []mediafiles.EpisodeRef, byItem map[int64]*epSlot, rules showRules,
 	turnedFor func(int64) []string) {
 	p := rel.Parse
-	found, why := mediafiles.MatchEpisodes(p, set.order(), mediafiles.ReleaseRefs(set.ti, refs))
+	found, past, why := mediafiles.MatchRun(p, set.order(), mediafiles.ReleaseRefs(set.ti, refs))
 	if why != "" {
 		ss.MatchReasons = append(ss.MatchReasons, matchFail("episode", why))
 		return
@@ -419,7 +499,15 @@ func (set showSet) lines(ss *mediafiles.SlotSet, rel mediafiles.ReleaseFacts, re
 			ss.EpisodeTitles = append(ss.EpisodeTitles, *e.it.Name)
 		}
 	}
-	ss.MatchReasons = append(ss.MatchReasons, mediafiles.Reason{Step: "match", Rule: "episode", Effect: "pass", Detail: "holds " + coverLabel(covered)})
+	held := "holds " + coverLabel(covered)
+	if len(found) == 1 && mediafiles.ByName(p, found[0]) {
+		held += fmt.Sprintf(" (its name says %s; its number says S%02dE%02d)", p.Show.Name, p.Show.Seasons[0], p.Show.Episodes[0])
+	}
+	ss.MatchReasons = append(ss.MatchReasons, mediafiles.Reason{Step: "match", Rule: "episode", Effect: "pass", Detail: held})
+	if past != "" {
+		ss.MatchReasons = append(ss.MatchReasons, mediafiles.Reason{Step: "match", Rule: "episode_past_end", Effect: "warn",
+			Detail: "the name also lists " + past + ", which the show does not have; the rest is matched"})
+	}
 	pack := mediafiles.IsPack(p)
 	if !set.listing && set.ti.SeasonChoice != nil && *set.ti.SeasonChoice == "pilot" && (pack || len(found) > 1) && !allKept(covered) {
 		ss.MatchReasons = append(ss.MatchReasons, matchFail("pilot_only", "only the pilot is selected; takes a single episode release"))
@@ -446,11 +534,15 @@ func (set showSet) lines(ss *mediafiles.SlotSet, rel mediafiles.ReleaseFacts, re
 		ss.MatchReasons = append(ss.MatchReasons, matchFail("not_asked", "holds "+coverLabel(covered)+", not what was searched for"))
 		return
 	}
-	runtime := 0
+	runtime, whole := 0, past == ""
 	for _, e := range covered {
 		runtime += e.runtime
+		whole = whole && e.runtime > 0
 	}
 	ss.RuntimeMinutes = runtime
+	if whole {
+		ss.WholeMinutes = runtime
+	}
 	// No length known: count the episodes instead.
 	if runtime == 0 {
 		ss.FloorEpisodes = len(covered)
@@ -509,9 +601,13 @@ func (set showSet) lines(ss *mediafiles.SlotSet, rel mediafiles.ReleaseFacts, re
 			targetTurned = targetTurned || isTarget
 			continue
 		}
-		if !mediafiles.Gains(rel, e.pr.Body, e.cur) {
-			noGain = append(noGain, e.ref.Label()+" already has a copy as good")
+		ok, used := set.gains(rel, e.sl.ID, e.cur, e.pr)
+		if !ok {
+			noGain = append(noGain, e.ref.Label()+" "+set.noGainWhy(rel, e.cur, e.pr))
 			continue
+		}
+		if used {
+			ss.MatchReasons = append(ss.MatchReasons, mediafiles.Reason{Step: "better", Rule: "policy_upgrade", Effect: "pass", Detail: e.ref.Label() + ": " + set.upgrades[e.sl.ID]})
 		}
 		if isTarget && set.notOut[e.sl.ID] {
 			ss.Out = false
@@ -543,6 +639,49 @@ func (set showSet) lines(ss *mediafiles.SlotSet, rel mediafiles.ReleaseFacts, re
 	}
 }
 
+// gains says the Release improves on the Slot's copy, and used says it does only because a release policy advised the upgrade. A Slot with advice is compared under the Version's effective rules, as Judge reads them; every other Slot keeps the stock comparison.
+func (set showSet) gains(rel mediafiles.ReleaseFacts, slotID int64, cur *mediafiles.Current, pr mediafiles.PickRules) (gains, used bool) {
+	up := set.upgrades[slotID]
+	if up == "" || set.protected[slotID] {
+		return mediafiles.Gains(rel, pr.Body, cur), false
+	}
+	rel.PolicyUpgrade = up
+	return mediafiles.GainsWithPolicy(rel, withVersionAudio(pr.Body, set.ver.AudioLanguages), cur)
+}
+
+// noGainWhy says why a Release that does not gain was left out; a policy
+// refusal with no kept trait to name reads as a copy as good.
+func (set showSet) noGainWhy(rel mediafiles.ReleaseFacts, cur *mediafiles.Current, pr mediafiles.PickRules) string {
+	if why := mediafiles.GainsWhy(rel, pr.Body, cur); why != "" {
+		return why
+	}
+	return "already has a copy as good"
+}
+
+// policySlots lists the Slots a show Release's episodes match that this search could fill: with several episodes, only those asked for or kept and looking. Advice never widens this set.
+func (set showSet) policySlots(p releasename.Result, refs []mediafiles.EpisodeRef, byItem map[int64]*epSlot) []int64 {
+	found, why := mediafiles.MatchEpisodes(p, set.order(), mediafiles.ReleaseRefs(set.ti, refs))
+	if why != "" {
+		return nil
+	}
+	var out []int64
+	asked := false
+	for _, r := range found {
+		e := byItem[r.ItemID]
+		if e == nil || e.sl == nil || set.protected[e.sl.ID] {
+			continue
+		}
+		asked = asked || set.target[e.sl.ID]
+		if len(found) == 1 || set.target[e.sl.ID] || e.kept && slices.Contains(lookingNow, e.sl.State) {
+			out = append(out, e.sl.ID)
+		}
+	}
+	if !asked {
+		return nil
+	}
+	return out
+}
+
 // showPick is one release chosen or held for some Slots of a show search.
 type showPick struct {
 	idx   int
@@ -559,7 +698,15 @@ func (s *Searcher) pickShow(ctx context.Context, all []found, vs []mediafiles.Ve
 			order = append(order, i)
 		}
 	}
-	sort.SliceStable(order, func(a, b int) bool { return vs[order[a]].Rank < vs[order[b]].Rank })
+	// A Release held for stalling (its own or its route's) goes after every other one while its hold
+	// lasts, as in pickWinner: the next best one takes its episodes meanwhile.
+	sort.SliceStable(order, func(a, b int) bool {
+		x, y := vs[order[a]], vs[order[b]]
+		if hx, hy := givesWay(x, now), givesWay(y, now); hx != hy {
+			return hy
+		}
+		return x.Rank < y.Rank
+	})
 	taken := map[int64]bool{}
 	var out []showPick
 	for _, i := range order {
@@ -578,7 +725,7 @@ func (s *Searcher) pickShow(ctx context.Context, all []found, vs []mediafiles.Ve
 			vs[i].Reasons = append(vs[i].Reasons, mediafiles.Reason{Step: "rank", Rule: "source_limit", Effect: "rank", Detail: why})
 			continue
 		}
-		held := vs[i].HoldUntil != nil && now.Before(*vs[i].HoldUntil)
+		held := vs[i].PolicyHold || vs[i].HoldUntil != nil && now.Before(*vs[i].HoldUntil)
 		vs[i].Outcome = "chosen"
 		if held {
 			vs[i].Outcome = "held"
@@ -631,8 +778,11 @@ func (set showSet) windowLines(ss *mediafiles.SlotSet, rel mediafiles.ReleaseFac
 	for i, e := range win {
 		ss.SlotIDs = append(ss.SlotIDs, e.sl.ID)
 		labels[i] = e.ref.Label()
-		if !mediafiles.Gains(rel, e.pr.Body, e.cur) {
-			ss.MatchReasons = append(ss.MatchReasons, matchFail("no_gain", e.ref.Label()+" already has a copy as good"))
+		ok, used := set.gains(rel, e.sl.ID, e.cur, e.pr)
+		if !ok {
+			ss.MatchReasons = append(ss.MatchReasons, matchFail("no_gain", e.ref.Label()+" "+set.noGainWhy(rel, e.cur, e.pr)))
+		} else if used {
+			ss.MatchReasons = append(ss.MatchReasons, mediafiles.Reason{Step: "better", Rule: "policy_upgrade", Effect: "pass", Detail: e.ref.Label() + ": " + set.upgrades[e.sl.ID]})
 		}
 	}
 	ss.GateDetail = "season pack, " + strings.Join(labels, ", ") + " only"

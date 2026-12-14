@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,7 +37,7 @@ func (in TitleSearchIn) AddWords(params map[string]any) (key, msg string) {
 	if in.Choose == nil || *in.Choose {
 		return "", "words are for a search that lists the Releases to choose from (choose false)"
 	}
-	w, ok := CleanSearchWords(*in.Words)
+	w, ok := mediafiles.CleanSearchWords(*in.Words)
 	if !ok {
 		return "", "type at least 3 letters or digits, and at most 120 characters"
 	}
@@ -86,7 +87,13 @@ func (h *TitleSearchHandlers) searchTitle(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var in TitleSearchIn
-	if r.ContentLength != 0 && !webserver.Decode(w, r, &in, `body is {"choose": bool, "slot_id": int, "words": string}, all optional; for a show also "item_id", "season" and "version_id"; for an artist "album_id", "item_id" and "version_id"`) {
+	if !webserver.DecodeOptional(w, r, &in, `body is {"choose": bool, "slot_id": int, "words": string}, all optional; for a show also "item_id", "season" and "version_id"; for an artist "album_id", "item_id" and "version_id"`) {
+		return
+	}
+	// Nothing is downloaded into a look-only folder, so a search that may pick
+	// is refused here. A list-only search still shows what Sources have.
+	if (in.Choose == nil || *in.Choose) && mediafiles.SearchLookOnly(r.Context(), h.Store.Read(), t.ID, in.VersionID, in.SlotID) {
+		webserver.Fail(w, http.StatusConflict, mediafiles.ErrLookOnly.Error())
 		return
 	}
 	// A search no Source can take would end as an empty success; say so now.
@@ -94,7 +101,7 @@ func (h *TitleSearchHandlers) searchTitle(w http.ResponseWriter, r *http.Request
 		webserver.Internal(w, "sources", err)
 		return
 	} else if !ok {
-		webserver.Fail(w, http.StatusConflict, "No Source to search. Add one or turn one on in Settings > Sources.")
+		webserver.Fail(w, http.StatusConflict, "No Indexer to search. Add one or turn one on in Settings › Indexers.")
 		return
 	}
 	if t.Kind == "show" {
@@ -121,6 +128,10 @@ func (h *TitleSearchHandlers) searchTitle(w http.ResponseWriter, r *http.Request
 	params := map[string]any{"by_hand": true}
 	if in.Choose != nil && !*in.Choose {
 		params["choose"] = false
+	} else {
+		// A copy in a look-only folder takes no download: search the others only.
+		db := h.Store.Read()
+		slots = slices.DeleteFunc(slots, func(s mediafiles.Slot) bool { return mediafiles.SlotLookOnly(r.Context(), db, s.ID) })
 	}
 	wordsKey, msg := in.AddWords(params)
 	if msg != "" {

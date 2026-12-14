@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -39,14 +38,17 @@ var pickStates = []mediafiles.SlotState{mediafiles.SlotSearching, mediafiles.Slo
 
 // slotCtx is a Slot with the Version, Item, Title and pick rules it is judged against, and the copy it holds now.
 type slotCtx struct {
-	sl  mediafiles.Slot
-	ver mediafiles.Version
-	it  mediafiles.Item
-	ti  mediafiles.Title
-	pr  mediafiles.PickRules
-	cur *mediafiles.Current
+	sl      mediafiles.Slot
+	ver     mediafiles.Version
+	it      mediafiles.Item
+	ti      mediafiles.Title
+	pr      mediafiles.PickRules
+	cur     *mediafiles.Current
+	hasFile bool
 	// listing is a search that only lists Releases for a person to pick from.
 	listing bool
+	// searched: the Releases came from a search for this Title, not a feed.
+	searched bool
 	// from is how the Slot's copy picks its Sources; a feed sets it.
 	from copySources
 	// note is what a feed pick for the Slot says about the Sources it was matched from.
@@ -74,13 +76,13 @@ func (s *Searcher) loadSlot(ctx context.Context, slotID int64) (slotCtx, error) 
 	}
 	c.pr = mediafiles.RulesFor(ctx, db, c.pr, c.sl.ItemID)
 
-	c.cur = currentOf(ctx, db, c.ti, c.sl, c.pr)
+	c.cur, c.hasFile = currentOfFile(ctx, db, c.ti, c.sl, c.pr)
 	return c, nil
 }
 
 // ref describes the Slot's Title for matching release names.
 func (c slotCtx) ref() mediafiles.TitleRef {
-	ref := mediafiles.TitleRef{ID: c.ti.ID, Name: c.ti.Name, Aliases: c.ti.Aliases}
+	ref := mediafiles.TitleRef{ID: c.ti.ID, Name: c.ti.SearchName(), Aliases: c.ti.SearchAliases()}
 	if c.ti.Year != nil {
 		ref.Year = *c.ti.Year
 	}
@@ -94,17 +96,21 @@ func (c slotCtx) ref() mediafiles.TitleRef {
 }
 
 // dedupe drops repeats of one Release: the same info hash, the same item of one Source, or the same
-// name from two Sources when neither copy has a hash.
+// name and protocol from two Sources when the later copy has no hash.
 func dedupe(all []found) []found { return dedupeEach(all, nil) }
 
 // dedupeEach is dedupe that tells dropped about each repeat it leaves out.
 // Different torrents can share a name, so a name alone never merges two results that each carry a hash
 // or two items of one Source. Results with a hash are judged first, so the order of results never hides one.
+// The protocol is part of the name: a Usenet post is never a copy of a torrent of the same name, and
+// Usenet results carry no hash, so without it every post a tracker also lists would be dropped.
 func dedupeEach(all []found, dropped func(found)) []found {
 	seen := map[string]bool{}
-	names := map[string]int64{} // name -> Source of the first copy kept; -1 once two Sources kept it
+	names := map[string]int64{} // protocol and name -> Source of the first copy kept; -1 once two Sources kept it
 	drop := make([]bool, len(all))
-	nameOf := func(f found) string { return strings.ToLower(strings.TrimSpace(f.item.Title)) }
+	nameOf := func(f found) string {
+		return f.item.Protocol + "\x00" + strings.ToLower(strings.TrimSpace(f.item.Title))
+	}
 	itemOf := func(f found) string {
 		id := strings.TrimSpace(f.item.GUID)
 		if id == "" {
@@ -176,30 +182,68 @@ func (s *Searcher) judgeAll(ctx context.Context, c slotCtx, all []found, out, ha
 	body := withVersionAudio(c.pr.Body, c.ver.AudioLanguages)
 	rels := make([]mediafiles.ReleaseFacts, len(all))
 	vs := make([]mediafiles.Verdict, len(all))
+	ms := make([]mediafiles.Match, len(all))
+	byIDs := make([]bool, len(all))
+	var asks []policyAsk
+	films := map[string]filmLookup{}
 	for i, f := range all {
 		p := parseItem(f.item, releasename.Hints{Size: f.item.Size, MultiLanguages: f.src.MultiLanguages, NoLanguage: f.src.NoLanguageLanguages})
 		rels[i] = mediafiles.ReleaseFacts{Name: f.item.Title, Parse: p, Size: f.item.Size, Protocol: f.item.Protocol, Seeders: f.item.Seeders, ClaimedSeeders: f.item.ClaimedSeeders,
-			PublishedAt: f.item.Published, InfoHash: f.item.InfoHash, SourcePriority: f.src.Priority, Dangerous: bad.has(listingHash(f.item.InfoHash, f.item.Link), f.item.Title)}
+			PublishedAt: f.item.Published, InfoHash: f.item.InfoHash, SourcePriority: f.src.Priority, Freeleech: f.item.Freeleech, Dangerous: bad.has(listingHash(f.item.InfoHash, f.item.Link), f.item.Title)}
 		m := mediafiles.MatchRelease(p, []mediafiles.TitleRef{ref})
+		if m.Conf == releasename.Guess && m.Title != nil && p.Year.Value == 0 && c.searched && !p.IsShow() && (c.ti.Kind == "" || c.ti.Kind == "movie") {
+			m = s.nameShared(ctx, c.ti.ID, p, m)
+		}
+		if m.Title != nil && outSince != nil && !f.byID {
+			m = s.sameNameFilm(ctx, films, c.ti, f.item, p, m)
+		}
 		// A local name the matcher cannot read ("La Mummia Il Ritorno") is
 		// still this movie when the Source's id for it is this movie's.
 		byID := m.Title == nil && outSince != nil && (f.byID || sameMovieID(c.ti, f.item))
 		if byID {
 			m = mediafiles.Match{Title: &ref, Conf: releasename.Sure, Detail: ref.Name + " by the id the Source gives"}
 		}
-		set := mediafiles.SlotSet{Match: m, RuntimeMinutes: ref.Runtime, Out: out, MinSeeders: f.src.MinSeeders, TurnedDown: turned,
+		ms[i], byIDs[i] = m, byID
+		if m.Title != nil && body.ReleasePolicy != "" {
+			asks = append(asks, policyAsk{idx: i, slots: []int64{c.sl.ID}})
+		}
+	}
+	var pv *policyView
+	if len(asks) > 0 {
+		pv = s.policyEvaluate(ctx, body.ReleasePolicy, all, asks, map[int64]string{c.sl.ID: s.currentName(ctx, c)})
+	}
+	for i, f := range all {
+		m, byID := ms[i], byIDs[i]
+		pv.prepare(i, &rels[i])
+		if up := pv.upgradesOf(i)[c.sl.ID]; up != "" {
+			rels[i].PolicyUpgrade = up
+		}
+		set := mediafiles.SlotSet{Match: m, RuntimeMinutes: ref.Runtime, Out: out, MinSeeders: f.src.MinSeeders, FreeleechOnly: f.src.Limits.FreeleechOnly, TurnedDown: turned,
 			HandSearch: hand, Listing: c.listing, SkipGate: skipGate, Current: c.cur, OutSince: outSince, Checks: checks}
 		if byID {
 			set.MatchReasons = append(set.MatchReasons, mediafiles.Reason{Step: "match", Rule: sourceIDRule, Effect: "pass", Detail: "the Source's id for it is this movie's"})
 		}
 		if m.Title != nil {
 			set.SlotIDs = []int64{c.sl.ID}
+			rels[i].WholeMinutes = ref.Runtime
 		}
 		vs[i] = copyChoiceVerdict(c.ti, c.ver, rels[i], mediafiles.Judge(rels[i], set, body))
 	}
+	s.refuseOverLimits(ctx, rels, vs, time.Now())
 	s.holdStalled(ctx, rels, vs, hand, time.Now())
+	for i := range vs {
+		pv.finish(i, &vs[i])
+	}
 	mediafiles.Rank(rels, vs, body)
 	return rels, vs, nil
+}
+
+// currentName is the stored release name of the Slot's copy, read only when its profile asks a release policy.
+func (s *Searcher) currentName(ctx context.Context, c slotCtx) string {
+	if c.cur == nil {
+		return ""
+	}
+	return s.currentReleaseName(ctx, c.sl)
 }
 
 // sameMovieID says the TMDb or IMDb id a Source gives for a release is this movie's.
@@ -207,6 +251,13 @@ func sameMovieID(ti mediafiles.Title, it Item) bool {
 	tmdb, _ := strconv.Atoi(ti.SourceIDs["tmdb"])
 	imdb := strings.TrimLeft(strings.TrimPrefix(ti.SourceIDs["imdb"], "tt"), "0")
 	return it.TMDb > 0 && it.TMDb == tmdb || it.IMDb != "" && it.IMDb == imdb
+}
+
+// otherMovieID says a Source's TMDb or IMDb id for a release names a different movie.
+func otherMovieID(ti mediafiles.Title, it Item) bool {
+	tmdb, _ := strconv.Atoi(ti.SourceIDs["tmdb"])
+	imdb := strings.TrimLeft(strings.TrimPrefix(ti.SourceIDs["imdb"], "tt"), "0")
+	return !sameMovieID(ti, it) && (it.TMDb > 0 && tmdb > 0 || it.IMDb != "" && imdb != "")
 }
 
 // overGrabLimit reports whether the Source has already given its picks for the current window, and says why in plain words. Picks not yet sent to a downloader count too, so a burst cannot pass the limit.
@@ -229,6 +280,38 @@ func (s *Searcher) overGrabLimit(ctx context.Context, src domain.Source, now tim
 	return true, fmt.Sprintf("Source %s already gave %d picks in the last %s (its limit)", src.Name, n, window)
 }
 
+// stallHeld reports whether the Release waits out a hold for stalled downloads.
+func stallHeld(v mediafiles.Verdict, now time.Time) bool { return heldFor(v, now, "stalled") }
+
+// givesWay reports whether the Release waits out a hold that another Release
+// may not have: its own stalls, or a Downloader route that stalled. Such a
+// Release goes after the others while the hold lasts.
+func givesWay(v mediafiles.Verdict, now time.Time) bool {
+	return heldFor(v, now, "stalled", "dead_route")
+}
+
+func heldFor(v mediafiles.Verdict, now time.Time, rules ...string) bool {
+	if v.HoldUntil == nil || !now.Before(*v.HoldUntil) {
+		return false
+	}
+	for _, r := range v.Reasons {
+		if slices.Contains(rules, r.Rule) {
+			return true
+		}
+	}
+	return false
+}
+
+func cmpBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}
+
 // pickWinner returns the index of the best Release whose Source is within its limit, or -1. Releases ranked above it that were skipped for a limit are marked passed over, and the winner is marked chosen or held when it was not the top rank.
 func (s *Searcher) pickWinner(ctx context.Context, all []found, vs []mediafiles.Verdict, now time.Time) int {
 	order := make([]int, 0, len(vs))
@@ -244,7 +327,17 @@ func (s *Searcher) pickWinner(ctx context.Context, all []found, vs []mediafiles.
 		}
 		order = append(order, i)
 	}
-	for pos, i := range order {
+	// A Release held because its downloads or its route keep stalling goes
+	// last while its hold lasts: the next best Release is sent meanwhile, and
+	// the stalled one is still held when nothing else is left.
+	top := -1
+	if len(order) > 0 {
+		top = order[0]
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmpBool(givesWay(vs[a], now), givesWay(vs[b], now))
+	})
+	for _, i := range order {
 		if s.noDownloader(ctx, all[i].item.Protocol, &vs[i]) {
 			continue
 		}
@@ -255,9 +348,11 @@ func (s *Searcher) pickWinner(ctx context.Context, all []found, vs []mediafiles.
 			vs[i].Reasons = append(vs[i].Reasons, mediafiles.Reason{Step: "rank", Rule: "source_limit", Effect: "rank", Detail: why})
 			continue
 		}
-		if pos > 0 {
+		if i != top {
 			vs[i].Outcome = "chosen"
-			if vs[i].HoldUntil != nil && now.Before(*vs[i].HoldUntil) {
+			if vs[i].PolicyHold {
+				vs[i].Outcome, vs[i].HoldUntil = "held", nil
+			} else if vs[i].HoldUntil != nil && now.Before(*vs[i].HoldUntil) {
 				vs[i].Outcome = "held"
 			} else {
 				vs[i].HoldUntil = nil
@@ -298,7 +393,16 @@ func (s *Searcher) storeAll(ctx context.Context, by domain.Actor, jobID *int64, 
 			}
 			if f.relID > 0 {
 				ids[i] = f.relID
-				if err := updateJudgedTx(tx, f.relID, state, hold, v, bySlot, by); err != nil {
+				// A judgement made again drops an earlier release-policy refusal for these Slots; a refusal still advised comes back as a failed reason.
+				fresh := map[string]any{}
+				for k, m := range bySlot {
+					upd := map[string]any{"policy_refused": nil}
+					for kk, vv := range m.(map[string]any) {
+						upd[kk] = vv
+					}
+					fresh[k] = upd
+				}
+				if err := updateJudgedTx(tx, f.relID, state, hold, v, fresh, by); err != nil {
 					return err
 				}
 				// A Release judged again keeps the counts it was judged with.
@@ -321,6 +425,15 @@ func (s *Searcher) storeAll(ctx context.Context, by domain.Actor, jobID *int64, 
 			}
 			if f.item.Files > 0 && f.item.Protocol == "torrent" {
 				rel.Parsed[fileCountKey] = f.item.Files
+			}
+			if f.item.Freeleech && f.item.Protocol == "torrent" {
+				rel.Parsed[freeleechKey] = true
+			}
+			if f.item.DoubleUpload {
+				rel.Parsed[doubleUploadKey] = true
+			}
+			if rels[i].WholeMinutes > 0 {
+				rel.Parsed[runtimeKey] = rels[i].WholeMinutes
 			}
 			if len(f.item.Languages) > 0 {
 				rel.Parsed[sourceLanguagesKey] = f.item.Languages
@@ -396,6 +509,9 @@ func moveSlotTx(tx *sql.Tx, slotID int64, to mediafiles.SlotState, reason string
 // settleChosen makes the Release the Slot's pick. It fails with ErrBusy when the Slot, its Title or its copy no longer allows it, and then the Release is marked passed over.
 func (s *Searcher) settleChosen(ctx context.Context, slotID, releaseID int64, name string, by domain.Actor) error {
 	err := s.Store.Write(ctx, func(tx *sql.Tx) error {
+		if err := s.policyTx(ctx, tx, []int64{slotID}); err != nil {
+			return err
+		}
 		from, err := choiceStateTx(tx, slotID)
 		if err != nil {
 			return err
@@ -411,15 +527,16 @@ func (s *Searcher) settleChosen(ctx context.Context, slotID, releaseID int64, na
 		}
 		return pickReleaseTx(tx, releaseID, "chosen", nil, []int64{slotID}, by)
 	})
-	if errors.Is(err, ErrBusy) {
-		s.lostRace(ctx, releaseID, by)
-	}
+	s.settleLost(ctx, err, releaseID, by)
 	return err
 }
 
 // settleHeld holds the Release for the Slot until the given time. It fails with ErrBusy when the Slot no longer allows it.
 func (s *Searcher) settleHeld(ctx context.Context, slotID, releaseID int64, name string, until time.Time, by domain.Actor) error {
 	err := s.Store.Write(ctx, func(tx *sql.Tx) error {
+		if err := s.policyTx(ctx, tx, []int64{slotID}); err != nil {
+			return err
+		}
 		from, err := choiceStateTx(tx, slotID)
 		if err != nil {
 			return err
@@ -438,9 +555,7 @@ func (s *Searcher) settleHeld(ctx context.Context, slotID, releaseID int64, name
 		}
 		return pickReleaseTx(tx, releaseID, "held", &until, []int64{slotID}, by)
 	})
-	if errors.Is(err, ErrBusy) {
-		s.lostRace(ctx, releaseID, by)
-	}
+	s.settleLost(ctx, err, releaseID, by)
 	return err
 }
 
@@ -457,6 +572,11 @@ func passOverHeldTx(tx *sql.Tx, slotID, keep int64, by domain.Actor) error {
 	if err != nil {
 		return err
 	}
+	if held.Valid {
+		if err := clearPolicyHoldsTx(tx, held.Int64, slotID); err != nil {
+			return err
+		}
+	}
 	if held.Valid && held.Int64 != keep {
 		if err := passOverHeldReleaseTx(tx, held.Int64, by); err != nil {
 			return err
@@ -467,13 +587,22 @@ func passOverHeldTx(tx *sql.Tx, slotID, keep int64, by domain.Actor) error {
 
 // restState returns the state a Slot goes back to when it stays unsettled.
 func restState(c slotCtx, from mediafiles.SlotState) mediafiles.SlotState {
+	return restSlotState(from, c.hasFile)
+}
+
+func restSlotState(from mediafiles.SlotState, hasFile bool) mediafiles.SlotState {
 	switch {
 	case from == mediafiles.SlotNotOutYet:
 		return mediafiles.SlotNotOutYet
-	case c.cur != nil || from == mediafiles.SlotBetterWanted:
+	// A hand search for a copy gone from disk that chose nothing leaves it
+	// in the library, so automatic searches still do not take it up.
+	case from == mediafiles.SlotInLibrary:
+		return mediafiles.SlotInLibrary
+	case hasFile || from == mediafiles.SlotBetterWanted:
 		return mediafiles.SlotBetterWanted
+	default:
+		return mediafiles.SlotWanted
 	}
-	return mediafiles.SlotWanted
 }
 
 // addEvent writes an event and publishes it. A failed write is not published.

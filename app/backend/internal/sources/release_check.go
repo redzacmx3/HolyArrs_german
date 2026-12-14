@@ -116,14 +116,13 @@ func (s *Searcher) HandleCheck(ctx context.Context, r *jobs.Run) error {
 		return fmt.Errorf("pick rules %d: %w", rulesID, err)
 	}
 	c.ti, c.ver.PickRulesID, c.listing = ti, rulesID, true
-	q := Query{Title: ti.Name, IMDb: ti.SourceIDs["imdb"], Aliases: ti.Aliases}
+	q := Query{Title: ti.SearchName(), IMDb: ti.SourceIDs["imdb"], Aliases: ti.SearchAliases()}
 	if ti.Year != nil {
 		q.Year = *ti.Year
 	}
 	q.TMDb, _ = strconv.Atoi(ti.SourceIDs["tmdb"])
 	q.other = s.nameAsk(ctx, ti, true)
-	wanted, english := wantedNames(ti, nil, s.titleLanguage(ctx))
-	withWanted(&q, wanted, english)
+	s.addNames(ctx, &q, ti, nil)
 	q.drops = &dropTally{}
 	all, failures, answered, skipped, note, err := s.askAll(ctx, r, q, true, false, ti, 0, c.pr.Body.Tags)
 	if err != nil {
@@ -154,6 +153,9 @@ func (s *Searcher) HandleCheck(ctx context.Context, r *jobs.Run) error {
 		}
 		x := domain.Release{ID: int64(i + 1), SourceID: f.src.ID, Name: f.item.Title, Protocol: f.item.Protocol, Size: f.item.Size,
 			Seeders: f.item.Seeders, Peers: f.item.Peers, State: "judged", FoundBy: "hand_search", Parsed: toMap(rels[i].Parse), Verdict: toMap(v)}
+		if rels[i].WholeMinutes > 0 {
+			x.Parsed[runtimeKey] = rels[i].WholeMinutes
+		}
 		if !f.item.Published.IsZero() {
 			p := f.item.Published
 			x.PublishedAt = &p

@@ -66,7 +66,9 @@ Good to know:
 
 ## Settle episodes in Review
 
-An episode lands in **Review** (shown as Needs a decision in History) when HolyArrs ran out of releases, or a file it did not place already sits where the episode should go.
+An episode lands in **Review** (shown as Needs a decision in History) when HolyArrs ran out of releases, or a file it did not place already sits where the episode should go. After a failed download, **Keep waiting** under **When a download fails and nothing else passes** (Settings > Downloaders) keeps looking for the episode instead of sending it to Review.
+
+When a file HolyArrs did not place already has the episode's name, the card offers two choices. **Keep the one there** links that file to the episode and changes nothing on disk. **Replace it** moves that file to Recently deleted, where you can bring it back, and imports the download in its place. If the import fails, the file goes back where it was. Neither choice is offered in a Look-only folder.
 
 For one episode, pick one:
 
@@ -132,8 +134,8 @@ Fix: none needed. Watch an episode or press **Get the next 2 episodes**.
 | --- | --- | --- |
 | Show folder pattern | `{title} ({year})` | Your media server wants another layout. Applies to shows added from now on. |
 | `{title_first}` in a pattern | Not used. Puts the first letter of the sorted title in a name, such as `{title_first}/{title} ({year})` for A to Z folders. | You keep shows in letter folders. |
-| A folder for each season | On | You want every episode in the show folder. |
-| Season folder pattern | `Season {season}` | You prefer `Season 01` or similar. |
+| A folder for each season | On | You want every episode in the show folder. A show's own **Season folders** choice in its Edit dialog wins over this. |
+| Season folder pattern | `Season {season}` | You prefer `Season 01`, or the show name first (`{title} Season {season_padded}`). It takes `{title}`, `{sort_title}`, `{year}` and the ids. |
 | Episode file name pattern | `{title} - {episode} - {episode_title} {quality}` | Your media server wants another name. |
 | Folder for specials (season 0) | `Specials` | Your media server expects `Season 00`. |
 | For shows ordered by air day | `{title} - {air_date} - {episode_title} {quality}` | Talk shows and news need another layout. |
@@ -144,7 +146,7 @@ Fix: none needed. Watch an episode or press **Get the next 2 episodes**.
 
 `{episode}` gives `S01E02`, or `S01E02-E03` for a file with several episodes. `{episode_title}` joins several names with `+`. The examples under each pattern change as you type.
 
-The same page sets the free space an import must leave (default and minimum 100 MB) and the holding days (default 7). 0 holding days never removes replaced files. **Stop looking for deleted episodes** (off by default) turns Keep up to date off for an episode whose file a rescan finds deleted from disk.
+The same page sets the free space an import must leave (default and minimum 100 MB) and the holding days (default 7). 0 holding days never removes replaced files. **Deleted episodes** says what happens to an episode whose file a rescan finds deleted from disk: by default it is left as it is; **Stop looking for them** turns its Keep up to date off; **Look for them again** makes it wanted again.
 
 </details>
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/HolyArrs/holyarrs/app/backend/internal/library"
+	"github.com/HolyArrs/holyarrs/app/backend/internal/mediafiles"
 )
 
 // place finds the Library folder (here) and the one folder in it that hold
@@ -20,7 +21,12 @@ func (b *builder) place(t Title) (lib, folder, why string) {
 	}
 	best, kind := -1, libraryKind(b.app)
 	for i, f := range b.folders {
-		if f.Kind == kind && under(op, f.OldPath) && op != f.OldPath && (best < 0 || len(f.OldPath) > len(b.folders[best].OldPath)) {
+		if !b.mine(f) || f.Kind != kind || !under(op, f.OldPath) || op == f.OldPath {
+			continue
+		}
+		// The longest wins; for the same old folder, the one a rule for
+		// this app alone placed.
+		if best < 0 || len(f.OldPath) > len(b.folders[best].OldPath) || len(f.OldPath) == len(b.folders[best].OldPath) && f.app != "" {
 			best = i
 		}
 	}
@@ -38,6 +44,12 @@ func (b *builder) place(t Title) (lib, folder, why string) {
 	return f.Path, rest, ""
 }
 
+// mine says a planned Library folder can hold the current read's titles:
+// one for all apps, or one a rule for this app alone placed.
+func (b *builder) mine(f FolderPlan) bool {
+	return f.app == "" || f.app == b.addr
+}
+
 // maxOutsideFolders caps the Library folders one plan adds for titles
 // outside every old root folder, so an odd read cannot add thousands.
 const maxOutsideFolders = 50
@@ -51,7 +63,7 @@ const maxOutsideFolders = 50
 func (b *builder) outside(op string) (lib, folder, why string) {
 	none := "its folder " + op + " is in none of the library folders read"
 	kind, oldParent, name := libraryKind(b.app), path.Dir(op), path.Base(op)
-	parent, ok := MapPath(b.rules, oldParent)
+	parent, ok := mapPathFor(b.rules, b.addr, oldParent)
 	if kind == "" || !ok || driveRoot(oldParent) || driveRoot(parent) || name == "" || strings.HasPrefix(name, ".") {
 		return "", "", none
 	}
@@ -108,7 +120,7 @@ func (b *builder) outsideParents(s *Snapshot) {
 	kind := libraryKind(s.Kind)
 	for _, t := range s.Titles {
 		op := oldPath(t.Path)
-		if op == "" || slices.ContainsFunc(b.folders, func(f FolderPlan) bool { return f.Kind == kind && under(op, f.OldPath) && op != f.OldPath }) {
+		if op == "" || slices.ContainsFunc(b.folders, func(f FolderPlan) bool { return b.mine(f) && f.Kind == kind && under(op, f.OldPath) && op != f.OldPath }) {
 			continue
 		}
 		if q := path.Dir(op); !driveRoot(q) && !slices.Contains(b.parents, q) {
@@ -161,6 +173,12 @@ func (b *builder) showSettings(tp *TitlePlan, extra map[string]any, from, name s
 			} else {
 				b.not(GroupTitles, from+"."+f.key, clip(name, 140)+": "+f.key+" "+clip(v, 40), "unknown value "+clip(v, 40)+"; the show takes this server's default")
 			}
+		}
+	}
+	if v := anyKey(extra, "season_folder"); v != nil {
+		tp.SeasonFolders = mediafiles.SeasonFoldersOff
+		if boolean(v) {
+			tp.SeasonFolders = mediafiles.SeasonFoldersOn
 		}
 	}
 	note := ""
@@ -238,7 +256,8 @@ func titleDetail(tp *TitlePlan, monitored bool, gateNote string) string {
 // cannot keep, is not placed: the real run could not add it.
 func fourKPlanOf(main, tp *TitlePlan, from string) *FourKPlan {
 	fk := &FourKPlan{Library: tp.Library, Folder: tp.Folder, Preset: tp.Preset, KeepUpToDate: tp.KeepUpToDate,
-		Qualities: tp.Qualities, Releases: tp.Releases, File: tp.File, Unresolved: tp.Unresolved, From: from}
+		SeasonsOff: tp.SeasonsOff, EpisodesOff: tp.EpisodesOff,
+		Qualities: tp.Qualities, Releases: tp.Releases, OldEpisodes: tp.OldEpisodes, File: tp.File, Unresolved: tp.Unresolved, From: from, app: tp.app, oldRoot: tp.oldRoot, seasonsOn: tp.seasonsOn}
 	switch {
 	case fk.Unresolved != "":
 	case main.Unresolved == "" && main.Folder != "" && main.Library == fk.Library && foldName(main.Folder) == foldName(fk.Folder):
@@ -390,4 +409,16 @@ func foldName(s string) string {
 		}
 		return r
 	}, s)
+}
+
+func isDigits(s string) bool {
+	if s == "" || s == "0" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
