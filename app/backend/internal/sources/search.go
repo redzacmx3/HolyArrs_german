@@ -30,6 +30,9 @@ type Searcher struct {
 	// SettleGone settles a Slot's download its Downloader no longer has, before a
 	// pick by hand is refused for it. Nil means never.
 	SettleGone func(ctx context.Context, slotID int64) bool
+	// NoDownloadWaited is the SQL that is true when the Slot's Download column col
+	// is one a missing search need not wait for. Nil means only an empty column.
+	NoDownloadWaited func(col string) string
 	// Secrets opens a Source's secret_ref, its API key. Nil means no keys.
 	Secrets SecretReader
 	// Queue takes the searches a missing search queues.
@@ -245,7 +248,8 @@ func GrabLink(ctx context.Context, s *database.Store, sec SecretReader, rel doma
 		}
 		return "", fmt.Errorf("the Release's Source: %w", err)
 	}
-	return grabWithSource(ctx, src, sec, rel.LinkRef, hasHidden)
+	// A Release stored by an older version may still hold a link that names no server.
+	return grabWithSource(ctx, src, sec, fullLink(src.URL, src.Format, rel.LinkRef), hasHidden)
 }
 
 func toMap(v any) map[string]any {
@@ -544,11 +548,7 @@ func (s *Searcher) Handle(ctx context.Context, r *jobs.Run) error {
 				_ = mediafiles.MoveSlot(ctx, s.Store, slotID, restState(c, from), reason, by)
 				s.publish("slot", map[string]any{"id": slotID, "state": restState(c, from), "reason": reason})
 			}
-			s.addEvent(ctx, by, &jobID, ti.ID, slotID, EventSearchFailed, reason, noted(data, note))
-			if !failed {
-				return nil
-			}
-			return errors.New(reason)
+			return s.endNoAnswer(ctx, r, by, ti.ID, slotID, reason, noted(data, note), got.skipped, failed, handSearch || show)
 		}
 		dropped, droppedBy = q.drops.total()
 		if dropped > 0 {
@@ -731,13 +731,14 @@ func (s *Searcher) recovered(ctx context.Context, src domain.Source) {
 	if s.Store.Write(ctx, func(tx *sql.Tx) error { return recoverSourceTx(tx, ctx, src.ID) }) != nil {
 		return
 	}
+	// Drop the cached Settings answer before the live event triggers a read.
+	if s.OnRecovered != nil {
+		s.OnRecovered(ctx)
+	}
 	// An open Sources page turns green without a reload, as it turns red on a pause.
 	var x domain.Source
 	if database.Get(ctx, s.Store.Read(), "sources", src.ID, &x) == nil {
 		s.publish("source", map[string]any{"id": x.ID, "health": HealthOf(x)})
-	}
-	if s.OnRecovered != nil {
-		s.OnRecovered(ctx)
 	}
 }
 

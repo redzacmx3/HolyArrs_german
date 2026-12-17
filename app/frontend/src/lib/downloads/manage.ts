@@ -16,7 +16,7 @@ export interface AddOutcome {
 /** Actions the selection bar and row menu send in one call per Downloader. */
 export type BulkAction = 'start' | 'pause' | 'recheck' | 'reannounce' | 'top' | 'bottom' | 'up' | 'down' | 'force' | 'unforce';
 
-type Addressed = { downloader_id?: number; hash?: string; protocol?: string };
+type Addressed = { downloader_id?: number; hash?: string; protocol?: string; downloader_kind?: string };
 
 /** A torrent's own seeding rules: -2 follows the Downloader's rule, -1 is no limit. */
 export interface ShareLimits {
@@ -82,15 +82,26 @@ export function pickRange(ids: number[], a: number, b: number): number[] {
 	return ids.slice(Math.min(i, j), Math.max(i, j) + 1);
 }
 
-/** Groups rows a torrent Downloader can act on by Downloader id; rows with no hash (Usenet, not sent yet) are left out. */
+/** Whether the row's Downloader takes one call for many items: only qBittorrent does. An unknown kind is sent and the server answers. */
+const takesMany = (r: Addressed) => (!r.protocol || r.protocol === 'torrent') && (!r.downloader_kind || r.downloader_kind === 'qbittorrent');
+
+/** Groups the rows one call can act on by Downloader id; rows with no hash (not sent yet) are left out. */
 export function byClient<T extends Addressed>(rows: T[]): Map<number, T[]> {
 	const m = new Map<number, T[]>();
 	for (const r of rows) {
-		if (!r.downloader_id || !r.hash || (r.protocol && r.protocol !== 'torrent')) continue;
-		m.set(r.downloader_id, [...(m.get(r.downloader_id) ?? []), r]);
+		if (!r.downloader_id || !r.hash || !takesMany(r)) continue;
+		let list = m.get(r.downloader_id);
+		if (!list) {
+			list = [];
+			m.set(r.downloader_id, list);
+		}
+		list.push(r);
 	}
 	return m;
 }
+
+/** The rows byClient leaves out that still name an item in a Downloader: one call each. */
+export const oneByOne = <T extends Addressed>(rows: T[]): T[] => rows.filter((r) => !!r.downloader_id && !!r.hash && !takesMany(r));
 
 /** The toast after a selection action: "3 downloads paused". */
 export const BULK_DONE: Record<BulkAction, string> = {
@@ -176,8 +187,9 @@ export function byTracker(r: Tracked, key: string): boolean {
 
 type Labelled = { requested_by?: string; category?: string; tags?: string[]; automatic?: boolean };
 export type LabelKind = 'who' | 'category' | 'tag';
-export type LabelPick = Record<LabelKind, string>;
-export const NO_LABELS: LabelPick = { who: '', category: '', tag: '' };
+/** The ticked keys of each filter; none ticked means everything. */
+export type LabelPick = Record<LabelKind, string[]>;
+export const NO_LABELS: LabelPick = { who: [], category: [], tag: [] };
 
 /** The picker key for downloads HolyArrs started itself. */
 export const AUTOMATIC = 'auto';
@@ -205,13 +217,14 @@ export function labelOptions(rows: Labelled[], kind: LabelKind): { key: string; 
 
 const PARAM: Record<LabelKind, [name: string, fixed: string, flag: string]> = { who: ['who', AUTOMATIC, 'auto'], category: ['cat', NONE, 'nocat'], tag: ['tag', NONE, 'notag'] };
 
-/** The picks kept in the page address (auto=1, nocat=1 and notag=1 for the fixed choices), so a reload or a shared link keeps them. */
-export function labelsFrom(q: Pick<URLSearchParams, 'get'>): LabelPick {
-	const one = (k: LabelKind) => {
+/** The picks kept in the page address (a name repeats per value; auto=1, nocat=1 and notag=1 for the fixed choices), so a reload or a shared link keeps them. */
+export function labelsFrom(q: Pick<URLSearchParams, 'get' | 'getAll'>): LabelPick {
+	const all = (k: LabelKind) => {
 		const [name, fixed, flag] = PARAM[k];
-		return q.get(flag) === '1' ? fixed : q.get(name) ? `=${q.get(name)}` : '';
+		const names = new Set(q.getAll(name).filter(Boolean));
+		return [...(q.get(flag) === '1' ? [fixed] : []), ...[...names].map((n) => `=${n}`)];
 	};
-	return { who: one('who'), category: one('category'), tag: one('tag') };
+	return { who: all('who'), category: all('category'), tag: all('tag') };
 }
 
 /** Writes the picks into the address; empty picks leave no trace. */
@@ -220,14 +233,27 @@ export function labelsInto(q: URLSearchParams, pick: LabelPick): void {
 		const [name, fixed, flag] = PARAM[k];
 		q.delete(name);
 		q.delete(flag);
-		if (pick[k] === fixed) q.set(flag, '1');
-		else if (pick[k].startsWith('=')) q.set(name, pick[k].slice(1));
+		for (const key of pick[k]) {
+			if (key === fixed) q.set(flag, '1');
+			else if (key.startsWith('=')) q.append(name, key.slice(1));
+		}
 	}
 }
 
-/** Whether a row passes every picked person, category and tag. */
+/** The ticked keys that still have rows to show; a hidden one comes back with its rows until the filter is changed. */
+export function liveKeys(on: string[], opts: { key: string }[]): string[] {
+	return on.filter((key) => opts.some((o) => o.key === key));
+}
+
+/** The picks with one value ticked, or unticked when it was on. */
+export function flipLabel(pick: LabelPick, kind: LabelKind, key: string): LabelPick {
+	const on = pick[kind];
+	return { ...pick, [kind]: on.includes(key) ? on.filter((x) => x !== key) : [...on, key] };
+}
+
+/** Whether a row passes every filter: any ticked value will do within one, and an empty one passes all. */
 export function byLabels(r: Labelled, pick: LabelPick): boolean {
-	return (Object.keys(labelKeys) as LabelKind[]).every((k) => !pick[k] || labelKeys[k](r).includes(pick[k]));
+	return (Object.keys(labelKeys) as LabelKind[]).every((k) => !pick[k].length || labelKeys[k](r).some((key) => pick[k].includes(key)));
 }
 
 /** Reads the Add trackers box: one address per line. */
@@ -255,8 +281,23 @@ export function filterFiles<T extends { name: string }>(files: T[], q: string): 
 
 /** Every file index at or under the picked keys (a file, or a folder and its files), once each. */
 export function indexesUnder(files: { name: string; index: number }[], keys: Iterable<string>): number[] {
+	const keySet = new Set(keys);
+	if (keySet.size === 0) return [];
 	const out = new Set<number>();
-	for (const k of keys) for (const f of files) if (f.name === k || f.name.startsWith(k + '/')) out.add(f.index);
+	for (const f of files) {
+		if (keySet.has(f.name)) {
+			out.add(f.index);
+			continue;
+		}
+		let slash = f.name.indexOf('/');
+		while (slash !== -1) {
+			if (keySet.has(f.name.slice(0, slash))) {
+				out.add(f.index);
+				break;
+			}
+			slash = f.name.indexOf('/', slash + 1);
+		}
+	}
 	return [...out].sort((a, b) => a - b);
 }
 

@@ -66,7 +66,7 @@ type handlers struct {
 	// disc serves the Explore rows, details and reviews routes (internal/discover).
 	disc *discover.Handlers
 	// status keeps the Settings status answer for 30 seconds.
-	status health.StatusCache
+	status *health.StatusCache
 	// serviceTop keeps the per-service top lists for 12 hours.
 	serviceTop discover.ServiceTopCache
 	// watchOn keeps each title's TMDB watch providers per region a day.
@@ -94,7 +94,7 @@ type handlers struct {
 func buildHandlers(s services) *handlers {
 	accounts.SetViewKeyCheck(discover.ExploreViewKeyOK)
 	s.fill()
-	a := &handlers{s: s, media: &mediaservers.Handlers{Store: s.Store, Vault: s.Secrets, Linker: s.Media,
+	a := &handlers{s: s, status: &s.Health.Status, media: &mediaservers.Handlers{Store: s.Store, Vault: s.Secrets, Linker: s.Media,
 		AskedBy: func(ctx context.Context) (map[int64][]int64, error) {
 			return requests.AskersByTitle(ctx, s.Store.Read())
 		}, Cleanup: s.Cleanup}}
@@ -237,7 +237,7 @@ func buildHandlers(s services) *handlers {
 	mh.Trailers, mh.SlotOfTitle, mh.SeasonLabel = a.trailers, a.shows.SlotOfTitle, a.shows.SeasonLabel
 	a.dl = &downloads.Web{Store: s.Store, DLSync: s.DLSync, Downloads: s.Downloads, Live: s.Live, Queue: s.Queue,
 		Secrets: s.Secrets, Auth: s.Auth, Library: s.Library, Metadata: s.Metadata, Search: s.Search,
-		ShowSource: a.shows.ShowSource, AddMovieTitle: a.addMatchedMovie, AddShowTitle: a.addMatchedShow, LibraryError: library.WriteError}
+		ShowSource: a.shows.ShowSource, SeasonNames: shows.SeasonNames, AddMovieTitle: a.addMatchedMovie, AddShowTitle: a.addMatchedShow, LibraryError: library.WriteError}
 	if s.Search != nil && s.Search.SendOutside == nil {
 		dl := a.dl
 		s.Search.SendOutside = func(ctx context.Context, downloaderID int64, protocol, name, link, infoHash string, src domain.Source) (string, error) {

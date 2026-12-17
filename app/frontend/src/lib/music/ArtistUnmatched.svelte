@@ -10,7 +10,7 @@
 	import { followJob, type JobView } from '#lib/mediafiles/index.ts';
 	import type { AlbumSummary } from '#lib/core/types.ts';
 	import type { TrackView } from './types.ts';
-	import { fileName, unmatchedReason, type MusicLeftover, type PressingHint } from './unmatched.ts';
+	import { fileName, hintFor, unmatchedReason, type MusicLeftover, type PressingHint } from './unmatched.ts';
 
 	let { titleId, albums, onchange }: { titleId: number; albums: AlbumSummary[]; onchange?: () => void } = $props();
 
@@ -116,7 +116,7 @@
 	async function usePressing(h: PressingHint) {
 		busy = `p${h.album_id}`;
 		try {
-			await api.put(`/albums/${h.album_id}`, { pressing_id: h.pressing_id });
+			await api.put(`/albums/${h.album_id}`, h.release ? { edition: h.release } : { pressing_id: h.pressing_id });
 			toasts.push(t('music.unmatched.pressingChanged'), 'ok', { body: t('music.unmatched.pressingRescan') });
 			const r = await api.post<{ job_id: number }>(`/titles/${titleId}/rescan`);
 			await followJob((id) => api.get<JobView>(`/jobs/${id}`), r.job_id, () => {});
@@ -141,7 +141,7 @@
 <Sheet bind:open={listOpen} title={t('music.unmatched.title')} description={t('music.unmatched.intro')} size="lg">
 	{#each hints as h (h.album_id)}
 		<div class="um-bulk" data-testid="unmatched-pressing">
-			<span><b dir="auto">{t('music.unmatched.pressingTitle', { album: h.album_name })}</b><small dir="auto">{t('music.unmatched.pressingBody', { fits: h.fits, files: h.files, pressing: h.pressing_name, tracks: h.track_count, chosen: h.chosen })}</small></span>
+			<span><b dir="auto">{t('music.unmatched.pressingTitle', { album: h.album_name })}</b><small dir="auto">{h.release ? t('music.unmatched.pressingTagged', { fits: h.fits, files: h.files }) : t('music.unmatched.pressingBody', { fits: h.fits, files: h.files, pressing: h.pressing_name, tracks: h.track_count, chosen: h.chosen })}</small></span>
 			<Button size="sm" variant="secondary" busy={busy === `p${h.album_id}`} onclick={() => usePressing(h)}>{t('music.unmatched.usePressing')}</Button>
 		</div>
 	{/each}
@@ -151,7 +151,7 @@
 				<span class="um-text">
 					<b title={l.relative_path} dir="auto">{fileName(l.relative_path)}</b>
 					<small>{bytes(l.size)} · {t(unmatchedReason(l.reason), { name: l.music?.owner ?? l.music?.pressing ?? '' })}</small>
-					{#if l.music?.album_name}<small dir="auto">{t('music.unmatched.closest', { album: l.music.album_name })}</small>{/if}
+					{#if l.music?.album_name}<small dir="auto">{l.music.track_name ? t('music.unmatched.closestTrack', { track: l.music.track_name, album: l.music.album_name }) : t('music.unmatched.closest', { album: l.music.album_name })}</small><small dir="auto">{t(hintFor(l, hints) ? 'music.unmatched.nextStepPressing' : 'music.unmatched.nextStep')}</small>{/if}
 				</span>
 				<span class="um-acts">
 					<Button size="sm" variant="secondary" onclick={() => dismiss(l, true)}>{t('discover.leftovers.leaveAlone')}</Button>
@@ -216,7 +216,7 @@
 <style>
 	.um-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 14px 20px; border: 0; border-radius: calc(14px * var(--radius-scale, 1)); background: var(--surface-2); color: var(--text); text-align: start; cursor: pointer; font: inherit; }
 	.um-row:hover { background: color-mix(in srgb, var(--text) 8%, var(--surface-2)); }
-	.um-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+	.um-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text, #fff) 35%, transparent); }
 	.um-row span, .um-text, .um-file { display: grid; gap: 3px; min-width: 0; }
 	.um-row b, .um-text b, .um-file b { font: 600 15px/1.2 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.um-row small, .um-text small, .um-file small { color: var(--text-muted); font: 500 13px/1.3 var(--font-ui); overflow-wrap: anywhere; }

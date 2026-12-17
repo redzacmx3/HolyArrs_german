@@ -27,7 +27,7 @@ const wrenFiles = {
 
 /** artistSetting opens an artist's Library tab and presses one of its Settings rows. */
 async function artistSetting(p: Page, name: RegExp) {
-	await p.getByTestId('artist-tabs').getByRole('tab', { name: 'Library' }).click();
+	await p.getByTestId('artist-tabs').getByRole('tab', { name: 'Settings' }).click();
 	await p.getByTestId('artist-library').getByRole('button', { name }).click();
 }
 
@@ -94,7 +94,7 @@ test('Rename files on the album page renames its tracks into the new album folde
 	await page.getByRole('link', { name: 'Tin Lanterns' }).first().click();
 	await openInLibrary(page);
 	// The Rename files row only shows while something needs renaming.
-	await page.getByTestId('artist-tabs').getByRole('tab', { name: 'Library' }).click();
+	await page.getByTestId('artist-tabs').getByRole('tab', { name: 'Settings' }).click();
 	await expect(page.getByTestId('artist-library').getByRole('button', { name: /^Delete artist/ })).toBeVisible();
 	await expect(page.getByTestId('artist-library').getByRole('button', { name: /^Rename files/ })).toHaveCount(0);
 	// Back to the default album folder pattern for the tests after this one.
@@ -221,7 +221,7 @@ test('the album page, import and delete work at phone width', async ({ browser }
 
 test('delete an album from the Library list without opening its page', async () => {
 	await page.goto('/library?kind=artist');
-	await page.getByRole('link', { name: /Copper Wren/ }).first().click();
+	await page.locator('[data-testid="library-card"], [data-testid="library-row"]', { hasText: 'Copper Wren' }).click();
 	await openInLibrary(page);
 	await page.getByTestId('artist-tabs').getByRole('tab', { name: 'Library' }).click();
 	const album = page.getByTestId('album').filter({ hasText: 'Low Orbit' });
@@ -271,7 +271,7 @@ test('delete an album from the Library list without opening its page', async () 
 
 test('deleting the whole artist with Never-add keeps files it only found and leaves the Library', async () => {
 	await page.goto('/library?kind=artist');
-	await page.getByRole('link', { name: /Copper Wren/ }).first().click();
+	await page.locator('[data-testid="library-card"], [data-testid="library-row"]', { hasText: 'Copper Wren' }).click();
 	// The Library card opens the music artist page; Delete artist sits in the Library tab of its Library page.
 	await openInLibrary(page);
 	await artistSetting(page, /^Delete artist/);

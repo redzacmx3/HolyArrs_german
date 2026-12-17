@@ -53,6 +53,7 @@ func (h *Handlers) Routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/media-servers/{id}/playback/{play}/poster", h.playbackPoster)
 	m.HandleFunc("PUT /api/v1/media-servers/{id}/playback", h.setPlaybackMonitoring)
 	m.HandleFunc("DELETE /api/v1/media-servers/{id}/playback", h.clearPlayback)
+	m.HandleFunc("POST /api/v1/media-servers/{id}/playback/tautulli", h.importPlayback)
 	m.HandleFunc("GET /api/v1/media-servers/{id}/libraries", h.libraries)
 	m.HandleFunc("PUT /api/v1/media-servers/{id}/libraries", h.pickLibraries)
 	m.HandleFunc("PUT /api/v1/media-servers/{id}/owned", h.pickOwned)
@@ -221,7 +222,7 @@ func setupTwin(ctx context.Context, s *database.Store, in Input) (int64, bool) {
 	return id, err == nil
 }
 
-const inputHelp = `send name, kind (plex, jellyfin, emby or subsonic), url, token (for subsonic the password, with username), and optionally plain_password (subsonic, LDAP; https or local only), enabled, monitor_playback (Plex, owner only), on_import, on_rename, on_delete, path_from and path_to, allow_local_network, web_url`
+const inputHelp = `send name, kind (plex, jellyfin, emby or subsonic), url, token (for subsonic the password, with username), and optionally plain_password (subsonic, LDAP; https or local only), enabled, monitor_playback (Plex, Jellyfin and Emby, owner only), on_import, on_rename, on_delete, path_from and path_to, allow_local_network, web_url`
 
 func readInput(w http.ResponseWriter, r *http.Request) (Input, bool) {
 	var in Input

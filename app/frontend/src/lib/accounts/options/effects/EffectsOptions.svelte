@@ -1,12 +1,11 @@
 <script lang="ts">
 	// The theme editor's Effects page: a big live stage with the particle kinds beside it and every control below.
-	import { to } from '#lib/core/paths.ts';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import { mediaUrl } from '../../theme-custom.svelte.ts';
 	import { t } from '#lib/core/i18n/i18n.svelte.ts';
-	import { SCHEMA } from '../../theme-file.ts';
+	import { SCHEMA, fishOf, hasFish } from '../../theme-file.ts';
 	import MiniParticles from '../../MiniParticles.svelte';
-	import { DEFAULT_FISH, loadFishArt, type FishArt } from '../../particles-aquarium.ts';
+	import { loadFishArt, type FishArt } from '../../particles-aquarium.ts';
 	import { budget, COLOURS, draw, isKind, makeSprite, newEnv, setupCode, spawn, step, stepEnv, type Kind, type Particle, type Env } from '../../particles.ts';
 
 	let { draft, ownParts, setParticles, spriteUpload, upErr, amountText, mode = 'dark' }: {
@@ -17,7 +16,8 @@
 	const pt = $derived(draft.custom?.particles);
 	const kind = $derived(ownParts ? '__own' : draft.effects.particles);
 	const on = $derived(kind !== 'none');
-	const KINDS = $derived([...(SCHEMA.effects.particles as readonly string[]), '__own']);
+	// The fish tank is offered only when the theme brings fish pictures.
+	const KINDS = $derived([...(SCHEMA.effects.particles as readonly string[]).filter((p) => p !== 'aquarium' || hasFish(draft)), '__own']);
 	const name = (p: string) => (p === '__own' ? t('accounts.theme.ed.yourOwn') : p === 'none' ? t('accounts.theme.none') : t('accounts.theme.p.' + p));
 	const GLYPH: Record<string, string> = { none: '∅', snow: '❄', aquarium: '🐟', stars: '✦', fireflies: '✺', leaves: '❦', rain: '╱', code: '⌗', orbs: '●', __own: '✎' };
 	const glyph = (p: string) => GLYPH[p] ?? '•';
@@ -67,7 +67,7 @@
 		stepEnv(m.env, m.k, dt, t, CW, CH, Math.random);
 		for (let i = 0; i < m.ps.length; i++) if (!step(m.k, m.ps[i], dt, t, CW, CH, Math.random, m.env.wind)) m.ps[i] = spawn(m.k, CW, CH, Math.random, false, i, 1);
 		const sprite = (c: string) => (m.sprites.has(c) ? m.sprites.get(c)! : (m.sprites.set(c, makeSprite(c)), m.sprites.get(c)!));
-		draw(m.ctx, m.k, m.ps, m.cols, t, CW, CH, true, { layer: 'all', alpha: 1, dt, sprite, env: m.env, a: 1, dpr: 2, fish: m.k === 'aquarium' ? (tileFish ??= loadFishArt(to(DEFAULT_FISH))) : undefined });
+		draw(m.ctx, m.k, m.ps, m.cols, t, CW, CH, true, { layer: 'all', alpha: 1, dt, sprite, env: m.env, a: 1, dpr: 2, fish: m.k === 'aquarium' ? (tileFish ??= loadFishArt(fishOf(draft, mode))) : undefined });
 	}
 	function loop(now: number) {
 		const dt = Math.min(0.05, (now - last) / 1000) * spd;
@@ -143,7 +143,7 @@
 <style>
 	.fxo { display: grid; gap: 8px; min-width: 0; --row: 28px; container: fx / inline-size; }
 	.pick { width: 100%; min-width: 0; height: var(--row); padding: 0 12px; border: 0; border-radius: var(--r-btn); background-color: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: var(--t-body); cursor: pointer; }
-	.pick:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.pick:focus-visible, button:focus-visible { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: 2px; }
 	.amt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; }
 	.amt input { width: 100%; min-width: 0; height: var(--row); margin: 0; accent-color: var(--accent); }
 	.amt output { font: var(--t-footnote); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -167,7 +167,7 @@
 	.stage.lt { --stage-bg: #f6f7f9; --text: #16181d; --text-muted: #5b6270; --surface-2: #e9ecf0; --line: rgb(0 0 0 / .1); --line-strong: rgb(0 0 0 / .16); color: var(--text); }
 	.stage[data-pat='grid'] { background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 16px 16px; }
 	.stage[data-pat='dots'] { background-image: radial-gradient(var(--line-strong) 1px, transparent 1px); background-size: 12px 12px; }
-	.stage.glow { box-shadow: inset 0 0 0 1px var(--accent), 0 0 24px -8px var(--accent); }
+	.stage.glow { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent); }
 	.stage i { position: absolute; left: var(--x); top: var(--y); font-size: var(--s); font-style: normal; color: var(--accent); opacity: var(--op); animation: fx-fall calc(5s / var(--sp)) linear var(--d) infinite; }
 	.stage i img { width: var(--s); height: var(--s); object-fit: contain; }
 	.stage i.spin { animation-name: fx-fall, fx-spin; animation-duration: calc(5s / var(--sp)), 3s; animation-iteration-count: infinite; animation-timing-function: linear; }
@@ -185,12 +185,12 @@
 	.big { min-height: 216px; }
 	.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 6px; }
 	.chips button { position: relative; display: block; min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: var(--r-btn); overflow: hidden; background: var(--bg, #000); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); cursor: pointer; }
-	.chips button.on { box-shadow: 0 0 0 2px var(--accent); }
+	.chips button.on { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 35%, transparent); }
 	.chips .g { position: absolute; inset: 0; display: grid; place-items: center; }
 	.chips .g canvas, .chips .g i { display: block; width: 100%; height: 100%; object-fit: cover; }
 	.chips .g b { font-size: 20px; font-weight: 400; color: var(--text-2, var(--text)); }
 	.chips .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 8px 3px; font: var(--t-footnote); text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(transparent, color-mix(in srgb, var(--bg, #000) 85%, transparent)); }
-	.chips button.on .n { color: var(--accent); font-weight: 600; }
+	.chips button.on .n { color: var(--text); font-weight: 600; }
 	.ctl { display: grid; gap: 8px; }
 	/* The shared set: Amount, Size, Speed, Colour, the same for every effect: one row when wide, 2×2 below. */
 	.shared { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(300px, 1.3fr); gap: 8px 16px; align-items: center; }
@@ -216,7 +216,7 @@
 	.tseg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; width: 100%; min-width: 0; height: var(--row); padding: 2px; border-radius: var(--r-btn); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); box-sizing: border-box; }
 	.tb { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 0 6px; border-radius: calc(var(--r-btn) - 2px); color: var(--text-muted); font: 500 12px/1 var(--font-ui); white-space: nowrap; overflow: hidden; cursor: pointer; }
 	.tb.on { background: var(--surface-1); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line-strong); }
-	.tb:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+	.tb:focus-within { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: 1px; }
 	.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
 	.dot.multi { background: conic-gradient(var(--accent), var(--info, #4aa3ff), var(--ok, #3fb950), var(--wait, #e3b341), var(--accent)); }
 	.dot.neutral { background: repeating-conic-gradient(var(--surface-3, #888) 0 25%, var(--surface-1) 0 50%) 50% / 6px 6px; }
@@ -228,7 +228,7 @@
 	.off { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; height: 24px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--surface-1) 78%, transparent); box-shadow: 0 0 0 1px var(--line-strong); color: var(--text-muted); font: 600 11px/1 var(--font-ui); cursor: pointer; transition: color 150ms ease-out, background-color 150ms ease-out; }
 	@media (hover: hover) { .off:hover { color: var(--text); } }
 	.off[aria-pressed='true'] { color: var(--text); }
-	.off:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.off:focus-visible { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: 2px; }
 	@media (min-width: 768px) {
 		.lay { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
 		.chips { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px; }

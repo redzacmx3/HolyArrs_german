@@ -174,6 +174,8 @@ export const builtInSites = [
 	{ id: 'eztv', user: false, name: 'EZTV', url: 'https://eztvx.to', key: false, kinds: ['tv'], gap_ms: 3000, per_hour: 100, timeout_s: 20 },
 	{ id: 'internetarchive', user: false, name: 'Internet Archive', url: 'https://archive.org', key: false, kinds: ['movie', 'tv', 'music'], gap_ms: 3000, per_hour: 100, timeout_s: 20 },
 	{ id: 'mikan', user: false, name: 'Mikan', url: 'https://mikanani.me', key: false, kinds: ['movie', 'tv'], gap_ms: 3000, per_hour: 100, timeout_s: 20 },
+	{ id: 'torrentday', user: false, cookie: true, name: 'TorrentDay', url: 'https://www.torrentday.com', key: true, kinds: ['movie', 'tv', 'music'], gap_ms: 3000, per_hour: 60, timeout_s: 30 },
+	{ id: 'torrentleech', user: false, cookie: true, name: 'TorrentLeech', url: 'https://www.torrentleech.org', key: true, kinds: ['movie', 'tv', 'music'], gap_ms: 4500, per_hour: 60, timeout_s: 30 },
 	{ id: 'unit3d', user: false, name: 'UNIT3D', url: '', key: true, kinds: ['movie', 'tv'], gap_ms: 2500, per_hour: 100, timeout_s: 30 },
 	{ id: 'iptorrents', user: true, name: 'IPTorrents', url: 'https://iptorrents.com', key: true, kinds: ['movie', 'tv', 'music'], gap_ms: 3000, per_hour: 60, timeout_s: 30 },
 	{ id: 'thepiratebay', user: false, name: 'The Pirate Bay', url: 'https://apibay.org', key: false, kinds: ['movie', 'tv', 'music'], gap_ms: 2000, per_hour: 100, timeout_s: 20 },
@@ -192,6 +194,12 @@ const suggested = ['knaben', 'thepiratebay', 'yts', 'eztv', 'nyaa', 'subsplease'
 // Sites mostly for anime, and the language a site's releases are mostly in when it is not English.
 const animeSites = ['subsplease', 'nyaa', 'acgrip', 'mikan', 'tokyotoshokan', 'bangumimoe'];
 const siteLanguage: Record<string, string> = { torrent9: 'fr', bigfangroup: 'ru', acgrip: 'zh', mikan: 'zh', bangumimoe: 'zh' };
+
+// cookieSite says whether a built-in site signs in only with the browser cookie.
+export function cookieSite(id: string): boolean {
+	const s = builtInSites.find((x) => x.id === id);
+	return !!(s as { cookie?: boolean } | undefined)?.cookie;
+}
 
 export type SiteChoice = (typeof builtInSites)[number] & { anime: boolean; language: string; suggested: boolean };
 export type SiteFilter = 'all' | 'movie' | 'tv' | 'music' | 'anime';
@@ -265,7 +273,9 @@ export function formBody(f: SourceForm): Record<string, unknown> {
 			? f.site_login === 'cookie'
 				? { site_login: 'cookie', site_agent: f.site_agent.trim() }
 				: { site_login: 'passkey', site_user: f.site_user.trim() }
-			: {}),
+			: f.format === 'site' && cookieSite(f.site)
+				? { site_agent: f.site_agent.trim() }
+				: {}),
 		protocol: f.format === 'site' ? 'torrent' : f.protocol,
 		url: f.url.trim(),
 		api_key: f.api_key,

@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILT_IN, BUILT_IN_IDS, assetOK, assetUrl, checkTheme, type ThemeFile } from './theme-file.ts';
+import { BUILT_IN, BUILT_IN_IDS, assetOK, assetUrl, checkTheme, hasFish, hasHat, keepFiles, type ThemeFile } from './theme-file.ts';
 import { paint } from './theme-apply.ts';
 
 // Retro, Matrix, Glass, Christmas and Ocean are theme packs now; their theme files are kept here as test copies.
@@ -82,6 +82,39 @@ describe('theme looks come from their JSON', () => {
 		}
 		// The Ocean pack brings its own fish, served from the installed pack.
 		expect(paint(byId('ocean')).vars.dark!['--particles-sprites']).toContain('/api/v1/public/theme-assets/ocean/');
+	});
+
+	it('the Santa hat and the fish show only when the theme brings the pictures', () => {
+		const pack = paint(byId('christmas'));
+		expect(pack.flags.logo).toBe('santa-hat');
+		expect(pack.vars.dark!['--logo-hat']).toBe('url("/api/v1/public/theme-assets/christmas/1.0.0/assets/hat.webp")');
+		expect(pack.vars.light!['--logo-hat-still']).toBe('url("/api/v1/public/theme-assets/christmas/1.0.0/assets/hat-still.webp")');
+		// Saved before themes brought their own pictures: loads, asks for nothing.
+		const old = JSON.parse(JSON.stringify(byId('christmas'))) as ThemeFile;
+		delete old.decor;
+		old.effects.particles = 'aquarium';
+		const c = checkTheme(old);
+		expect(c.ok && c.theme.effects.logo).toBe('santa-hat');
+		if (!c.ok) return;
+		const p = paint(c.theme);
+		expect(p.flags.logo).toBeUndefined();
+		expect(p.flags.particles).toBe('aquarium');
+		for (const k of ['--logo-hat', '--logo-hat-still', '--particles-sprites']) expect(p.vars.dark![k]).toBeUndefined();
+		expect([hasHat(c.theme), hasFish(c.theme)]).toEqual([false, false]);
+		expect([hasHat(byId('christmas')), hasFish(byId('ocean'))]).toEqual([true, true]);
+	});
+
+	it('a copy still finds the pack files, through export and import', () => {
+		const copy = JSON.parse(JSON.stringify(byId('christmas'))) as ThemeFile;
+		keepFiles(copy);
+		copy.id = 'christmas-2-abc';
+		const c = checkTheme(JSON.stringify(copy));
+		expect(c.ok && c.theme.from).toBe('christmas');
+		if (!c.ok) return;
+		expect(paint(c.theme).vars.dark!['--logo-hat']).toBe('url("/api/v1/public/theme-assets/christmas/current/assets/hat.webp")');
+		const plain = base();
+		keepFiles(plain);
+		expect(plain.from).toBeUndefined();
 	});
 
 	it('sheets and glass panels take the theme surface; the HolyArrs palette keeps its own grey', () => {
@@ -196,5 +229,92 @@ describe('an imported theme that shares a built-in id', () => {
 		vi.resetModules();
 		const again = await import('./theme.svelte.ts');
 		expect(again.activeTheme().dark?.accent).toBe('#abcdef');
+	});
+});
+
+describe('a removed own theme leaves no copy behind', () => {
+	let store: Record<string, string>;
+	beforeEach(() => {
+		store = {};
+		const root = { dataset: {} as Record<string, string>, style: Object.assign([] as string[], { setProperty: () => {}, removeProperty: () => {} }), ownerDocument: { querySelector: () => null } };
+		vi.stubGlobal('document', { documentElement: root, addEventListener: () => {} });
+		vi.stubGlobal('localStorage', { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => (store[k] = v), removeItem: (k: string) => delete store[k] });
+		vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
+		vi.resetModules();
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	const file = (id: string, accent: string): ThemeFile => {
+		const t = JSON.parse(JSON.stringify(byId('holyarrs'))) as ThemeFile;
+		t.id = id;
+		t.name = id;
+		t.dark!.accent = accent;
+		return t;
+	};
+	const serve = async (themes: { id: number; theme: ThemeFile }[]) => {
+		const { api } = await import('#lib/core/api.ts');
+		vi.spyOn(api, 'get').mockResolvedValue({ themes, max: 50 });
+		vi.spyOn(api, 'del').mockResolvedValue(undefined);
+	};
+
+	it('drops the changes with the theme it removes', async () => {
+		const s = await import('./theme.svelte.ts');
+		const o = await import('./theme-overrides.svelte.ts');
+		await serve([]);
+		o.setOverride('mine:1', file('red', '#ff0000'));
+		await s.dropOwnTheme(1);
+		expect(o.overrides['mine:1']).toBeUndefined();
+		expect(store['holyarrs.theme-overrides']).toBe('{}');
+	});
+
+	it('never puts an older theme on a new one that got its number', async () => {
+		const s = await import('./theme.svelte.ts');
+		const o = await import('./theme-overrides.svelte.ts');
+		o.setOverride('mine:1', file('red', '#ff0000'));
+		s.setThemePick({ id: 'green', mine: 1, file: file('green', '#00ff00') });
+		await serve([{ id: 1, theme: file('green', '#00ff00') }]);
+		await s.loadOwnThemes();
+		expect(s.activeTheme().dark?.accent).toBe('#00ff00');
+		// Left alone, not deleted: on a shared browser they can be another account's changes to its own theme.
+		expect(o.overrides['mine:1']?.name).toBe('red');
+		expect(o.overrideFor('mine:1', 'green')).toBeUndefined();
+	});
+
+	it('a new theme with an old number and the same file id starts clean', async () => {
+		const s = await import('./theme.svelte.ts');
+		const o = await import('./theme-overrides.svelte.ts');
+		const { api } = await import('#lib/core/api.ts');
+		o.setOverride('mine:1', file('red', '#ff00ff'));
+		vi.spyOn(api, 'post').mockResolvedValue({ id: 1, theme: file('red', '#ff0000'), nudged: [] });
+		await serve([{ id: 1, theme: file('red', '#ff0000') }]);
+		await s.keepOwnTheme(file('red', '#ff0000'));
+		expect(o.overrides['mine:1']).toBeUndefined();
+	});
+
+	it('deletes the removed changes\' files and keeps ones another theme uses', async () => {
+		const files = new Map<string, unknown>([['idb:video1', 1], ['idb:shared1', 2]]);
+		const store = { delete: (k: string) => files.delete(k), put: () => {}, get: () => ({}) };
+		const db = { transaction: () => ({ objectStore: () => store }) };
+		vi.stubGlobal('indexedDB', { open: () => { const r: Record<string, unknown> = { result: db }; queueMicrotask(() => (r.onsuccess as () => void)()); return r; } });
+		vi.stubGlobal('URL', Object.assign(URL, { revokeObjectURL: () => {} }));
+		const o = await import('./theme-overrides.svelte.ts');
+		const withFiles = (id: string, keys: string[]) => ({ ...file(id, '#ff0000'), custom: { bg: { dark: { type: 'video', file: keys[0], wash: 0, fit: 'cover', pos: '', blur: 0, drift: false } }, logo: { file: keys[1] } } }) as unknown as ThemeFile;
+		o.setOverride('mine:1', withFiles('red', ['idb:video1', 'idb:shared1']));
+		o.setOverride('pack', withFiles('pack', ['idb:other', 'idb:shared1']));
+		o.clearOverride('mine:1');
+		await new Promise((r) => setTimeout(r, 0));
+		expect([...files.keys()]).toEqual(['idb:shared1']);
+	});
+
+	it('keeps the changes of the theme still there', async () => {
+		const s = await import('./theme.svelte.ts');
+		const o = await import('./theme-overrides.svelte.ts');
+		o.setOverride('mine:1', file('red', '#ff00ff'));
+		await serve([{ id: 1, theme: file('red', '#ff0000') }]);
+		await s.loadOwnThemes();
+		expect(o.overrides['mine:1']?.dark?.accent).toBe('#ff00ff');
 	});
 });

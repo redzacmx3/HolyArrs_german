@@ -213,7 +213,6 @@
 	"home.calendar": "Calendar",
 	"home.welcomeToHolyarrs": "Welcome to HolyArrs",
 	"home.onDisk2": "On disk",
-	"home.yourLibraryTakesFree": "Your Library takes {size}; {free} free",
 	"home.couldNotRead": "Could not read",
 	"home.homeCouldNotRead": "Home could not read this right now.",
 	"home.noneAdded": "None added",
@@ -294,5 +293,11 @@
 	"home.joined.gotIt": "Got it",
 	"home.joined.explore": "Open {explore}",
 	"home.joined.watch": "Watch on {server}: sign in as {account}.",
-	"home.joined.open": "Open {server}"
+	"home.joined.open": "Open {server}",
+	"home.requestTurnedDown": "Turned down",
+	"home.requestWaitingApproval": "Waiting for approval",
+	"home.requestInLibrary": "In the Library",
+	"home.requestAdding": "Adding it now",
+	"home.requestLooking": "Looking for a release",
+	"home.requestMore": "+{n} more"
 }

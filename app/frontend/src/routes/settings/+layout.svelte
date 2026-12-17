@@ -191,13 +191,12 @@
 		<div class="group-top">
 			<!-- Settings home is for staff; a member on their own pages goes back Home instead of being bounced. -->
 			<a class="back-home" href={to(back.href)} data-testid="settings-back" aria-label={t('settings.layout.backTo', { name: back.name })}><Icon name="chevronLeft" size={17} /><span class="back-name">{back.name}</span></a>
-			{@render pill()}
 		</div>
 		{#if sectionPage}
-			<h1 class="group-name" data-testid="settings-group-name">{sectionPage.label}</h1>
+			<div class="name-row"><h1 class="group-name" data-testid="settings-group-name">{sectionPage.label}</h1>{@render pill()}</div>
 			<p class="group-line">{sectionPage.line}</p>
 		{:else if currentGroup}
-			<p class="group-name" data-testid="settings-group-name">{currentGroup.group.label}</p>
+			<div class="name-row"><p class="group-name" data-testid="settings-group-name">{currentGroup.group.label}</p>{@render pill()}</div>
 			{#if currentGroup.items.length > 1}
 				<nav class="caps" aria-label={t('settings.layout.sections')} data-testid="settings-nav" bind:this={capsRow}>
 					{#each currentGroup.items as section (section.href)}
@@ -260,9 +259,10 @@
 	.flag { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fail); }
 	.group-top { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 	.page-status { margin-left: auto; }
+	.name-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
 	.back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.group-line { margin: -8px 0 18px; color: var(--text-muted); font: var(--t-subhead); }
-	.back-home { max-width: 100%; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 12px 0 4px; border-radius: var(--r-pill); color: var(--accent-text); font: var(--t-callout); font-weight: 500; transition: background var(--dur-fast) var(--ease-out); }
+	.back-home { max-width: 100%; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 12px 0 4px; border-radius: var(--r-btn); color: var(--accent-text); font: var(--t-callout); font-weight: 500; transition: background var(--dur-fast) var(--ease-out); }
 	.back-home:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 	.back-home:focus-visible, .cap:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 	.group-name { margin: 2px 0 12px; font: 700 30px/1.12 var(--font-display, var(--font-ui)); letter-spacing: -0.022em; }
@@ -271,7 +271,7 @@
 	.caps { display: flex; gap: 8px; overflow-x: auto; margin: 0 -4px 22px; padding: 4px; scrollbar-width: none; overscroll-behavior-x: contain; }
 	.caps::-webkit-scrollbar { display: none; }
 	.cap {
-		position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: var(--r-pill);
+		position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: calc(10px * var(--radius-scale, 1));
 		background: color-mix(in srgb, var(--surface-2) 72%, transparent); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-muted);
 		font: 500 14px/1 var(--font-ui); white-space: nowrap; text-decoration: none;
 		transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
@@ -337,9 +337,16 @@
 	.cap:hover { background: none; color: var(--text); }
 	.cap[aria-current='page'] { background: var(--seg-thumb); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px color-mix(in srgb, var(--shade, #000) 12%, transparent); }
 	@media (pointer: coarse) { .caps { border-radius: calc(22px * var(--radius-scale, 1)); } .cap { min-height: 44px; } }
+	/* Desktop: one row. Tabs give up side padding and a little type size so every tab fits on the line; narrower screens wrap as before. */
+	/* From 768px the sidebar lists the same pages, so the pill tabs only show on phones. */
+	@media (min-width: 768px) { .caps, .group-top { display: none; } }
+	@media (min-width: 1000px) {
+		.caps { flex-wrap: nowrap; }
+		.cap { flex: 0 1 auto; padding-inline: clamp(7px, 0.9vw, 16px); font-size: clamp(12.5px, 1.2vw, 14px); white-space: nowrap; }
+	}
 	@media (max-width: 767px) {
 		.group-name { font-size: 30px; }
-		.caps { margin-bottom: 16px; }
+		.caps { margin-bottom: 16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 		.cap { padding: 6px 14px; }
 	}
 	/* The open section's own title: a quiet bar with its buttons on the right (the tab already names it). */
@@ -375,7 +382,7 @@
 	.settings-content :global(section.ui-settings.danger > .body) { border-color: color-mix(in srgb, var(--fail) 40%, transparent); }
 	/* Rows inside a sheet: room to breathe, a hairline between. */
 	.settings-content :global(section.ui-settings > .body > :is(.srow, .field, ul > li, .row)), .settings-content :global(section.ui-settings > .body > form:not(.ask) > :is(.srow, .field)) { padding-block: 14px; min-height: 64px; box-sizing: border-box; }
-	.settings-content :global(section.ui-settings > .body > * + *), .settings-content :global(section.ui-settings > .body > form:not(.ask) > * + *) { box-shadow: inset 0 1px 0 var(--line); margin-top: 0 !important; }
+	.settings-content :global(section.ui-settings > .body > * + :not(.ui-btn, .input)), .settings-content :global(section.ui-settings > .body > form:not(.ask) > * + :not(.ui-btn, .input)) { box-shadow: inset 0 1px 0 var(--line); margin-top: 0 !important; }
 	.settings-content :global(section.ui-settings > .body > :first-child:last-child:not(.srow, .field)) { padding-block: 14px; }
 	.settings-content :global(section.ui-settings > .body > :is(ul, ol, p, .row)) { padding-block: 12px; }
 	/* Lists inside a sheet: one rhythm. The list starts at the sheet's top edge (no extra gap on the first row), and every row has the same 12px padding and 60px minimum, whatever it holds. */
@@ -418,7 +425,7 @@
 	.settings-content :global(.chip) { background: none !important; box-shadow: none !important; padding-inline: 0 !important; font: 500 12px/1 var(--font-ui); color: var(--text-muted); }
 	/* One field style everywhere in Settings: soft fill, thin edge, 12px corners, 40px tall. */
 	.settings-content :global(:is(input.input:not([type='checkbox'], [type='radio']), select.input, textarea.input)) { min-height: 40px; border-radius: var(--r-card); border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); font: 400 14.5px/1.3 var(--font-ui); color: var(--text); }
-	.settings-content :global(:is(input.input, select.input, textarea.input):focus-visible) { outline: none; border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: var(--focus-ring); }
+	.settings-content :global(:is(input.input, select.input, textarea.input):focus-visible) { outline: none; border-color: color-mix(in srgb, color-mix(in srgb, var(--text, #fff) 35%, transparent) 55%, transparent); box-shadow: var(--focus-ring); }
 	.settings-content :global(textarea.input) { padding-top: 10px; }
 	/* One width for every short number box in Settings. */
 	.settings-content :global(input.input[type='number']) { width: 100%; max-width: 160px; }

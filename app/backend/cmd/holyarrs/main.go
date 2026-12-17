@@ -66,8 +66,7 @@ func serve(ctx context.Context, c config, o runOpts) error {
 		return err
 	}
 	// The app log for the log viewer: every line also goes to a capped
-	// file in the config folder, secrets masked; the program output (docker
-	// logs) is masked the same way.
+	// file in the config folder; it and the docker logs have secrets masked.
 	applogs, err := logs.Open(filepath.Join(c.ConfigDir, "logs"))
 	if err != nil {
 		if nw := database.NotWritable(c.ConfigDir, err); nw != nil {
@@ -316,7 +315,7 @@ func serve(ctx context.Context, c config, o runOpts) error {
 	}
 	// Safe mode holds every part's work already; it says nothing about Sources.
 	sourcesOn := func() bool { return c.SafeMode || pc.On(parts.Sources) }
-	sr := &sources.Searcher{Store: s, Live: hub, Secrets: vault, Queue: q, PackReady: dm.PackReady, HasDownloader: dm.HasDownloader, DeadRoutes: dm.DeadRoutes, SettleGone: dm.SettleGone, SourcesOn: sourcesOn, SendOutside: sendOutside(dm), SendWait: 20 * time.Second, OnChosen: func(ctx context.Context, slotID, releaseID int64) {
+	sr := &sources.Searcher{Store: s, Live: hub, Secrets: vault, Queue: q, PackReady: dm.PackReady, HasDownloader: dm.HasDownloader, DeadRoutes: dm.DeadRoutes, SettleGone: dm.SettleGone, NoDownloadWaited: downloads.NoDownloadWaitedSQL, SourcesOn: sourcesOn, SendOutside: sendOutside(dm), SendWait: 20 * time.Second, OnChosen: func(ctx context.Context, slotID, releaseID int64) {
 		enqueue(ctx, downloads.KindGrab, domain.Subject{Type: "slot", ID: slotID}, map[string]any{"release_id": releaseID}, downloads.GrabKey(slotID, releaseID))
 	}}
 	// A rejected Import turned its Release down: remove the Download from
@@ -530,13 +529,7 @@ func serve(ctx context.Context, c config, o runOpts) error {
 	// Subtitles: searches after imports and better copies, two schedules.
 	subs := &subtitles.Service{Store: s, Live: hub, Vault: vault}
 	subs.Register(q)
-	if !c.SafeMode {
-		s.OnEvent(func(e domain.Event) {
-			if pc.On(parts.Subtitles) {
-				subs.OnEvent(e)
-			}
-		})
-	}
+	proc := newProcessor(s, q, hub, c.SafeMode, pc, subs) // a plugin changes new files after import (held back)
 	im.OnLowSpace = he.LowSpace
 	// Slots a crash left searching go back to looking before any Job runs
 	// (in safe mode nothing searches; the next normal start does it).
@@ -550,13 +543,15 @@ func serve(ctx context.Context, c config, o runOpts) error {
 	}
 	var pluginEvents atomic.Pointer[plugins.Engine] // set once the plugins start below; their sites are wired before any Job runs
 	wireSourcePlugins(phooks.Broker, pluginEvents.Load, s.Read())
+	wireProcessPlugins(proc, phooks.Broker, pluginEvents.Load)
 	wireImportCheck(im, phooks.Broker, pluginEvents.Load, he)
 	wireReleasePolicy(sr, phooks, pluginEvents.Load, optional)
+	wirePluginLists(ol, phooks.Broker, pluginEvents.Load)
 	if err := q.Start(ctx); err != nil {
 		return err
 	}
 	defer q.Stop()
-	for p, label := range map[jobs.Pool]string{jobs.PoolCore: "Core workers", jobs.PoolIO: "Search and download workers", jobs.PoolHeavy: "Import and scan workers", jobs.PoolMigrate: "Import from other apps worker", jobs.PoolTranslate: "Subtitle translation worker", jobs.PoolMake: "Subtitle plugin worker", jobs.PoolRescan: "Library rescan worker"} {
+	for p, label := range map[jobs.Pool]string{jobs.PoolCore: "Core workers", jobs.PoolIO: "Search and download workers", jobs.PoolHeavy: "Import and scan workers", jobs.PoolMigrate: "Import from other apps worker", jobs.PoolTranslate: "Subtitle translation worker", jobs.PoolMake: "Subtitle plugin worker", jobs.PoolRescan: "Library rescan worker", jobs.PoolProcess: "File change plugin worker"} {
 		if pools[p] == 0 {
 			reg.Set(jobs.StageKey("jobs_"+string(p)), "stage", label, jobs.Off, notStarted)
 			continue
@@ -632,7 +627,7 @@ func serve(ctx context.Context, c config, o runOpts) error {
 			pe.DeliverEvent(ev, id, p)
 		}
 	})
-	media := &mediaservers.Linker{Store: s, Vault: vault, Paused: c.SafeMode, Asked: requests.AskedForLabels(s), Favs: requests.FavouriteList(s), PluginServer: pluginMediaServer(phooks),
+	media := &mediaservers.Linker{Store: s, Vault: vault, Paused: c.SafeMode, Hold: proc.Hold, Asked: requests.AskedForLabels(s), Favs: requests.FavouriteList(s), PluginServer: pluginMediaServer(phooks),
 		Langs: mediaservers.TrackLanguages{Norm: subtitles.NormLanguage, Match: subtitles.LangMatches, Three: subtitles.ThreeLetter}, Trakt: ol.TraktAuth, Simkl: ol.SimklAuth}
 	reg.AlsoWait(func() { media.Stop(); media.Wait() })
 	au.SetMediaLinks(accounts.MediaLinks{Servers: media.LinkServers, Accounts: media.ServerAccounts, Linked: media.ReadWatchHistorySoon,
@@ -650,7 +645,7 @@ func serve(ctx context.Context, c config, o runOpts) error {
 		return media.AdvancePacks(ctx, ids, dm.Advance)
 	}})
 	optional(jobs.Loop{Name: "watch_history", Label: "Watch history read", Every: 30 * time.Minute, Run: media.CheckPeopleAndHistory}) // removed people; history only while it is on
-	optional(jobs.Loop{Name: "plex_playback", Label: "Plex playback", Every: mediaservers.PlaybackPollInterval, Deadline: 20 * time.Second, Run: media.PollPlayback})
+	optional(jobs.Loop{Name: "plex_playback", Label: "Playback", Every: mediaservers.PlaybackPollInterval, Deadline: 20 * time.Second, Run: media.PollPlayback})
 	optional(jobs.Loop{Name: "owned_titles", Label: "Owned titles read", Every: 30 * time.Minute, Run: media.ReadOwned}) // only libraries counted as owned
 	optional(jobs.Loop{Name: "plex_labels", Label: "Plex labels", Every: 15 * time.Minute, Run: media.LabelPass})        // only while the owner keeps it on
 	media.Art = lib

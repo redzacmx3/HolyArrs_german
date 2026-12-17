@@ -630,7 +630,7 @@
 	.c-words h1 { margin: 0; font-size: clamp(30px, 3vw, 40px); color: var(--text); }
 	.c-line { margin: 0; color: var(--text-muted); font: 500 17px/1.3 var(--font-ui); letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
 	.acts { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
-	.go { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font: 600 15px/1 var(--font-ui); text-decoration: none; }
+	.go { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: var(--r-btn); background: var(--text); color: var(--bg); font: 600 15px/1 var(--font-ui); text-decoration: none; }
 	.go:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 	.slimwrap { position: sticky; top: var(--topbar); z-index: 25; height: 0; margin-bottom: calc(var(--gap) * -1); transition: transform var(--bar-glide); }
 	:global(html.bar-hidden) .slimwrap { transform: translateY(calc(-1 * var(--topbar))); }
@@ -639,7 +639,7 @@
 	:global(html.pbar .ui-topbar), :global(html.pbar[data-tint] .ui-topbar) { background-color: var(--tint-bg, #1b1c20); border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 	:global(html.pbar) .slim { background: var(--tint-bg, #1b1c20); box-shadow: 0 10px 24px color-mix(in srgb, var(--shade, #000) 30%, transparent); }
 	/* Minimal: no banner, so the photo row is a plain header under the top bar, and the bars take the theme. */ .ap.minimal .cline { margin-top: 0; padding-top: 8px; } .ap.minimal .photo { box-shadow: var(--shadow-card); } .ap.minimal .initials { color: var(--text-muted); } .ap.minimal .slim { background: var(--bg); color: var(--text); border-bottom: 1px solid var(--line); box-shadow: none; } :global(html:not([data-theme='dark'])) .ap.minimal .acts :global(.ui-act) { background: color-mix(in srgb, var(--text) 7%, transparent); border-color: var(--line); color: var(--text); backdrop-filter: none; -webkit-backdrop-filter: none; } :global(html:not([data-theme='dark'])) .ap.minimal .acts :global(.ui-act.primary), :global(html:not([data-theme='dark'])) .ap.minimal .slim :global(.ui-act.primary) { background: var(--text); border-color: var(--text); color: var(--bg); box-shadow: none; } :global(html:not([data-theme='dark'])) .ap.minimal .acts :global(.ui-act:focus-visible) { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
-	.slim.on { opacity: 1; translate: 0 0; pointer-events: auto; }
+	.slim.on { opacity: 1; translate: 0 0; pointer-events: auto; } /* Ultrawide: the top bar spans the workspace, so the slim bar paints its colour and shadow out to the same edges (paint only). */ @media (min-width: 2100px) { .slim { border-image: linear-gradient(to top, transparent, color-mix(in srgb, var(--shade, #000) 7%, transparent) 12px, color-mix(in srgb, var(--shade, #000) 22%, transparent) 30px, color-mix(in srgb, var(--tint) 45%, #0b0c0f) 30px) fill 0 / 0 / 0 100vw 30px; box-shadow: none; } :global(html.pbar) .slim { border-image: linear-gradient(to top, transparent, color-mix(in srgb, var(--shade, #000) 9%, transparent) 12px, color-mix(in srgb, var(--shade, #000) 30%, transparent) 30px, var(--tint-bg, #1b1c20) 30px) fill 0 / 0 / 0 100vw 30px; box-shadow: none; } .ap.minimal .slim { border-image: linear-gradient(to top, transparent 30px, var(--line) 30px 31px, var(--bg) 31px) fill 0 / 0 / 0 100vw 30px; box-shadow: none; } } 
 	.s-photo { width: 32px; height: 48px; border-radius: var(--r-sm); object-fit: cover; object-position: center 20%; }
 	.slim-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 22px/1.1 var(--font-display); letter-spacing: -.01em; }
 	@media (prefers-reduced-motion: reduce) { .slim, .slimwrap { transition: none; translate: none; } }
@@ -662,7 +662,7 @@
 	.acard::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, color-mix(in srgb, var(--ap-bg, #000) 70%, #000) 0%, color-mix(in srgb, var(--ap-bg, #000) 35%, transparent) 45%, transparent 75%), linear-gradient(to right, rgb(0 0 0 / .35), transparent 60%); }
 	.a-glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(60% 50% at var(--mx, 70%) var(--my, 20%), rgb(255 255 255 / .1), transparent 70%); opacity: 0; transition: opacity var(--dur) var(--ease-out); }
 	.acard:hover .a-glow { opacity: 1; }
-	.a-more { align-self: flex-start; margin-top: 6px; padding: 9px 16px; border-radius: var(--r-pill); background: rgb(255 255 255 / 14%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%); backdrop-filter: blur(20px) saturate(160%); font: 600 14px/1 var(--font-ui); transition: background var(--dur-fast) var(--ease-out); }
+	.a-more { align-self: flex-start; margin-top: 6px; padding: 9px 16px; border-radius: var(--r-btn); background: rgb(255 255 255 / 14%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%); backdrop-filter: blur(20px) saturate(160%); font: 600 14px/1 var(--font-ui); transition: background var(--dur-fast) var(--ease-out); }
 	.acard:hover .a-more { background: rgb(255 255 255 / 24%); }
 	.acard:hover { translate: 0 -2px; }
 	.acard:focus-visible { outline: none; box-shadow: var(--focus-ring); }

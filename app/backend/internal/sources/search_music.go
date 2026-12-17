@@ -213,11 +213,7 @@ func (s *Searcher) HandleAlbum(ctx context.Context, r *jobs.Run) error {
 	}
 	if reason, data, ok, failed := noAnswer(failures, answered, skipped); ok {
 		rest(reason)
-		s.addEvent(ctx, by, &jobID, ti.ID, targets[0], EventSearchFailed, reason, noted(data, note))
-		if !failed {
-			return nil
-		}
-		return errors.New(reason)
+		return s.endNoAnswer(ctx, r, by, ti.ID, targets[0], reason, noted(data, note), skipped, failed, hand || show)
 	}
 	foundBy := "auto_search"
 	if hand {
@@ -251,7 +247,7 @@ func (s *Searcher) HandleAlbum(ctx context.Context, r *jobs.Run) error {
 	if beforeSettle != nil {
 		beforeSettle(targets[0])
 	}
-	chosen, held, took := s.settlePicks(ctx, by, &jobID, ti.ID, set.labels(), all, vs, ids, picks, "Album search", note)
+	chosen, held, took, picks := s.settlePicks(ctx, by, &jobID, ti.ID, set.labels(), all, vs, ids, picks, "Album search", note)
 	for _, pk := range picks {
 		if !took[pk.slots[0]] {
 			continue
@@ -366,6 +362,7 @@ func (s *Searcher) loadAlbum(ctx context.Context, ti mediafiles.Title, ver media
 	for i := range slots {
 		byItem[slots[i].ItemID] = &slots[i]
 	}
+	curBatch := newSlotCurrentBatch(ctx, db, ti, ver, slots, set.pr)
 	albumKept := part.KeepUpToDate && part.Included && part.DroppedAt == nil
 	for _, it := range its {
 		t := trackSlot{it: it, sl: byItem[it.ID], disc: 1}
@@ -374,7 +371,7 @@ func (s *Searcher) loadAlbum(ctx context.Context, ti mediafiles.Title, ver media
 		}
 		t.kept = it.KeepUpToDate && albumKept && ver.KeepUpToDate && ti.KeepUpToDate
 		if t.sl != nil {
-			t.cur, t.hasFile = currentOfFile(ctx, db, ti, *t.sl, set.pr)
+			t.cur, t.hasFile = curBatch.of(ctx, db, it, *t.sl)
 		}
 		set.tracks = append(set.tracks, t)
 	}
@@ -728,7 +725,7 @@ func (s *Searcher) feedArtist(ctx context.Context, by domain.Actor, jobID *int64
 		if beforeSettle != nil {
 			beforeSettle(first)
 		}
-		c1, h1, _ := s.settlePicks(ctx, by, jobID, set.ti.ID, set.labels(), cands, vs, ids, keep, "Feed check", group[0].note)
+		c1, h1, _, _ := s.settlePicks(ctx, by, jobID, set.ti.ID, set.labels(), cands, vs, ids, keep, "Feed check", group[0].note)
 		chosen, held = chosen+c1, held+h1
 	}
 	return chosen, held, stored, nil

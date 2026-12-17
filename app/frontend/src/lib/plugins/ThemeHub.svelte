@@ -38,7 +38,7 @@
 	import { fitChips, arrowKeys } from './actions.ts';
 	import { devLink, devPicture, isProject, shortDate, numDate, readPluginsLook, savePluginsLook, shortCount, isNew, trendingIds, type PluginsLook } from './view.ts';
 	import type { Plugin } from './types.ts';
-	import { ThemeEditor, ThemeSheets, ThemeAddSheet, ThemeMini, BUILT_IN, activeTheme, dropOwnTheme, loadAccountTheme, loadOwnThemes, ownThemes, setThemePick, switchTheme, theme, overrides, clearOverride, type ThemeFile, type EditInfo } from '#lib/accounts/index.ts';
+	import { ThemeEditor, ThemeSheets, ThemeAddSheet, ThemeMini, BUILT_IN, activeTheme, dropOwnTheme, loadAccountTheme, loadOwnThemes, ownThemes, setThemePick, switchTheme, theme, overrides, overrideFor, clearOverride, type ThemeFile, type EditInfo } from '#lib/accounts/index.ts';
 
 
 	const canManage = $derived(session.s.role === 'owner' || session.s.role === 'admin');
@@ -257,8 +257,8 @@
 	}
 	// The person's changes to a theme (theme-overrides), and the file shown for it with them.
 	const ovKey = (it: Item) => (it.kind === 'mine' ? `mine:${it.mine}` : it.kind === 'plugin' ? `plugin:${it.plugin}:${it.id}` : it.id);
-	const customized = (it: Item) => !!overrides[ovKey(it)];
-	const shownFile = (it: Item) => overrides[ovKey(it)] ?? it.file ?? peeks[it.id] ?? BUILT_IN.find((b) => b.id === it.id);
+	const customized = (it: Item) => !!overrideFor(ovKey(it), it.id);
+	const shownFile = (it: Item) => overrideFor(ovKey(it), it.id) ?? it.file ?? peeks[it.id] ?? BUILT_IN.find((b) => b.id === it.id);
 	// A pack not installed yet: its signed file is fetched for a look (GET /theme-packs/{id}/preview), never installed or put in use.
 	let peeks = $state<Record<string, TF>>({});
 	const peeking = new Set<string>();
@@ -338,7 +338,10 @@
 		busy = it.key;
 		try {
 			if (it.kind === 'mine') await dropOwnTheme(it.mine!);
-			else await api.del(`/theme-packs/${encodeURIComponent(it.id)}`);
+			else {
+				await api.del(`/theme-packs/${encodeURIComponent(it.id)}`);
+				clearOverride(ovKey(it));
+			}
 			if (inUse(it)) switchTheme({ id: 'holyarrs', mine: 0, plugin: '' });
 			toasts.push(it.kind === 'mine' ? t('accounts.theme.deleted') : t('accounts.theme.packRemoved', { name: it.name }), 'ok');
 		} catch (e) {
@@ -583,11 +586,14 @@
 	/* On a phone the search and its buttons share one row. */
 	.ptools.phone { gap: 6px; }
 	.ptools.phone :global(.dlfind) { flex: 1 1 0; min-width: 0; }
+	/* The buttons leave no room for typed words: while there are any, the search takes the whole line and the buttons move under it. */
+	.ptools.phone:has(:global(.dlfind.has)) { flex-wrap: wrap; }
+	.ptools.phone :global(.dlfind.has) { flex-basis: 100%; }
 	.ptools.phone .cap { height: 52px; padding: 3px; }
 	.ptools.phone .cap :global(.ui-ibtn), .ptools.phone .cap :global(.trigger) { width: 38px; }
 	.ptools.phone :global(.kb), .ptools.phone :global(.note) { display: none; }
 	/* While typing, the tools step aside so the words have the whole row. */
-	.ptools.phone:has(:global(.dlfind:focus-within)) .cap { display: none; }
+	.ptools.phone:has(:global(.dlfind:focus-within:not(.has))) .cap { display: none; }
 	.pfind { display: contents; }
 	@media (min-width: 768px) { .ptools { display: none; } }
 	.cap { display: flex; flex: none; align-items: center; gap: 2px; height: 52px; box-sizing: border-box; padding: 3px; border: 1px solid var(--line); border-radius: calc(14px * var(--radius-scale, 1)); background: color-mix(in srgb, var(--surface-1) 72%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 6px 20px -10px rgb(0 0 0 / 0.35); }
@@ -655,7 +661,7 @@
 	.card.s3 :global(.pic) { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 4px 10px -4px rgb(0 0 0 / 0.35); }
 	.card { transition: box-shadow 200ms ease, background-color 200ms ease; }
 	.card:is(:hover, :has(.open:focus-visible)) { z-index: 2; background: var(--surface-2); }
-	.card:has(.open:focus-visible) { outline: 2px solid var(--focus, var(--accent)); outline-offset: 3px; }
+	.card:has(.open:focus-visible) { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: 3px; }
 	.card > .udot { position: absolute; top: 12px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface-1); }
 	.udot.inl { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 
@@ -681,7 +687,7 @@
 	}
 	.get { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--accent-fill, var(--accent)); color: var(--on-accent, #fff); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 	.get:hover:not(:disabled) { filter: brightness(1.08); }
-	.get:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.get:focus-visible { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: 2px; }
 	.get:disabled { opacity: 0.55; cursor: default; }
 	.get.step { cursor: default; color: var(--ok-text, var(--text)); background: transparent; box-shadow: inset 0 0 0 1px var(--line); filter: none; }
 	.need { color: var(--text-muted); }
@@ -706,7 +712,7 @@
 	.shut { flex: none; }
 	.thead .tacts { flex: none; margin-inline-start: auto; align-self: flex-start; }
 	.tacts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-	.tacts :global(.ui-btn) { height: 32px; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600; }
+	.tacts :global(.ui-btn) { height: 32px; min-height: 32px; padding: 0 14px; border-radius: var(--r-btn); font-size: 13px; font-weight: 600; }
 	.tabout { display: grid; gap: var(--s-2); }
 	.tabout h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 	.tabout p { margin: 0; overflow-wrap: anywhere; }

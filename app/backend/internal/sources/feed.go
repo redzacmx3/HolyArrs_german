@@ -138,13 +138,14 @@ func (s *Searcher) HandleFeed(ctx context.Context, r *jobs.Run) error {
 			}
 			read++
 			s.recovered(ctx, src)
+			seenByTitle, err := releasesSeen(ctx, db, src.ID, answer.items)
+			if err != nil {
+				return err
+			}
 			for _, it := range answer.items {
-				seen, refused, err := releaseSeen(ctx, db, src.ID, it.Title)
-				if err != nil {
-					return err
-				}
-				if !seen {
-					all = append(all, found{src: src, item: it, keys: answer.keys, relID: refused})
+				st := seenByTitle[it.Title]
+				if !st.seen {
+					all = append(all, found{src: src, item: it, keys: answer.keys, relID: st.refused})
 				} else {
 					drops.add(src, it.Title, dropSeen)
 				}
@@ -185,13 +186,14 @@ func (s *Searcher) HandleFeed(ctx context.Context, r *jobs.Run) error {
 			}
 			read++
 			s.recovered(ctx, src)
+			seenByTitle, err := releasesSeen(ctx, db, src.ID, items)
+			if err != nil {
+				return err
+			}
 			for _, it := range items {
-				seen, refused, err := releaseSeen(ctx, db, src.ID, it.Title)
-				if err != nil {
-					return err
-				}
-				if !seen {
-					all = append(all, found{src: src, item: it, keys: secretValues(cl.cfg), relID: refused})
+				st := seenByTitle[it.Title]
+				if !st.seen {
+					all = append(all, found{src: src, item: it, keys: secretValues(cl.cfg), relID: st.refused})
 				} else {
 					drops.add(src, it.Title, dropSeen)
 				}
@@ -472,7 +474,7 @@ func (s *Searcher) HandleSearchMissing(ctx context.Context, r *jobs.Run) error {
 	// The shows and music switches apply to nightly and bulk searches. A search kept to one Title always covers its shows and music.
 	// A bulk search may also be kept to one Library folder, as the Library's folder filter shows it.
 	folder, _ := r.Job.Params["library_folder_id"].(float64)
-	filter := missingFilter{States: states, Only: only, TitleID: int64(titleID), Folder: int64(folder)}
+	filter := missingFilter{States: states, Only: only, TitleID: int64(titleID), Folder: int64(folder), NotWaited: s.NoDownloadWaited}
 	shows := titleID > 0 || Setting(ctx, db, SettingMissingShows) != "false"
 	music := titleID > 0 || Setting(ctx, db, SettingMissingMusic) != "false"
 
@@ -683,7 +685,7 @@ func (s *Searcher) storedFound(ctx context.Context, id int64) (found, bool) {
 	if rel.InfoHash != nil {
 		it.InfoHash = *rel.InfoHash
 	}
-	it.Languages = storedSourceLanguages(rel.Parsed)
+	it.readStored(rel.Parsed, src)
 	return found{src: src, item: it, relID: rel.ID, byID: matchedByID(rel)}, true
 }
 

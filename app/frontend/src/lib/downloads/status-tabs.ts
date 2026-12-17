@@ -4,7 +4,7 @@ import type { DownloadRow } from '../core/types.ts';
 
 export type Stage = 'checking' | 'queued' | 'paused' | 'downloading' | 'stalled' | 'importing' | 'done' | 'seeding' | 'failed' | 'decide';
 
-type RowBits = Pick<DownloadRow, 'phase' | 'state' | 'progress'> & { replaced?: boolean; client_hint?: DownloadRow['client_hint']; pack?: DownloadRow['pack']; seeding?: boolean };
+type RowBits = Pick<DownloadRow, 'phase' | 'state' | 'progress'> & { processing?: boolean; replaced?: boolean; client_hint?: DownloadRow['client_hint']; pack?: DownloadRow['pack']; seeding?: boolean };
 
 export type TabKey = 'active' | 'waiting' | 'progress' | 'done' | 'problems';
 
@@ -132,7 +132,7 @@ export function pick<T extends RowBits>(rows: T[], tabs: Tab[], show: string, su
 }
 
 /** Count of rows per stage in one pass. */
-function stageCounts(rows: RowBits[]): Map<Stage, number> {
+export function stageCounts(rows: RowBits[]): Map<Stage, number> {
 	const byStage = new Map<Stage, number>();
 	for (const r of rows) {
 		const s = stageOf(r);
@@ -142,8 +142,7 @@ function stageCounts(rows: RowBits[]): Map<Stage, number> {
 }
 
 /** Every tab with its row count. */
-export function counts(rows: RowBits[], tabs: Tab[]): Counted[] {
-	const byStage = stageCounts(rows);
+export function counts(rows: RowBits[], tabs: Tab[], byStage: Map<Stage, number> = stageCounts(rows)): Counted[] {
 	return tabs.map((t) => ({
 		key: t.key,
 		label: t.label,
@@ -208,13 +207,13 @@ export function moreOf(o: { rest: Rest; src: '' | 'usenet' | 'torrent'; partial:
 }
 
 /** A tab's sub-tabs with their counts. */
-export function subCounts(rows: RowBits[], tab: Tab | undefined): Counted[] {
+export function subCounts(rows: RowBits[], tab: Tab | undefined, byStage?: Map<Stage, number>): Counted[] {
 	if (!tab) return [];
-	const byStage = stageCounts(rows);
+	const map = byStage ?? stageCounts(rows);
 	return tab.subs.map((s) => ({
 		key: s.key,
 		label: s.label,
-		count: s.stages.reduce((a, st) => a + (byStage.get(st) ?? 0), 0),
+		count: s.stages.reduce((a, st) => a + (map.get(st) ?? 0), 0),
 		hint: s.hint
 	}));
 }
@@ -236,6 +235,7 @@ export function statusWord(r: RowBits): string {
 	if (didFail(r)) return t('downloads.status.failed');
 	const stage = stageOf(r);
 	if ((stage === 'done' || stage === 'seeding') && partialPack(r)) return t('downloads.status.packWaiting');
+	if (stage === 'importing' && r.processing) return t('downloads.status.processing');
 	switch (stage) {
 		case 'checking':
 			return r.client_hint === 'moving' ? t('downloads.status.moving') : t('downloads.status.checking');

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/HolyArrs/holyarrs/app/backend/internal/metadata"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -123,13 +124,36 @@ func homeArtOf(backdrop, logo string, artwork sql.NullString) homeArt {
 // and the rows only the server can fill (Just arrived, New season,
 // Following, Coming soon).
 func (h *Handlers) home(w http.ResponseWriter, r *http.Request) {
+	h.homeAt(w, r, time.Now())
+}
+
+func (h *Handlers) homeAt(w http.ResponseWriter, r *http.Request, now time.Time) {
 	who, signed := webserver.From(r.Context())
-	v := homeViewer{Owner: !signed || who.Has(webserver.PermManageLibrary), Approver: !signed || who.Has(webserver.PermApprove), Kid: h.KidMax(r).Max != ""}
+	max := h.KidMax(r)
+	v := homeViewer{Owner: !signed || who.Has(webserver.PermManageLibrary), Approver: !signed || who.Has(webserver.PermApprove), Kid: max.Max != ""}
 	if v.Kid {
 		v.Owner, v.Approver = false, false
 	}
 	ctx, db := r.Context(), h.Store.Read()
-	where, args := h.homeWhere(r)
+	me := h.UserID(r)
+	kinds := h.homeKinds()
+	where, args := homeWhere(kinds, max)
+	var revision, key string
+	// Personal-view settings and watch history are covered by the store revision.
+	// Translation text can reach the provider cache without a library write; the
+	// minute in the key shows it within a minute, as before (#2227).
+	revision = h.Store.HomeTag()
+	if revision != "" {
+		key = webserver.TagFor("home", revision,
+			fmt.Sprintf("%t:%d:%t:%t:%t:%t", signed, me, v.Owner, v.Approver, v.Kid, !signed || who.Has(webserver.PermSettings)),
+			max.Max, strings.Join(max.Hidden, ","), strings.Join(kinds, ","), metadata.TextLanguage(r),
+			fmt.Sprint(now.UTC().Truncate(time.Minute).Unix()))
+	}
+	w.Header().Add("Vary", "Cookie, Authorization, X-Api-Key, X-Holyarrs-For-User, X-HolyArrs-Language, Accept-Language")
+	if key != "" && webserver.Unchanged(w, r, key) {
+		return
+	}
+
 	// The reads do not depend on each other: they run together.
 	var (
 		titles, asked, failed, sick int
@@ -141,19 +165,17 @@ func (h *Handlers) home(w http.ResponseWriter, r *http.Request) {
 		errMu                       sync.Mutex
 		firstErr                    error
 	)
-	now := time.Now()
-	me := h.UserID(r)
-	kinds := h.homeKinds()
-	tag := webserver.TagFor(
-		"home",
-		h.Store.MainTag(),
-		fmt.Sprintf("%t:%d:%t:%t:%t:%t:%s:%s", signed, me, v.Owner, v.Approver, v.Kid, !signed || who.Has(webserver.PermSettings), h.KidMax(r).Max, strings.Join(who.HiddenParts, ",")),
-		strings.Join(kinds, ","),
-		metadata.TextLanguage(r),
-		fmt.Sprintf("%d", now.UTC().Truncate(time.Minute).Unix()),
-	)
-	if webserver.Unchanged(w, r, tag) {
+	// With the personal view on, Coming this week is only their own titles.
+	soonWhere, soonArgs := where, args
+	personal, watching, err := h.personalView(r)
+	if err != nil {
+		webserver.Internal(w, "discover", err)
 		return
+	}
+	if personal {
+		ids, _ := json.Marshal(watching)
+		soonWhere += " AND t.id IN (SELECT title_id FROM follows WHERE user_id = ? UNION SELECT value FROM json_each(?))"
+		soonArgs = append(slices.Clone(args), me, string(ids))
 	}
 	run := func(f func() error) {
 		wg.Add(1)
@@ -176,7 +198,7 @@ func (h *Handlers) home(w http.ResponseWriter, r *http.Request) {
 	run(func() (err error) { seasons, err = homeNewSeasons(ctx, db, where, args, now); return })
 	if !v.Kid {
 		run(func() (err error) { following, err = homeFollows(ctx, db, where, args, me); return })
-		run(func() (err error) { soon, err = homeComingSoon(ctx, db, where, args, now); return })
+		run(func() (err error) { soon, err = homeComingSoon(ctx, db, soonWhere, soonArgs, now); return })
 	}
 	run(func() (err error) { progress, err = homeAskProgress(ctx, db, me); return })
 	if v.Owner {
@@ -210,19 +232,28 @@ func (h *Handlers) home(w http.ResponseWriter, r *http.Request) {
 	soon = kept
 	h.homeNames(r, arrived, seasons, following, soon)
 	has := homeHas{Empty: titles == 0 && asked == 0, Attention: failed > 0, Arrived: len(arrived) > 0, NewSeason: len(seasons) > 0, Following: len(following) > 0, Soon: len(soon) > 0}
-	webserver.WriteKeyedJSON(w, r, tag, map[string]any{
+	answer := map[string]any{
 		"rows": homeRows(v, has), "owner": v.Owner, "kid": v.Kid,
 		"arrived": arrived, "new_seasons": seasons, "following": following, "soon": soon,
 		"ask_progress": progress, "library": library,
-	})
+	}
+	if personal {
+		answer["personal"] = true
+	}
+	// The parallel queries use separate readers. If a relevant write landed
+	// while building, the body can still be revalidated by its content hash.
+	if key != "" && h.Store.HomeTag() != revision {
+		key = ""
+	}
+	webserver.WriteKeyedJSON(w, r, key, answer)
 }
 
 // homeWhere limits Home to the titles of the parts that are on and, for a
 // Kid, to the titles their limit allows (columns on alias t).
-func (h *Handlers) homeWhere(r *http.Request) (string, []any) {
+func homeWhere(kinds []string, max metadata.View) (string, []any) {
 	var marks []string
 	var args []any
-	for _, kind := range h.homeKinds() {
+	for _, kind := range kinds {
 		marks = append(marks, "?")
 		args = append(args, kind)
 	}
@@ -230,7 +261,7 @@ func (h *Handlers) homeWhere(r *http.Request) (string, []any) {
 		return "0", nil
 	}
 	where := "t.state != 'removed' AND t.kind IN (" + strings.Join(marks, ",") + ")"
-	if kid, kidArgs := mediafiles.KidSQL(h.KidMax(r)); kid != "" {
+	if kid, kidArgs := mediafiles.KidSQL(max); kid != "" {
 		where += " AND " + kid
 		args = append(args, kidArgs...)
 	}

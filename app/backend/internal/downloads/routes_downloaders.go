@@ -312,6 +312,8 @@ type DownloaderSettings struct {
 	StalledAfterHours float64 `json:"stalled_after_hours"`
 	StalledActHours   float64 `json:"stalled_act_hours"`
 	RemoveFailed      bool    `json:"remove_failed"`
+	// FailDangerous is always on: a download that holds programs or fakes always
+	// fails. Kept so older clients still read it; a saved value is ignored.
 	FailDangerous     bool    `json:"fail_dangerous"`
 	ReplaceVanished   bool    `json:"replace_vanished"`
 	// RemoveStalled off keeps stalled and dead torrents seeding in the
@@ -344,6 +346,10 @@ type DownloaderSettings struct {
 	// AutoImport is downloads_auto_import: a finished, matched outside torrent
 	// in a HolyArrs category is imported. Off by default.
 	AutoImport *bool `json:"downloads_auto_import,omitempty"`
+	// PackEpisodes is pack_episodes: a torrent of several episodes fetches them
+	// in order and each imports as its file finishes. Off by default; left out
+	// of a save, it stays as it is.
+	PackEpisodes *bool `json:"pack_episodes,omitempty"`
 	// The dead or crawling torrent rule, 0 for off (the default). Left out of
 	// a save, each stays as it is.
 	DeadMetadataMinutes *float64 `json:"dead_metadata_minutes,omitempty"`
@@ -380,8 +386,6 @@ func (a *Web) readDownloaderSettings(ctx context.Context) (DownloaderSettings, e
 			st.GrabSpacingSeconds = n
 		case "links/" + SettingRemoveFailed:
 			st.RemoveFailed = v != "false"
-		case "links/" + SettingFailDangerous:
-			st.FailDangerous = v != "false"
 		case "links/" + SettingReplaceVanished:
 			st.ReplaceVanished = v != "false"
 		case "links/" + SettingRemoveStalled:
@@ -418,6 +422,9 @@ func (a *Web) readDownloaderSettings(ctx context.Context) (DownloaderSettings, e
 		case "links/" + settingAutoImport:
 			on := v == "true"
 			st.AutoImport = &on
+		case "links/" + SettingEarlyEpisodes:
+			on := v == "true"
+			st.PackEpisodes = &on
 		case "links/" + SettingDeadMetadata:
 			st.DeadMetadataMinutes = &n
 		case "links/" + SettingCrawlKBps:
@@ -490,6 +497,10 @@ func (a *Web) readDownloaderSettings(ctx context.Context) (DownloaderSettings, e
 		on := true // shown by default
 		st.SABOutside = &on
 	}
+	if st.PackEpisodes == nil {
+		on := false
+		st.PackEpisodes = &on
+	}
 	return st, rows.Err()
 }
 
@@ -558,7 +569,6 @@ func (a *Web) putDownloaderSettings(w http.ResponseWriter, r *http.Request) {
 		{"links", SettingActAfter, strconv.FormatFloat(in.StalledActHours, 'f', -1, 64)},
 		{"links", SettingSpacing, strconv.FormatFloat(in.GrabSpacingSeconds, 'f', -1, 64)},
 		{"links", SettingRemoveFailed, strconv.FormatBool(in.RemoveFailed)},
-		{"links", SettingFailDangerous, strconv.FormatBool(in.FailDangerous)},
 		{"links", SettingReplaceVanished, strconv.FormatBool(in.ReplaceVanished)},
 		{"what_to_pick", "try_next_downloader", strconv.FormatBool(in.TryNextDownloader)},
 		{"links", "remove_delete_files", strconv.FormatBool(in.RemoveDeleteFiles)},
@@ -594,6 +604,9 @@ func (a *Web) putDownloaderSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.AutoImport != nil {
 		vals = append(vals, struct{ grp, key, value string }{"links", settingAutoImport, strconv.FormatBool(*in.AutoImport)})
+	}
+	if in.PackEpisodes != nil {
+		vals = append(vals, struct{ grp, key, value string }{"links", SettingEarlyEpisodes, strconv.FormatBool(*in.PackEpisodes)})
 	}
 	for _, f := range []struct {
 		key string

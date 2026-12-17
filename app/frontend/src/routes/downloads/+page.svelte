@@ -2,7 +2,7 @@
 	import { ask } from '#lib/ui/ask.svelte.ts';
 	import { t, tn } from '#lib/core/i18n/i18n.svelte.ts';
 	import { libraryBrief } from '#lib/mediafiles/index.ts';
-	import { decisionName, manyWords, mergeRest, removeBody, removeFilesWords, removeDeletesFiles, removeTitle, doneLine, doneInLibrary, finishedOwn, removeStart, releaseOf, withRelease, type ReleaseChoice, rowName, rowPath, type DownloaderSettings, type DownloaderView, type RemoveChoice, applyPatch, fromAnswer, isDl, mergeClient, wentStale, type Sync, dlPush, decisions, refreshDecisions, DlSections, ConfirmMatch, byDownload, AddTorrents, SteerSheet, BULK_DONE, byClient, type BulkAction, showsReview, mayRemove, expand, groupRows, shortWhy } from '#lib/downloads/index.ts';
+	import { decisionName, manyWords, mergeRest, removeBody, removeFilesWords, removeDeletesFiles, removeTitle, doneLine, doneInLibrary, finishedOwn, removeStart, releaseOf, withRelease, type ReleaseChoice, rowName, rowPath, type DownloaderSettings, type DownloaderView, type RemoveChoice, applyPatch, fromAnswer, isDl, mergeClient, wentStale, type Sync, dlPush, decisions, refreshDecisions, DlSections, ConfirmMatch, byDownload, AddTorrents, SteerSheet, BULK_DONE, byClient, oneByOne, type BulkAction, showsReview, mayRemove, expand, groupRows, shortWhy } from '#lib/downloads/index.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { to } from '#lib/core/paths.ts';
@@ -87,7 +87,15 @@
 	const rowIds = $derived(new Set(rows.map((r) => r.id)));
 	const decisionsByDownload = $derived.by(() => {
 		const m = new Map<number, Decision[]>();
-		for (const d of decisions.items) if (d.download_id && rowIds.has(d.download_id)) m.set(d.download_id, [...(m.get(d.download_id) ?? []), d]);
+		for (const d of decisions.items) {
+			if (!d.download_id || !rowIds.has(d.download_id)) continue;
+			let list = m.get(d.download_id);
+			if (!list) {
+				list = [];
+				m.set(d.download_id, list);
+			}
+			list.push(d);
+		}
 		return m;
 	});
 	function decisionRow(d: Decision): DownloadRow {
@@ -413,6 +421,8 @@
 		const ids = new Set(targets.map((r) => r.id));
 		return keys.size ? rows.filter((r) => r.group && keys.has(`${r.downloader_id}|${r.group}`) && !ids.has(r.id) && mayRemove(r)) : [];
 	});
+	const blockedSet = $derived(new Set(blocked));
+	const removableTargets = $derived(targets.filter((r) => !blockedSet.has(r)));
 	// One copy whose files other copies still use: Remove keeps the files.
 	const shared = $derived(targets.length === 1 && twinsLeft.length > 0);
 	function removeAllCopies() {
@@ -420,7 +430,7 @@
 	}
 	async function remove(e: SubmitEvent) {
 		e.preventDefault();
-		const list = targets.filter((r) => !blocked.includes(r));
+		const list = targets.filter((r) => !blockedSet.has(r));
 		if (!list.length) return;
 		removeBusy = true;
 		busy = list.length === 1 ? list[0].id : busy;
@@ -432,7 +442,7 @@
 		const left = (choice.in_client ? choice.in_client === 'remove' : choice.delete_files) ? twinsLeft.length : 0;
 		let kept = 0;
 		try {
-			// Client items go in one call per Downloader; HolyArrs' own each through HolyArrs.
+			// Client items go in one call per qBittorrent; HolyArrs' own each through HolyArrs.
 			const outsideRows = list.filter((r) => r.client_item);
 			for (const [id, rows] of byClient(outsideRows)) {
 				try {
@@ -443,8 +453,8 @@
 					rows.forEach((r) => failed.add(r));
 				}
 			}
-			// Usenet client items have no torrent bulk call: one call each.
-			for (const r of outsideRows.filter((x) => x.protocol && x.protocol !== 'torrent' && x.downloader_id && x.hash)) {
+			// Every other kind (Usenet, plugins, Transmission and so on) has no call for many: one each.
+			for (const r of oneByOne(outsideRows)) {
 				try {
 					const res = await api.post<{ files_kept?: unknown[] }>(`/downloaders/${r.downloader_id}/items/${encodeURIComponent(r.hash!)}/remove`, { delete_files: choice.delete_files });
 					kept += res?.files_kept?.length ?? 0;
@@ -464,7 +474,7 @@
 			}
 			if (bad.length) {
 				removeError = bad.join(' · ');
-				targets = targets.filter((r) => failed.has(r) || blocked.includes(r));
+				targets = targets.filter((r) => failed.has(r) || blockedSet.has(r));
 			} else {
 				removeOpen = false;
 				const one = list.length === 1 && !list[0].client_item;
@@ -653,9 +663,9 @@
 	{#if watch}
 	<EmptyState icon="download" title={t('downloads.page.nothingOnWay')} text={t('downloads.page.watchText')} />
 	{:else}
-	<EmptyState icon="download" title={t('downloads.page.noDownloads')} text={t('downloads.page.liveText')} action={{ label: t('downloads.page.addMedia'), href: to('/search'), icon: 'search' }} />
+	<EmptyState icon="download" title={t('downloads.page.noDownloads')} text={t('downloads.page.liveText')} />
 	{/if}
-	{#if !watch}<div class="aside-link"><Button href={to('/settings/downloaders')}>{t('downloads.page.downloaders')}</Button>{#if torrentClients.length}<Button onclick={() => (addOpen = true)} data-testid="dl-add-empty">{t('downloads.page.addTorrent')}</Button>{/if}<Button icon="refresh" busy={refreshing} onclick={refreshNow} data-testid="dl-refresh-empty">{t('downloads.act.checkAgain')}</Button><Button href={to('/library/held')}>{t('downloads.all.held')}</Button></div>{/if}
+	{#if !watch}<div class="aside-link"><Button variant="primary" icon="search" href={to('/search')}>{t('downloads.page.addMedia')}</Button><Button href={to('/settings/downloaders')}>{t('downloads.page.downloaders')}</Button>{#if torrentClients.length}<Button onclick={() => (addOpen = true)} data-testid="dl-add-empty">{t('downloads.page.addTorrent')}</Button>{/if}<Button icon="refresh" busy={refreshing} onclick={refreshNow} data-testid="dl-refresh-empty">{t('downloads.act.checkAgain')}</Button><Button href={to('/library/held')}>{t('downloads.all.held')}</Button></div>{/if}
 	</div>
 {:else}
 	{#if error}<div class="pad"><LoadError hasData message={t('downloads.page.couldNotLoad')} onretry={load} /></div>{/if}
@@ -711,7 +721,7 @@
 	{#snippet footer()}
 		{@const n = targets.length - blocked.length}
 		<Button variant="plain" onclick={() => (removeOpen = false)}>{t('downloads.sel.cancel')}</Button>
-		<Button variant="destructive" type="submit" form="remove-form" busy={removeBusy} disabled={removeBusy || n === 0} data-testid="dl-remove-confirm">{n > 1 ? t('downloads.page.removeCount', { count: n }) : t('downloads.act.remove')}{removeDeletesFiles(choice.in_client ? choice.in_client === 'remove' : choice.delete_files, targets.filter((r) => !blocked.includes(r)), shared) ? t('downloads.page.andDeleteFiles') : ''}</Button>
+		<Button variant="destructive" type="submit" form="remove-form" busy={removeBusy} disabled={removeBusy || n === 0} data-testid="dl-remove-confirm">{n > 1 ? t('downloads.page.removeCount', { count: n }) : t('downloads.act.remove')}{removeDeletesFiles(choice.in_client ? choice.in_client === 'remove' : choice.delete_files, removableTargets, shared) ? t('downloads.page.andDeleteFiles') : ''}</Button>
 	{/snippet}
 </Sheet>
 

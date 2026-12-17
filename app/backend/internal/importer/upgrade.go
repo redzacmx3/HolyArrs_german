@@ -24,6 +24,11 @@ import (
 // HoldingDir is the folder name where replaced files wait before removal.
 const HoldingDir = ".holyarrs-replaced"
 
+// ProcessingDir is the hidden folder at the root of a Library folder where
+// plugins write changed files. It sits on the same disk as the videos, so
+// swapping a changed file in is a rename, never a copy of a whole film.
+const ProcessingDir = ".holyarrs-processing"
+
 type upgrade struct {
 	rules   mediafiles.PickRulesBody
 	old     *mediafiles.File
@@ -33,8 +38,6 @@ type upgrade struct {
 	facts   map[string]map[string]any
 	copyWhy string
 }
-
-func plainStep(s string) string { return strings.ReplaceAll(s, "_", " ") }
 
 func checkUpgrade(ctx context.Context, db *sql.DB, sl mediafiles.Slot, ver mediafiles.Version, d domain.Download, root string, plan []mediafiles.PlanStep, cands []Candidate, fakes fakeRules, minutes int, original string) (upgrade, error) {
 	u := upgrade{facts: map[string]map[string]any{}}
@@ -134,8 +137,7 @@ func checkUpgrade(ctx context.Context, db *sql.DB, sl mediafiles.Slot, ver media
 			continue
 		}
 		if fakes.on {
-			langs := append(slices.Clone(u.rules.Language.Wanted), NameLanguages(plan[i].SourceFile)...)
-			langs = append(langs, releasename.Parse(u.relName, releasename.Hints{}).Languages...)
+			langs := append(slices.Concat(u.rules.Language.Wanted, ver.AudioLanguages), nameExcuses(plan[i].SourceFile, u.relName, facts)...)
 			if why := heldWhy(facts, minutes, original, langs); why != "" {
 				u.copyWhy = why
 				plan[i].Method, plan[i].TargetPath = "refuse", ""
@@ -176,12 +178,12 @@ func lieOf(name, relName string, hasOld bool, oldName string, rules mediafiles.P
 	sure := releasename.Parse(name, releasename.Hints{}).Source.Conf == releasename.Sure
 	if fIdx >= 0 && sure && hasOld {
 		if oStep, oIdx := mediafiles.StepOf(oldName, rules); mediafiles.RankStep(rules, oIdx) > mediafiles.RankStep(rules, fIdx) {
-			return fmt.Sprintf("file is %s, lower than the copy in place (%s)", plainStep(fStep), plainStep(oStep))
+			return fmt.Sprintf("file is %s, lower than the copy in place (%s)", mediafiles.StepWord(fStep), mediafiles.StepWord(oStep))
 		}
 	}
 	if hasOld {
 		if step := belowRules(rules, oldName, name, relName); step != "" {
-			return fmt.Sprintf("file is %s, which this Version's Pick rules don't allow, so it can't replace the copy in place; choose another Version", plainStep(step))
+			return fmt.Sprintf("file is %s, which this Version's Pick rules don't allow, so it can't replace the copy in place; choose another Version", mediafiles.StepWord(step))
 		}
 	}
 	return ""
@@ -401,3 +403,18 @@ func actorText(a domain.Actor) string {
 
 // InsideReal reports whether p is inside root after links are resolved.
 func InsideReal(root, p string) bool { return insideReal(root, p) }
+
+// originalsMatch says the download's own files are about the size its Release
+// claimed. When they are not, the originals are imported so they are refused.
+func (im *Importer) originalsMatch(ctx context.Context, db *sql.DB, d domain.Download) bool {
+	if d.ReleaseID == nil {
+		return true
+	}
+	var claimed int64
+	_ = db.QueryRowContext(ctx, "SELECT COALESCE(size, 0) FROM releases WHERE id = ?", *d.ReleaseID).Scan(&claimed)
+	var cands []Candidate
+	for _, f := range d.FilesSeen {
+		cands = append(cands, Candidate{Path: f.Name, Size: f.Size})
+	}
+	return im.refuseFakes(ctx, db).claimMismatch(claimed, cands) == ""
+}

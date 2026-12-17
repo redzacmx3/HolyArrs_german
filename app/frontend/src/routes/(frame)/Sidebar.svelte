@@ -6,6 +6,7 @@
 	import type { NavItem, NavSection } from './nav.ts';
 	import type { Snippet } from 'svelte';
 	import { reducedMotion } from '#lib/core/motion.ts';
+	import { warmCancel, warmHover, warmNow } from '#lib/discover/index.ts';
 
 	// The sidebar: brand, sections and account footer. One selected fill slides between rows.
 	let {
@@ -130,7 +131,7 @@
 					{:else if s.label}<div class="sec" id="{id}-sec-{s.id}"><span class="t">{s.label}</span><span class="div" aria-hidden="true"></span></div>{/if}
 					<ul id="{id}-list-{s.id}" class:sub={accordion} aria-labelledby={s.label ? `${id}-sec-${s.id}` : undefined}>
 						{#each s.items as item (key(s, item))}
-							<li>
+							<li onpointerenter={() => warmHover(item.href)} onpointerleave={warmCancel} onpointerdown={() => warmNow(item.href)}>
 								<SidebarItem href={link(item.href)} label={item.label} icon={item.icon} current={currentHref === item.href} {collapsed} badge={item.badge} badgeLabel={item.badgeLabel} ring={item.ring} dot={item.dot} {dotPanel} badgeTestid={item.href === '/downloads' ? 'nav-decide' : undefined} onclick={onpick} />
 							</li>
 						{/each}
@@ -169,6 +170,7 @@
 	.brand:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 	.word { transition: opacity var(--label-dur) var(--ease-out) var(--label-delay); }
 	.collapsed .word { opacity: 0; }
+	.tog :global(.ui-ibtn.ui-ibtn) { border-radius: var(--r-btn); }
 	.tog { position: absolute; inset-inline-end: 2px; top: 50%; translate: 0 -50%; transition: opacity var(--label-dur) var(--ease-out) var(--label-delay), visibility 0s linear 0s; }
 	/* Folded: the top bar has its own toggle; this one fades out and stops taking clicks once it is gone. */
 	.collapsed .tog { opacity: 0; visibility: hidden; transition: opacity var(--label-dur) var(--ease-out), visibility 0s linear var(--label-dur); }
@@ -180,7 +182,7 @@
 	.section + .section { margin-top: 14px; }
 	.sec { height: 26px; padding: 6px 12px 0; color: var(--text-muted); font: 600 12px/1.3 var(--font-ui); white-space: nowrap; overflow: hidden; position: relative; transition: height var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)), padding-top var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)); }
 	.section + .section { transition: margin-top var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)); }
-	.sec .t { transition: opacity var(--label-dur) var(--ease-out) var(--label-delay); }
+	.sec .t { display: block; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--label-dur) var(--ease-out) var(--label-delay); }
 	.collapsed .sec .t { opacity: 0; }
 	.div { position: absolute; left: 14px; right: 14px; top: 13px; height: 1px; background: var(--line-strong); opacity: 0; transition: opacity var(--label-dur) var(--ease-out), top var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)); }
 	.collapsed .div { opacity: 1; }
@@ -195,13 +197,14 @@
 	li { position: relative; }
 	/* Settings: every section open, a small heading with its icon, pages in tighter rows; the menu scrolls on its own when the window is short. */
 	.acc + .acc { margin-top: 16px; transition: margin-top var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)), padding-top var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)); }
-	.acc-row { position: relative; display: flex; align-items: center; gap: 8px; height: 18px; margin-bottom: 4px; padding: 0 12px; color: var(--text-muted); font: 600 12px/1.2 var(--font-ui); white-space: nowrap; transition: height var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)); }
+	.acc-row { position: relative; display: flex; align-items: center; gap: 8px; height: 18px; margin-bottom: 4px; padding: 0 10px 0 12px; color: var(--text-muted); font: 600 12px/1.2 var(--font-ui); white-space: nowrap; transition: height var(--dur-fold, var(--dur)) var(--ease-fold, var(--ease-out)); }
 	.acc-row .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--label-dur) var(--ease-out) var(--label-delay); }
 	.acc-row .flag { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fail); }
-	.collapsed .acc-row { justify-content: center; padding: 0; height: 14px; }
+	/* Folded: the group name row takes no room, so each line sits halfway between its two groups. */
+	.collapsed .acc-row { justify-content: center; padding: 0; height: 0; overflow: hidden; }
 	/* Folded: the heading word leaves the row (so the flag centres) but stays where it was while it fades. */
 	.collapsed .acc-row .label { position: absolute; inset-inline: 12px 0; opacity: 0; text-overflow: clip; }
-	.collapsed .acc + .acc { margin-top: 2px; border-top: 1px solid var(--line-strong); padding-top: 2px; }
+	.collapsed .acc + .acc { margin-top: 11px; border-top: 1px solid var(--line-strong); padding-top: 6px; }
 	ul.sub { gap: 0; }
 	ul.sub :global(.ui-sbi) { min-height: 28px; font-size: 14px; font-weight: 400; }
 	ul.sub :global(.ui-sbi.current) { font-weight: 500; }

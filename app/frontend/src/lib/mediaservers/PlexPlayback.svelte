@@ -9,7 +9,10 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Poster from '#lib/ui/Poster.svelte';
+	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import PlayDays from './PlayDays.svelte';
 	import StreamDetails from './StreamDetails.svelte';
+	import type { PlayDay } from './play-days.ts';
 	import type { ComponentProps } from 'svelte';
 
 	type Play = {
@@ -29,6 +32,8 @@
 		watch_ms: number;
 		started_at: string;
 		incomplete: boolean;
+		/** Named only when every server is shown together. */
+		server?: string;
 	};
 	type Rank = { key: string; name: string; plays: number; watch_ms: number };
 	type Playback = {
@@ -38,15 +43,21 @@
 		active: Play[] | null;
 		history: Play[] | null;
 		people: { account: string; name: string }[] | null;
+		/** Libraries the servers named, for the filter (Plex, Jellyfin and Emby). */
+		libraries: { name: string }[] | null;
 		plays: number;
 		watch_ms: number;
 		viewers: number;
 		methods: { method: Play['method']; plays: number }[] | null;
 		top_titles: Rank[] | null;
 		top_viewers: Rank[] | null;
+		top_libraries: Rank[] | null;
+		days: PlayDay[] | null;
+		/** The servers that did not answer, when every server is shown together. */
+		unavailable?: string[];
 	};
 
-	let { server }: { server: number } = $props();
+	let { server }: { server: number | 'all' } = $props();
 	const uid = $props.id();
 	const pageSize = 50;
 	const pollInterval = 5000;
@@ -54,9 +65,12 @@
 	let view = $state<Playback | null>(null);
 	let error = $state('');
 	let offset = $state(0);
-	let fields = $state({ title: '', account: '', from: '', through: '' });
+	let fields = $state({ title: '', account: '', library: '', from: '', through: '' });
 	let filters = $state({ ...fields });
+	// The dates the shown answer was asked for.
+	let drawn = $state({ from: '', through: '' });
 	let requestId = 0;
+	let askedAt = 0;
 	let clockNow = $state(0);
 	let sampleReceivedAt = $state(0);
 	const estimateMs = $derived(view?.last_seen_at && !view.stale && !error
@@ -65,6 +79,8 @@
 
 	async function refresh() {
 		const id = ++requestId;
+		askedAt = performance.now();
+		const { from, through } = filters;
 		const query = new URLSearchParams({ ...filters, offset: String(offset) });
 		try {
 			const next = await api.get<Playback>(`${endpoint}?${query}`);
@@ -73,33 +89,46 @@
 				// A refresh of the same sample does not restart its clock.
 				if (next.last_seen_at !== view?.last_seen_at) sampleReceivedAt = clockNow;
 				view = next;
+				drawn = { from, through };
 				error = '';
 			}
 		} catch (err) {
 			if (id === requestId) error = plainMessage(err);
+		} finally {
+			if (id === requestId) askedAt = 0;
 		}
 	}
 
 	function filter(event: SubmitEvent) {
 		event.preventDefault();
+		if (!fields.from && !fields.through) range = 'all';
+		else if (fields.from !== filters.from || fields.through !== filters.through) range = '';
 		filters = { ...fields };
 		offset = 0;
 		void refresh();
 	}
 
-	function setDays(days: number) {
-		const now = new Date();
-		fields.through = now.toISOString().slice(0, 10);
-		now.setUTCDate(now.getUTCDate() - days + 1);
-		fields.from = now.toISOString().slice(0, 10);
+	const ranges = $derived([
+		...['7', '30', '90'].map((n) => ({ value: n, label: t('downloads.hs.days', { n: Number(n) }) })),
+		{ value: 'all', label: t('downloads.hs.allTime') }
+	]);
+	const startOf = (days: number) => new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+	// Empty for dates picked by hand.
+	let range = $state('all');
+
+	const datesOf = (value: string) => ({ from: value === 'all' ? '' : startOf(Number(value)), through: value === 'all' ? '' : startOf(1) });
+
+	function setRange(value: string) {
+		range = value;
+		Object.assign(fields, datesOf(value));
 		filters = { ...fields };
 		offset = 0;
 		void refresh();
 	}
 
-	function filterRank(key: 'title' | 'account', value: string) {
+	function filterRank(key: 'title' | 'account' | 'library', value: string) {
 		fields[key] = value;
-		filters = { ...fields };
+		filters = { ...filters, [key]: value };
 		offset = 0;
 		void refresh();
 	}
@@ -139,7 +168,16 @@
 	onMount(() => {
 		void refresh();
 		const poll = window.setInterval(() => {
-			if (!view || view.enabled) void refresh();
+			// A slow answer is waited for, not asked for again.
+			if (view && !view.enabled || askedAt && performance.now() - askedAt < pollInterval * 6) return;
+			// "7 days" moves on at midnight on a page left open.
+			if (Number(range) && filters.through !== startOf(1)) {
+				const dates = datesOf(range);
+				// Dates being typed stay.
+				if (fields.from === filters.from && fields.through === filters.through) Object.assign(fields, dates);
+				filters = { ...filters, ...dates };
+			}
+			void refresh();
 		}, pollInterval);
 		// A single clock for all cards. Sampling performance.now also keeps
 		// the clock from lagging if the browser throttles the timer.
@@ -169,13 +207,13 @@
 	{/if}
 {/snippet}
 
-{#snippet ranking(title: string, rows: Rank[], kind: 'title' | 'account')}
+{#snippet ranking(title: string, rows: Rank[], kind: 'title' | 'account' | 'library')}
 	<section class="ranking tp-sheet">
 		<h3>{title}</h3>
 		<ul>
 			{#each rows as row (row.key)}
 				<li>
-					<button type="button" onclick={() => filterRank(kind, kind === 'title' ? row.name : row.key)}>{row.name || t('mediafiles.copies.unknown')}</button>
+					<button type="button" onclick={() => filterRank(kind, kind === 'account' ? row.key : row.name)}>{row.name || t('mediafiles.copies.unknown')}</button>
 					<span>{duration(row.watch_ms / 1000)} · {playCount(row.plays)}</span>
 				</li>
 			{/each}
@@ -193,7 +231,7 @@
 		{#if !view.enabled}
 			<p class="muted">{t('settings.mediaServers.playback.monitor')} · {t('settings.mediaServers.off')}</p>
 		{:else if view.stale}
-			<p class="muted" role="status">{t('settings.mediaServers.playback.stale')}</p>
+			<p class="muted" role="status">{view.unavailable?.length ? view.unavailable.join(', ') + ' · ' : ''}{t('settings.mediaServers.playback.stale')}</p>
 		{:else if !view.last_seen_at}
 			<p class="muted" role="status">{t('ui.pageLoader.loading')}</p>
 		{:else if !view.active?.length}
@@ -222,7 +260,7 @@
 								</span>
 							</div>
 							<h3>{@render playTitle(play)}</h3>
-							<p class="muted">{[play.person || t('mediafiles.copies.unknown'), play.device].filter(Boolean).join(' · ')}</p>
+							<p class="muted">{[play.person || t('mediafiles.copies.unknown'), play.device, play.server].filter(Boolean).join(' · ')}</p>
 							{@render playedVersion(play)}
 							{#if play.duration_ms > 0}
 								<progress aria-label={t('downloads.col.progress')} max="100" value={percent(position / play.duration_ms)}></progress>
@@ -242,12 +280,9 @@
 
 		<div class="history-title">
 			<h2>{t('settings.mediaServers.playback.history')}</h2>
-			<div class="pagination">
-				<Button size="sm" variant="secondary" type="button" onclick={() => setDays(7)}>{t('downloads.hs.days', { n: 7 })}</Button>
-				<Button size="sm" variant="secondary" type="button" onclick={() => setDays(30)}>{t('settings.appearance.last30')}</Button>
-			</div>
+			<SegmentedControl size="sm" label={t('settings.mediaServers.playback.range')} options={ranges} value={range} onchange={setRange} testid="playback-range" />
 		</div>
-		<form class="filters" onsubmit={filter}>
+		<form class="filters" class:with-library={view.libraries?.length || fields.library} onsubmit={filter}>
 			<Field id={uid + '-title'} label={t('mediafiles.list.title')}>
 				<input id={uid + '-title'} class="input" type="search" bind:value={fields.title} maxlength="500" />
 			</Field>
@@ -259,6 +294,19 @@
 					{/each}
 				</select>
 			</Field>
+			{#if view.libraries?.length || fields.library}
+				<Field id={uid + '-library'} label={t('settings.mediaServers.playback.library')}>
+					<select id={uid + '-library'} class="input" bind:value={fields.library}>
+						<option value="">{t('library.stats.allLibraries')}</option>
+						{#each view.libraries ?? [] as library (library.name)}
+							<option value={library.name}>{library.name}</option>
+						{/each}
+						{#if fields.library && !view.libraries?.some((library) => library.name === fields.library)}
+							<option value={fields.library}>{fields.library}</option>
+						{/if}
+					</select>
+				</Field>
+			{/if}
 			<Field id={uid + '-from'} label={t('downloads.hd.from') + ' (UTC)'}>
 				<input id={uid + '-from'} class="input" type="date" bind:value={fields.from} max={fields.through || undefined} />
 			</Field>
@@ -273,6 +321,7 @@
 			<div class="tp-sheet metric"><span>{t('settings.mediaServers.playback.watchTime')}</span><b>{duration(view.watch_ms / 1000)}</b></div>
 			<div class="tp-sheet metric"><span>{t('discover.search.people')}</span><b>{number(view.viewers)}</b></div>
 		</div>
+		<PlayDays days={view.days ?? []} from={drawn.from} through={drawn.through} count={playCount} />
 		{#if view.methods?.length}
 			<ul class="methods tp-sheet">
 				{#each view.methods as bucket (bucket.method)}
@@ -288,6 +337,7 @@
 			<div class="rankings">
 				{@render ranking(t('library.stats.titles'), view.top_titles, 'title')}
 				{@render ranking(t('discover.search.people'), view.top_viewers, 'account')}
+				{#if view.top_libraries?.length}{@render ranking(t('library.stats.libraries'), view.top_libraries, 'library')}{/if}
 			</div>
 		{/if}
 		{#if !view.history?.length}
@@ -299,7 +349,7 @@
 						<div>
 							<strong>{@render playTitle(play)}</strong>
 							{@render playedVersion(play)}
-							<p class="muted">{[play.person || t('mediafiles.copies.unknown'), play.device, methodLabel(play.method)].filter(Boolean).join(' · ')}</p>
+							<p class="muted">{[play.person || t('mediafiles.copies.unknown'), play.device, play.server, methodLabel(play.method)].filter(Boolean).join(' · ')}</p>
 						</div>
 						<div class="details">
 							<time datetime={play.started_at}>{dateTime(play.started_at)}</time>
@@ -332,7 +382,7 @@
 	.stream { grid-template-columns: minmax(65px, 112px) minmax(0, 1fr); column-gap: var(--s-4); align-content: start; }
 	.stream-cover { --poster-ratio: 2 / 3; }
 	a.stream-cover { display: block; border-radius: 6px; }
-	a.stream-cover:hover { box-shadow: 0 0 0 2px var(--accent-text); }
+	a.stream-cover:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 35%, transparent); }
 	.stream-body { display: grid; gap: var(--s-1); min-width: 0; min-height: 0; align-content: center; }
 	.stream-details { grid-column: 1 / -1; }
 	.version-link { display: inline-flex; width: fit-content; align-items: center; gap: var(--s-1); color: var(--accent-text); font: var(--t-footnote); margin-inline-start: var(--s-1); text-decoration: underline; text-underline-offset: .2em; }
@@ -343,7 +393,7 @@
 	.stream-clock { white-space: nowrap; font-variant-numeric: tabular-nums; }
 	.metric b { font: var(--t-title2); }
 	.history-title { margin-top: var(--s-4); display: flex; gap: var(--s-2); align-items: center; justify-content: space-between; flex-wrap: wrap; }
-	.rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: var(--s-3); }
+	.rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s-3); }
 	.ranking ul { list-style: none; margin: var(--s-2) 0 0; padding: 0; }
 	.ranking li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-1); }
 	.ranking li > span { color: var(--text-muted); font: var(--t-footnote); flex: 0 0 auto; }
@@ -351,14 +401,16 @@
 	.row-details { width: 100%; }
 
 	.methods { display: grid; gap: var(--s-2); }
-	.methods li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; gap: var(--s-3); }
+	.methods li { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr) auto; align-items: center; gap: var(--s-3); }
 	progress, meter { width: 100%; height: 10px; accent-color: var(--accent-fill); }
 	progress { margin-top: var(--s-2); }
 	.filters { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 140px)) auto; gap: var(--s-3); align-items: end; }
+	.filters.with-library { grid-template-columns: minmax(0, 1fr) repeat(4, minmax(0, 140px)) auto; }
 	.history-row { flex-wrap: wrap; padding-block: var(--s-3); overflow-wrap: anywhere; }
 	.history-row + .history-row { border-top: 1px solid var(--line); }
 	.details { text-align: end; color: var(--text-muted); font: var(--t-footnote); display: grid; flex: none; }
 	.pagination { display: flex; gap: var(--s-2); }
-	@media (max-width: 940px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@media (max-width: 1180px) { .filters.with-library { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	@media (max-width: 940px) { .filters, .filters.with-library { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 	@media (max-width: 540px) { .history-row { display: grid; } .details { text-align: start; display: flex; gap: var(--s-2); } }
 </style>

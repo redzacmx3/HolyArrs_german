@@ -41,7 +41,7 @@
 	"settings.pickRules.check.noCopies": "Dieser Titel hat keine Kopien zum Bewerten.",
 	"settings.pickRules.check.hasFile": "Hat eine Datei",
 	"settings.pickRules.types": "Medientypen",
-	"settings.pickRules.allTypes": "All",
+	"settings.pickRules.allTypes": "Alle",
 	"settings.pickRules.sizes": "Standardgrößen",
 	"settings.pickRules.sizesDesc": "Kleinste und größte Datei pro Typ; ein Qualitätsset kann eigene Werte haben",
 	"settings.pickRules.sizesUse": "Größengrenzen nutzen",

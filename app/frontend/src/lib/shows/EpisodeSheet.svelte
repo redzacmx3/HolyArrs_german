@@ -64,7 +64,8 @@
 	const subsOwn = $derived(subs?.wishes.find((w) => w.item_id === ep?.id));
 	// No wish means the show default; a wish with no languages means off.
 	const subsMode = $derived<'default' | 'off' | 'custom'>(!subsOwn ? 'default' : subsOwn.languages.length ? 'custom' : 'off');
-	const subsFile = $derived(subs?.files.find((f) => f.item_id === ep?.id));
+	// One File can hold two episodes, so it may carry the other one's item_id.
+	const subsFile = $derived(subs?.files[0]);
 	const subsHint = $derived.by(() => {
 		if (subsMode === 'off') return t('shows.sheet.noSubs');
 		const wanted = subsFile?.wish?.languages ?? subsOwn?.languages ?? [];
@@ -120,11 +121,14 @@
 				.get<{ episodes?: { number: number; overview?: string }[] }>(`/metadata/show/${encodeURIComponent(tmdb)}/seasons/${e.season}`)
 				.then((r) => (story = r.episodes?.find((x) => x.number === e.episode)?.overview ?? ''), () => {});
 	});
-	$effect(() => { if (open && ep && manage) { subsMore = false; void loadSubs(); } });
+	$effect(() => { if (open && ep && manage) { subs = null; subsMore = false; void loadSubs(); } });
 
 	async function loadSubs() {
-		if (!ep) return;
-		try { subs = await api.get<TitleSubtitles>(`/titles/${titleId}/subtitles`); } catch { subs = null; }
+		const id = ep?.id;
+		if (!id) return;
+		let got: TitleSubtitles | null = null;
+		try { got = await api.get<TitleSubtitles>(`/titles/${titleId}/subtitles?item_id=${id}`); } catch { /* shown as not loaded */ }
+		if (ep?.id === id) subs = got; // a late answer for another episode is dropped
 	}
 	async function setSubs(mode: 'default' | 'off') {
 		if (!ep || mode === subsMode) return;
@@ -290,7 +294,7 @@
 	.es-status.downloading .es-dot { background: var(--info); }
 	.es-status.failed .es-dot { background: var(--fail); }
 	.es-status.failed { background: color-mix(in srgb, var(--fail) 10%, var(--surface-2)); }
-	.es-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: 600 13px/1 var(--font-ui); cursor: pointer; white-space: nowrap; }
+	.es-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-btn); background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: 600 13px/1 var(--font-ui); cursor: pointer; white-space: nowrap; }
 	.es-btn.primary { background: var(--text); color: var(--bg); }
 	a.es-btn { text-decoration: none; }
 	.es-h { margin: 4px 0 -4px; font: 700 17px/1.2 var(--font-ui); }
@@ -318,7 +322,7 @@
 	.es-row b { font: 600 15px/1.2 var(--font-ui); }
 	.es-row.danger b, .es-row.danger :global(svg) { color: var(--fail-text); }
 	.es-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-	.es-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+	.es-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text, #fff) 35%, transparent); }
 	.es-rows > .es-row + .es-row { border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
 	.es-row small { color: var(--text-muted); font: 500 13px/1.3 var(--font-ui); }
 	.es-switch { position: relative; flex: none; width: 44px; height: 26px; border-radius: calc(99px * var(--radius-scale, 1)); background: color-mix(in srgb, var(--text) 18%, transparent); transition: background var(--dur-fast) var(--ease-out); }

@@ -8,7 +8,7 @@ Turn trailers on or off over the art on Explore and title pages, and fix trailer
 
 ## Turn trailers on or off
 
-1. Open **Settings > Appearance**.
+1. Open **Settings > Look & Language**.
 2. In the **For everyone** card, switch **Play trailers by themselves**.
 
 It is on by default and applies to everyone. Off means nothing plays by itself and HolyArrs stops looking trailers up.
@@ -19,7 +19,7 @@ Trailers never play by themselves for Kid accounts, with **Reduce motion** on (h
 
 HolyArrs can download each trailer and keep it with your files, so Plex, Jellyfin and Emby play it themselves, offline too.
 
-1. Open **Settings > Library folders**.
+1. Open **Settings > Libraries > Folders**.
 2. In the **Trailer files** card, switch on **Movies**, **Shows** or both.
 3. Pick the **Picture quality** (4K, 1080p or 720p; 4K trailers are AV1 and much bigger, and a trailer with no 4K copy is saved in 1080p) and the **Audio language**.
 

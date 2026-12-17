@@ -10,6 +10,7 @@
 	"settings.naming.cleanFailed": "Aufräumen fehlgeschlagen",
 	"settings.naming.title": "Benennung und Dateien",
 	"settings.naming.where": "Wohin die Dateien kommen",
+	"settings.naming.whereAdvanced": "freier Platz und Sonderzeichen",
 	"settings.naming.holdingDays": "Gelöschte Dateien aufbewahren für",
 	"settings.naming.holdingTitle": "Gelöschte und ersetzte Dateien warten im Halteordner (.holyarrs-replaced) in ihrem Bibliotheksordner und werden dann endgültig entfernt.",
 	"settings.naming.holdingHint": "Gelöschte Dateien warten zuerst im Halteordner; 0 behält sie bis zum Leeren",
@@ -35,10 +36,12 @@
 	"settings.naming.colonHint": "Windows und viele Freigaben können keine Doppelpunkte speichern",
 	"settings.naming.illegal": "Weitere Zeichen, die Datenträger nicht speichern können",
 	"settings.naming.illegalHint": "Für ? * und Ähnliches",
+	"settings.naming.mergedNote": "Serien und Musik folgen jetzt den Filmregeln unten. Speichern ersetzt ihre alten Regeln: {old}",
 	"settings.naming.titleLanguage": "Sprache der Namen",
 	"settings.naming.titleLanguageHint": "Film-, Serien- und Episodennamen in neuen Ordnern und Dateien; vorhandene ändern sich nur beim Umbenennen",
 	"settings.naming.titleLanguageDefault": "Englisch (Standard)",
 	"settings.naming.showNames": "Serienamen",
+	"settings.naming.showNamesAdvanced": "Specials, tägliche Serien und Nummerierung",
 	"settings.naming.showFolder": "Muster für Serienordner",
 	"settings.naming.showFolderHint": "Gilt für neue Serien; Dateien umbenennen kann auch vorhandene Ordner umbenennen",
 	"settings.naming.seasonFolders": "Ein Ordner pro Staffel",
@@ -63,6 +66,7 @@
 	"settings.naming.digits": "Ziffern einer fortlaufenden Nummer",
 	"settings.naming.digitsHint": "Kurze Nummern bekommen führende Nullen bis zu dieser Stellenzahl.",
 	"settings.naming.musicNames": "Musiknamen",
+	"settings.naming.musicNamesAdvanced": "Discs und Datei-Tags",
 	"settings.naming.artistFolder": "Muster für Künstlerordner",
 	"settings.naming.artistFolderTitle": "Ordner von Künstlern, die du schon hast, behalten ihre Namen.",
 	"settings.naming.artistFolderHint": "Nur neue Künstler; {artist_sort} ergibt Beatles, The",
@@ -111,6 +115,5 @@
 	"settings.naming.idFilesOff": "Aus",
 	"settings.naming.idFilesPlex": "Plex (.plexmatch)",
 	"settings.naming.idFilesNfo": "Jellyfin, Emby und Kodi (NFO)",
-	"settings.naming.idFilesBoth": "Beides",
-	"settings.naming.mergedNote": "Serien und Musik folgen jetzt den Filmregeln unten. Speichern ersetzt ihre alten Regeln: {old}"
+	"settings.naming.idFilesBoth": "Beides"
 }

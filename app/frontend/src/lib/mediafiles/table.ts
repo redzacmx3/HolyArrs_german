@@ -1,7 +1,7 @@
 // Library table: column layout, sorting, filtering and saved views.
 import type { ShowInfo, TitleView } from '../core/types.ts';
 import { filters, filterStatuses, matches, ofKind, type Filter, type Kind } from './library.ts';
-import { airedEpisodes, keepLook, libraryState } from './library-state.ts';
+import { airedEpisodes, allEpisodes, keepLook, libraryState } from './library-state.ts';
 import { shownScore } from '../core/rating.ts';
 import { t as tr } from '../core/i18n/i18n.svelte.ts';
 
@@ -49,6 +49,8 @@ export interface FilterState {
 	subs: boolean;
 	// Only titles anybody watched on a media server (owner and admins); ignored until that list is known.
 	watched: boolean;
+	// My Stuff: what the person follows or watched.
+	mine?: boolean;
 	// Only titles with more than one copy: extra copies found on disk, or files in several Versions.
 	copies: boolean;
 	// Only movies with a file whose play length is far from the movie's run time (see playsFarOff).
@@ -63,6 +65,8 @@ export interface FilterContext {
 	subsMissing?: (t: TitleView) => boolean;
 	// Set only for the owner and admins while watch history is on.
 	watchedAnyone?: (t: TitleView) => boolean;
+	// Ignored until the person's follows are known.
+	mine?: (t: TitleView) => boolean;
 }
 
 export interface FilterCounts {
@@ -75,6 +79,7 @@ export interface FilterCounts {
 	resolutions: Map<number, number>;
 	subs: number;
 	watched: number;
+	mine: number;
 	copies: number;
 	length: number;
 }
@@ -112,7 +117,7 @@ const time = (s?: string) => (s ? Date.parse(s) || 0 : 0);
 export function columnsFor(kind: LibKind): Column[] {
 	if (kind === 'show')
 		return [
-			col('status', '150px', true),
+			col('status', '170px', true),
 			col('rules', '120px', true),
 			col('episodes', '150px', true),
 			col('next', '118px', true, true),
@@ -133,7 +138,7 @@ export function columnsFor(kind: LibKind): Column[] {
 		];
 	if (kind === 'artist')
 		return [
-			col('status', '150px', true),
+			col('status', '170px', true),
 			col('rules', '120px', true),
 			col('tracks', '150px', true),
 			col('latest', '118px', true, true),
@@ -145,7 +150,7 @@ export function columnsFor(kind: LibKind): Column[] {
 			col('path', 'minmax(160px, 1fr)', false)
 		];
 	return [
-		col('status', '150px', true),
+		col('status', '170px', true),
 		col('rules', '120px', true),
 		col('release', '176px', true),
 		col('size', '84px', true, true),
@@ -256,9 +261,10 @@ export { airedEpisodes };
 // a show is kept when anything in it is ticked (keepLook), whatever its switch says.
 const isKept = (t: TitleView) => (t.kind === 'show' ? keepLook(t) !== 'off' : t.keep_up_to_date);
 
-// Episodes and tracks not out yet do not count against completeness.
-export function progressOf(t: TitleView): { have: number; total: number } {
-	if (t.kind === 'show' && t.show) return { have: t.show.in_library, total: airedEpisodes(t.show) };
+// Episodes and tracks not out yet do not count against completeness (total); a show's written count is of
+// every episode (all), as its show page counts them.
+export function progressOf(t: TitleView): { have: number; total: number; all?: number } {
+	if (t.kind === 'show' && t.show) return { have: t.show.in_library, total: airedEpisodes(t.show), all: allEpisodes(t.show) };
 	if (t.kind === 'artist' && t.artist) return { have: t.artist.in_library, total: Math.max(0, t.artist.tracks - t.artist.not_out_yet) };
 	const have = t.slots.some((s) => s.state === 'in_library' || s.state === 'better_wanted') ? 1 : 0;
 	return { have, total: 1 };
@@ -329,6 +335,8 @@ function fits(key: OtherFilter, t: TitleView, f: FilterState, ctx: FilterContext
 			return !f.subs || !!ctx.subsMissing?.(t);
 		case 'watched':
 			return !f.watched || !ctx.watchedAnyone || ctx.watchedAnyone(t);
+		case 'mine':
+			return !f.mine || !ctx.mine || ctx.mine(t);
 		case 'copies':
 			return !f.copies || moreThanOneCopy(t);
 		case 'length':
@@ -336,7 +344,7 @@ function fits(key: OtherFilter, t: TitleView, f: FilterState, ctx: FilterContext
 	}
 }
 
-const otherFilters = ['kept', 'asker', 'series', 'folder', 'codec', 'resolution', 'subs', 'watched', 'copies', 'length'] as const;
+const otherFilters = ['kept', 'asker', 'series', 'folder', 'codec', 'resolution', 'subs', 'watched', 'mine', 'copies', 'length'] as const;
 type OtherFilter = (typeof otherFilters)[number];
 
 function passesOtherFilters(t: TitleView, f: FilterState, ctx: FilterContext, skip?: keyof FilterState): boolean {
@@ -414,10 +422,11 @@ export function filterCounts(ts: TitleView[], f: FilterState, ctx: FilterContext
 		resolutions: new Map(),
 		subs: 0,
 		watched: 0,
+		mine: 0,
 		copies: 0,
 		length: 0
 	};
-	ctx = { ...ctx, askers: once(ctx.askers), seriesOf: once(ctx.seriesOf), subsMissing: ctx.subsMissing && once(ctx.subsMissing), watchedAnyone: ctx.watchedAnyone && once(ctx.watchedAnyone) };
+	ctx = { ...ctx, askers: once(ctx.askers), seriesOf: once(ctx.seriesOf), subsMissing: ctx.subsMissing && once(ctx.subsMissing), watchedAnyone: ctx.watchedAnyone && once(ctx.watchedAnyone), mine: ctx.mine && once(ctx.mine) };
 	for (const t of ts) {
 		const failed = failedFilter(t, f, ctx);
 		if (failed === undefined) continue;
@@ -442,6 +451,7 @@ export function filterCounts(ts: TitleView[], f: FilterState, ctx: FilterContext
 		if (counts('resolution')) for (const n of titleResolutions(t)) out.resolutions.set(n, (out.resolutions.get(n) ?? 0) + 1);
 		if (counts('subs') && ctx.subsMissing?.(t)) out.subs++;
 		if (counts('watched') && ctx.watchedAnyone?.(t)) out.watched++;
+		if (counts('mine') && ctx.mine?.(t)) out.mine++;
 		if (counts('copies') && moreThanOneCopy(t)) out.copies++;
 		if (counts('length') && playsFarOff(t)) out.length++;
 	}
@@ -450,10 +460,10 @@ export function filterCounts(ts: TitleView[], f: FilterState, ctx: FilterContext
 
 // Whether two filters pick the same titles: marks the saved filter that is on.
 export const sameFilter = (a: FilterState, b: FilterState): boolean =>
-	a.status === b.status && a.kept === b.kept && a.asker === b.asker && a.series === b.series && (a.folder ?? 0) === (b.folder ?? 0) && (a.codec ?? '') === (b.codec ?? '') && (a.resolution ?? 0) === (b.resolution ?? 0) && !!a.subs === !!b.subs && !!a.watched === !!b.watched && !!a.copies === !!b.copies && !!a.length === !!b.length;
+	a.status === b.status && a.kept === b.kept && a.asker === b.asker && a.series === b.series && (a.folder ?? 0) === (b.folder ?? 0) && (a.codec ?? '') === (b.codec ?? '') && (a.resolution ?? 0) === (b.resolution ?? 0) && !!a.subs === !!b.subs && !!a.watched === !!b.watched && !!a.mine === !!b.mine && !!a.copies === !!b.copies && !!a.length === !!b.length;
 
 export function activeCount(f: FilterState): number {
-	return Number(f.status !== 'all') + Number(f.kept !== 'any') + Number(f.asker !== 'anyone') + Number(!!f.series) + Number(!!f.codec) + Number(!!f.resolution) + Number(!!f.subs) + Number(!!f.watched) + Number(!!f.copies) + Number(!!f.length) + Number(!!f.folder);
+	return Number(f.status !== 'all') + Number(f.kept !== 'any') + Number(f.asker !== 'anyone') + Number(!!f.series) + Number(!!f.codec) + Number(!!f.resolution) + Number(!!f.subs) + Number(!!f.watched) + Number(!!f.mine) + Number(!!f.copies) + Number(!!f.length) + Number(!!f.folder);
 }
 
 export function savedKey(member: number | undefined, kind: string): string {

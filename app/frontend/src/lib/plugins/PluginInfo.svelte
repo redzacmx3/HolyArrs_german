@@ -11,7 +11,7 @@
 	import { toasts } from '#lib/core/toasts.svelte.ts';
 	import PluginPagesLinks from './PluginPagesLinks.svelte';
 	import PluginActivity from './PluginActivity.svelte';
-	import { scopeWarnings, resourcesLine, scopeLines, abilities, categoryLabel, categoryOf, developers, pluginAbout, pluginState, offReason, safeLink, noLockNotice, shownName, shownVersion, freshUpdate, shortCount, shortDate, pluginIcon, devPicture, devLink, isProject, brokenPics as broken, showsSigned, foldersMissing } from './view.ts';
+	import { scopeWarnings, resourcesLine, scopeLines, abilities, categoryLabel, categoryOf, developers, pluginAbout, pluginState, offReason, safeLink, versionLink, noLockNotice, shownName, shownVersion, freshUpdate, shortCount, shortDate, pluginIcon, devPicture, devLink, isProject, brokenPics as broken, showsSigned, foldersMissing } from './view.ts';
 	import Avatar from '#lib/ui/Avatar.svelte';
 	import ClampText from './ClampText.svelte';
 	import type { Plugin, PluginOverview } from './types.ts';
@@ -32,13 +32,7 @@
 	const onGithub = $derived(/^https:\/\/(www\.)?github\.com\//.test(repo));
 	// The dialog's About: the long description and the steps as one short block.
 	const aboutParas = $derived([...(p.long_description || pluginAbout(p)).split(/\n+/).filter(Boolean), ...(p.how_it_works?.length ? [p.how_it_works.join(' ')] : [])]);
-	// The version links to its GitHub release: <id>-v<version> in the shared plugins repo, v<version> in a plugin's own repo.
-	const releaseLink = $derived.by(() => {
-		if (!repo || !/^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/.test(repo)) return '';
-		const base = repo.replace(/\/$/, '');
-		const tag = /\/holyarrs-plugins$/i.test(base) ? `${p.id}-v${p.version}` : `v${p.version}`;
-		return `${base}/releases/tag/${encodeURIComponent(tag)}`;
-	});
+	const releaseLink = $derived(versionLink(p));
 	const email = $derived(p.support_email ?? '');
 	const support = $derived(safeLink(p.support_url));
 	// Contact copies the email (no mailto: many people have no mail app set up); with no email it opens the support page.
@@ -214,7 +208,7 @@
 	/* The buttons are pills, like the card's Install; every action button has the same size, padding, type and radius. */
 	.pills :global(.ui-btn) { box-sizing: border-box; height: 32px; min-height: 32px; min-width: 0; padding: 0 14px; gap: 5px; font-size: 13px; font-weight: 600; line-height: 1; }
 	.pills :global(.ui-btn svg) { width: 14px; height: 14px; }
-	.pills :global(.ui-btn) { border-radius: var(--r-pill); }
+	.pills :global(.ui-btn) { border-radius: var(--r-btn); }
 	/* Detail chips: always one row. Narrower dialogs get smaller chips; the repo name, then downloads, shorten with an ellipsis; Contact turns to its icon on a phone. */
 
 	.stars { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -233,7 +227,7 @@
 	/* Source chip: the one link to the plugin's repo, so it reads as a button. */
 	.src { font: inherit; border: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 24px; max-width: 100%; padding: 0 var(--cpx, 10px); border-radius: var(--r-pill); background: var(--surface-1); font-size: var(--cfs, inherit); white-space: nowrap; box-shadow: 0 0 0 1px var(--line-strong); color: var(--text); font-weight: 600; text-decoration: none; cursor: pointer; transition: background-color 150ms ease, box-shadow 150ms ease; }
 	.src:hover { background: var(--surface-2); box-shadow: 0 0 0 1px var(--text-muted, var(--line-strong)); }
-	.src:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+	.src:focus-visible { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: 2px; }
 	.src .rn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.gh, .out { flex: none; }
 	.out { opacity: 0.6; }
@@ -268,12 +262,16 @@
 	.clean .devs .dev { padding: 0; background: none; box-shadow: none; }
 	.clean .pic { border-radius: 22%; }
 
-	.factline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; padding-block: 10px; border-block: 1px solid var(--line); color: var(--text-muted); --cfs: 13px; --cpx: 0px; }
+	.factline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; padding-block: 10px; color: var(--text-muted); --cfs: 13px; --cpx: 0px; }
 	.factline dt { display: none; }
 	.factline dd { margin: 0; display: inline-flex; align-items: center; white-space: nowrap; }
-	.factline dd + dt + dd::before { content: '·'; margin-inline: 10px; color: var(--text-muted); }
+	/* Every fact has its dot in a fixed space before it, and the line starts that much further out, where it is clipped:
+	   the first fact of any line, wrapped or not, shows no dot. */
+	.factline { --dot: 24px; margin-inline-start: calc(-1 * var(--dot)); clip-path: inset(0 -4px 0 calc(var(--dot) - 4px)); background: linear-gradient(var(--line), var(--line)) no-repeat right top / calc(100% - var(--dot)) 1px; }
+	:global([dir='rtl']) .factline { clip-path: inset(0 calc(var(--dot) - 4px) 0 -4px); background-position: left top; }
+	.factline dd::before { content: '·'; flex: none; width: var(--dot); text-align: center; color: var(--text-muted); }
 	/* A phone wraps the line, and a wrapped line must not start with a dot: the facts sit apart by gaps alone. */
-	@media (max-width: 600px) { .factline { gap: 4px 14px; } .factline dd + dt + dd::before { content: none; } }
+	@media (max-width: 600px) { .factline { --dot: 0px; gap: 4px 14px; } .factline dd::before { content: none; } }
 	.factline .dnum { display: none; }
 	.factline .src { min-height: 0; padding: 0; background: none; box-shadow: none; color: var(--text); font-weight: 500; }
 	.factline .src:hover { background: none; box-shadow: none; text-decoration: underline; }
@@ -281,7 +279,7 @@
 	.factline .stars { margin-inline-start: 6px; }
 	.clean :global(.scopes .warn) { padding: 8px 10px; border-radius: var(--r-btn); background: color-mix(in srgb, var(--wait) 10%, var(--surface-1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 28%, var(--line)); color: var(--text); }
 	.clean :global(.scopes .warn svg) { color: var(--wait); }
-	.clean .acts :global(.ui-btn) { height: 32px; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600; }
+	.clean .acts :global(.ui-btn) { height: 32px; min-height: 32px; padding: 0 14px; border-radius: var(--r-btn); font-size: 13px; font-weight: 600; }
 	.clean .acts :global(.ui-btn.primary) { background: var(--accent-fill, var(--accent)); }
 	.clean .acts :global(.dtools) { display: inline-flex; gap: 8px; }
 	.clean .acts :global(.dtools .ui-ibtn), .clean .acts :global(.dtools .trigger) { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
@@ -310,8 +308,8 @@
 	.also :global(svg) { flex: none; margin-top: 2px; }
 	.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
 	.tabs button { font: inherit; font-size: 13px; font-weight: 600; padding: 8px 12px; min-height: 40px; border: 0; background: none; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; transition: color 150ms ease; }
-	.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
-	.tabs button:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; border-radius: 6px; }
+	.tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+	.tabs button:focus-visible { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: -2px; border-radius: 6px; }
 	/* Every pane sits in one grid cell, so the window keeps the height of its tallest pane and never jumps between tabs. */
 	.panes { display: grid; min-width: 0; }
 	.pane { grid-area: 1 / 1; display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
@@ -325,7 +323,7 @@
 		.tabbed .pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 		#pp-overview { display: flex; flex-direction: column; }
 	}
-	.foot { border-bottom: 0; padding-bottom: 0; }
+	.foot { padding-bottom: 0; }
 	/* Install: top right, beside close. On phones it takes its own full-width row under the name. */
 	.tabbed .acts { grid-area: auto; margin: 0; justify-self: auto; align-self: auto; }
 	.dhead > .acts { margin-inline-start: auto; align-self: flex-start; flex: none; }

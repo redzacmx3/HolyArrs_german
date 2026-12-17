@@ -19,8 +19,8 @@ HolyArrs tells the server to look at a folder again after it imports, renames or
 1. Open **Settings > Media servers**.
 2. Select **Add a media server**.
 3. Enter a **Name**. Each server needs its own, up to 80 characters.
-4. Pick the **Kind**: Plex, Jellyfin, Emby or Silo. You cannot change it later.
-5. Enter the **Address** with `http` or `https`, such as `http://192.168.1.10:32400` for Plex, `http://192.168.1.10:8096` for Jellyfin and Emby, or `http://192.168.1.10:8090` for Silo.
+4. Pick the **Kind**: Plex, Jellyfin, Emby, Silo, Kodi or Navidrome / Subsonic. You cannot change it later.
+5. Enter the **Address** with `http` or `https`, such as `http://192.168.1.10:32400` for Plex, `http://192.168.1.10:8096` for Jellyfin and Emby, `http://192.168.1.10:8090` for Silo, or `http://192.168.1.10:4533` for Navidrome.
 6. Paste the **Plex token**, or the **API key** for Jellyfin, Emby and Silo.
 7. Select **Save**, then **Test** on the new card. You should see the library names (Plex), the server name and version (Jellyfin, Emby), or Silo and its version.
 
@@ -36,6 +36,10 @@ HolyArrs asks Kodi to scan each new folder and to clean out removed ones. The co
 - **Marking watched (API)**: the owner can mark a movie or an episode with `PUT /api/v1/titles/{id}/watched`, for example `{"watched": true, "season": 1, "episode": 2}` (leave out `season` and `episode` for a movie, add `last_played` for an earlier time). HolyArrs writes it to Kodi within 30 minutes, and keeps trying while Kodi is off. A play Kodi saw after that time wins.
 - Kodi stores times without a time zone, so run HolyArrs with the same time zone as the Kodi box (`TZ`).
 
+## Navidrome or Subsonic
+
+For music. Enter its address (usually port `4533`), user name and password. HolyArrs tells it to look again after music changes.
+
 ## Silo (preview)
 
 Silo is still before its first stable release, so its API may change. HolyArrs marks it as a preview: a Silo update can stop updates from working until HolyArrs catches up.
@@ -49,6 +53,7 @@ Silo is still before its first stable release, so its API may change. HolyArrs m
 People can [sign in with Silo](../users/sign-in.md#sign-in-with-silo-preview), and be linked to their Silo account. Silo also gets the [Open in Silo](#address-for-browsers) button and can [count libraries as owned](#count-libraries-as-owned).
 
 - **Watched**: Silo's API has no list of what each account marked as watched, so HolyArrs counts the plays Silo recorded as finished. A title marked as watched by hand in Silo, without playing it to the end, does not count.
+- **Profiles**: each Silo profile counts as its own watch account, so a clean-up rule's **Finished by** can pick one person on an account a household shares. The account's main profile keeps the account's name; another profile shows under its own name.
 
 ## Media servers from plugins
 
@@ -62,7 +67,7 @@ A plugin can connect HolyArrs to a media server it knows how to talk to. The plu
 If no plugin is listed, none of your installed plugins can act as a media server yet; **Go to Add-ons** opens the Add-ons page.
 
 - **Choices**: [Update it after](#update-it-after), [Paths](#paths) and [Send updates](#send-updates) work as for the other kinds. There is no address for browsers: the plugin gives the **Open in** link for each title itself, named after the server.
-- **People**: the owner links people to their account on the server in **Settings > Users**. There is no sign-in with a plugin's server.
+- **People**: the owner links people to their account on the server in **Settings > People**. There is no sign-in with a plugin's server.
 - **Watched**: with **Read watch history** on, HolyArrs reads it from the plugin. If a read comes back empty, or with under half the rows the last read kept, HolyArrs keeps the old rows and the card says why, so a plugin that broke never wipes what you watched.
 - **Plugin stopped**: while the plugin isn't running, the card shows **plugin not running**, updates wait, and nothing read before is lost. Start the plugin again on the **Plugins** page.
 
@@ -120,21 +125,23 @@ A show counts as owned as a whole for now. Asking for the whole show is turned d
 
 #### Better copies of owned titles
 
-For Plex, Jellyfin and Emby, HolyArrs also reads the quality the server reports, every 6 hours: resolution, HDR, video codec and audio codec. Plex names HDR only per item, so HolyArrs asks it for 4K copies only. The page of an owned title that is not in your Library shows it. When it is below good enough in your [pick rules](pick-rules.md), people who manage the Library see **Better copy**. It adds the title, and only a release better than the copy on the server is downloaded. A show keeps just the episodes on the server that are below good enough, in aired order; missing episodes, ones still to air and new seasons are not downloaded unless you switch them on.
+For Plex, Jellyfin and Emby, HolyArrs also reads the quality the server reports, every 6 hours: resolution, HDR, video codec and audio codec. Plex names HDR only per item, so HolyArrs asks it for 4K copies only. The page of an owned title that is not in your Library shows it. When it is below good enough in your **Quality Rules**, people who manage the Library see **Better copy**. It adds the title, and only a release better than the copy on the server is downloaded. A show keeps just the episodes on the server that are below good enough, in aired order; missing episodes, ones still to air and new seasons are not downloaded unless you switch them on.
 
 A title the server no longer has stops counting at the next read. Switching a library off, switching the server off or removing it stops counting its titles. The card shows how many movies and shows the last read found, and when.
 
-### Plex playback
+### Playback
 
-To see activity on a Plex server, sign in as the HolyArrs owner. In **Settings > Media servers**, find **Monitor playback** and switch on the Plex server that you want to track. Open **Playback** in the side menu or select **Playback** on the server card. Use the server picker if you monitor more than one server.
+To see activity on a Plex, Jellyfin or Emby server, sign in as the HolyArrs owner. In **Settings > Media servers**, find **Monitor playback** and switch on each server that you want to track. Open **Playback** in the side menu or select **Playback** on the server card. If you monitor more than one server, the page opens on **All servers**; use the picker to see one. Together, the same name on two servers counts as one person.
 
-**Now playing** shows the last streams that the server reported. **Playback history** lists recorded movie and episode plays. Filter the list by title, person, or UTC start date. The totals and playback method breakdown follow those filters. The watch time comes from the intervals that HolyArrs observed while Plex reported the stream as playing. A short stream can start and end between checks. Stopping a movie or episode and picking it up again within 30 minutes, from about where it stopped, stays one play. Missing intervals appear as gaps in history.
+**Now playing** shows the last streams that the server reported. **Playback history** lists recorded movie and episode plays. Pick 7, 30 or 90 days or all time, or filter by title, person, library, or UTC start date. The **Libraries** list shows plays and watch time per library, as the server names it; select one to see only its plays. The chart shows plays per day, week or month, depending on the range. The totals and playback method breakdown follow those filters. The watch time comes from the intervals that HolyArrs observed while the server reported the stream as playing. A short stream can start and end between checks. Stopping a movie or episode and picking it up again within 30 minutes, from about where it stopped, stays one play. Missing intervals appear as gaps in history.
 
-Monitoring starts off for each connection. Turning it off stops collection and keeps the saved history. Use **Clear playback history** to erase that server's recorded plays. A stream that is still active can appear again when monitoring is on.
+Monitoring starts off for each connection. Turning it off stops collection and keeps the saved history. Use **Clear playback history** to erase that server's recorded plays. A stream that is still active can appear again when monitoring is on. Jellyfin and Emby do not report buffering, so only Plex shows it. For those two, **LAN** means the viewer has a private network address; a reverse proxy that the server does not know about also shows as LAN.
 
-Open **Details** on a live card or a recorded play to see video, audio, and subtitle decisions and connection details when Plex reports them. The bandwidth is Plex's estimate. HolyArrs counts observed transitions into buffering and estimates the duration between consecutive buffering samples. Brief interruptions can happen between checks.
+Open **Details** on a live card or a recorded play to see video, audio, and subtitle decisions and connection details when the server reports them. The bandwidth is the server's estimate. For Plex, HolyArrs counts observed transitions into buffering and estimates the duration between consecutive buffering samples. Brief interruptions can happen between checks.
 
 When the selected Plex file matches a present Library file, HolyArrs shows its version. Use the connection's path map if Plex and HolyArrs see the same files under different paths. A title match still links to the Library when a file match is unavailable.
+
+**Import from Tautulli.** If Tautulli has kept history for a Plex server, switch monitoring on for it, then select **Import from Tautulli** next to the server. Enter the address of Tautulli and its API key (in Tautulli: **Settings > Web Interface > API**). HolyArrs adds the finished movie and episode plays it does not already have, so running it again adds only new ones. The key is used for the import and is not saved. Keep the page open until it finishes; **Stop** ends it after the page being read, and running it again picks up the rest. Imported plays show the person, device, playback method and watch time, without stream details or a progress position. **Clear playback history** removes them too.
 
 ### Reach the local network
 
@@ -179,6 +186,7 @@ The card shows the last check or the last error. Each update also lands in [Hist
 | A title on the server does not show as owned | The server has no TMDB, TVDB or IMDb id for it (fix the match on the server), or its library is not counted as owned, or the next read has not run yet |
 | "only Plex, Jellyfin, Emby and Silo libraries can count as owned" | Kodi and Navidrome servers are only told to look again; they cannot count as owned |
 | The server scans, but nothing new shows | The paths differ. Set the path pair |
+| "Silo rejected the folder scan (HTTP 400)" in History | Open the Event and check **Folder** against the path inside Silo. If they differ, set the [path pair](#paths). A 400 can have other causes. Check the error code under **Why** if shown |
 | "Another app answered" when testing Silo | The address points at Silo's Jellyfin-compatible port. Use the port of Silo's web app |
 | "Key or password refused" when testing Silo | The key is scoped or not an admin's. Make a full-access key |
 

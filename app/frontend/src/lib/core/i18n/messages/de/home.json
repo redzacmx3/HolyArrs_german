@@ -213,7 +213,6 @@
 	"home.calendar": "Kalender",
 	"home.welcomeToHolyarrs": "Willkommen bei HolyArrs",
 	"home.onDisk2": "Speicher",
-	"home.yourLibraryTakesFree": "Deine Bibliothek belegt {size}; {free} frei",
 	"home.couldNotRead": "Nicht lesbar",
 	"home.homeCouldNotRead": "Start konnte das gerade nicht lesen.",
 	"home.noneAdded": "Keine hinzugefügt",
@@ -294,5 +293,11 @@
 	"home.joined.gotIt": "Verstanden",
 	"home.joined.explore": "{explore} öffnen",
 	"home.joined.watch": "Auf {server} schauen: melde dich als {account} an.",
-	"home.joined.open": "{server} öffnen"
+	"home.joined.open": "{server} öffnen",
+	"home.requestTurnedDown": "Abgelehnt",
+	"home.requestWaitingApproval": "Wartet auf Genehmigung",
+	"home.requestInLibrary": "In der Bibliothek",
+	"home.requestAdding": "Wird gerade hinzugefügt",
+	"home.requestLooking": "Suche nach einem Release",
+	"home.requestMore": "+{n} weitere"
 }

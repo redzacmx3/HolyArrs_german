@@ -39,7 +39,7 @@ describe('sources', () => {
 	});
 
 	it('lists what a Source is used for', () => {
-		expect(uses(saved)).toBe('newest list · search by hand');
+		expect(uses(saved)).toBe('RSS monitoring · search by hand');
 		expect(uses({ use_for: { feed: false, auto_search: false, hand_search: false } })).toBe('not used');
 	});
 
@@ -126,6 +126,23 @@ describe('a built-in site that asks for a user id', async () => {
 		pickSite(f, 'knaben');
 		expect(formBody(f)).not.toHaveProperty('site_user');
 		expect(builtInSites.filter((s) => s.user).map((s) => s.id)).toEqual(['iptorrents']);
+	});
+	it('signs in to TorrentDay with the browser cookie and its user agent only', async () => {
+		const { builtInSites, cookieSite } = await import('./api.ts');
+		expect(builtInSites.filter((s) => cookieSite(s.id)).map((s) => s.id)).toEqual(['torrentday', 'torrentleech']);
+		expect(cookieSite('nope')).toBe(false);
+		const f = emptyForm();
+		f.format = 'site';
+		pickSite(f, 'torrentday');
+		f.api_key = 'uid=1; pass=x';
+		f.site_agent = ' Mozilla/5.0 ';
+		const body = formBody(f);
+		expect(body).toMatchObject({ site: 'torrentday', url: 'https://www.torrentday.com', api_key: 'uid=1; pass=x', site_agent: 'Mozilla/5.0', protocol: 'torrent' });
+		expect(body).not.toHaveProperty('site_login');
+		expect(body).not.toHaveProperty('site_user');
+		expect(f).toMatchObject({ gap_ms: 3000, searches_per_window: 60, kinds: ['movie', 'tv', 'music'] });
+		pickSite(f, 'knaben');
+		expect(formBody(f)).not.toHaveProperty('site_agent');
 	});
 	it('offers YTS as a public movie source with its current API address', () => {
 		const f = emptyForm();

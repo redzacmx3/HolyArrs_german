@@ -13,7 +13,7 @@
 	import '../app.css';
 	// Retro and own themes may ask for Anton titles; the browser fetches the file only when a page uses it.
 	import '#lib/ui/anton.css';
-	import { onMount, tick, type Snippet } from 'svelte';
+	import { onMount, setContext, tick, type Snippet } from 'svelte';
 	import { navigating, page, updated } from '$app/state';
 	import { afterNavigate, beforeNavigate, goto, onNavigate, preloadCode } from '$app/navigation';
 	import { hideReconnecting, loaderReady, navEnded, navWatch, reconnectWatch, showReconnecting } from '#lib/core/loader.ts';
@@ -55,7 +55,8 @@
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { trackInputModality } from './(frame)/focus.ts';
-	import { pluginPages, type PluginPageEntry } from '#lib/ui/plugin-cards.ts';
+	import type { PluginPageEntry } from '#lib/ui/plugin-cards.ts';
+	import { forgetPluginPages, pagesNow, refreshPluginPages, SIDEBAR_ROWS, type SidebarRows } from '#lib/ui/plugin-pages.svelte.ts';
 	import { focusField, pluginScope, rememberReturn, searchField } from '#lib/core/search-field.svelte.ts';
 	import AskHost from './(frame)/AskHost.svelte';
 	import { openedAtRoot, openingHere } from './(frame)/opening.ts';
@@ -136,7 +137,8 @@
 			unread: inbox.unread,
 			kid: session.kid,
 			settingsAttention,
-			playbackEnabled: playbackSources.servers.length > 0
+			playbackEnabled: playbackSources.servers.length > 0,
+			pages: pagesNow.list
 		})
 	);
 	const path = $derived(appPath(page.url.pathname));
@@ -366,15 +368,26 @@
 	});
 	const unseenAlerts = $derived(bellBadge(openFixes, toasts.unseen()));
 	const hasFailAlert = $derived(bellUrgent(openFixes, toasts.past.some((p) => p.fresh && p.tone === 'fail')));
-	// Plugin pages the owner opened to this person. The owner reaches every page from its plugin's card.
-	let sharedPages = $state<PluginPageEntry[]>([]);
+	// Plugin pages: the pinned ones sit in the sidebar. Read at sign-in, when this window comes back and every
+	// minute, so a pin goes with a stopped plugin and comes back with it. The Add-ons page reads them after each change.
+	// Keyed on the person: signing in over a no-login network visit swaps people without a sign-out.
+	const pagesFor = $derived(session.s.state === 'signed_in' ? `${session.s.via}:${session.s.id}:${session.s.role}` : '');
 	$effect(() => {
-		if (session.s.state !== 'signed_in' || session.s.role === 'owner') {
-			sharedPages = [];
-			return;
-		}
-		void pluginPages().then((p) => (sharedPages = p));
+		forgetPluginPages();
+		if (!pagesFor) return;
+		const read = () => void refreshPluginPages();
+		read();
+		const t = setInterval(read, 60_000);
+		window.addEventListener('focus', read);
+		return () => {
+			clearInterval(t);
+			window.removeEventListener('focus', read);
+		};
 	});
+	// Plugin pages the owner opened to this person. The owner reaches every page from its plugin's card.
+	// Pinned pages are left out: a spot is named by a row of the app's own.
+	setContext<SidebarRows>(SIDEBAR_ROWS, () => sections.filter((s) => !s.id.startsWith('plugin-')).map((s) => ({ id: s.id, label: s.label, items: s.items.filter((i) => !i.href.startsWith('/add-ons/')) })));
+	const sharedPages = $derived(session.s.state === 'signed_in' && session.s.role !== 'owner' ? pagesNow.list : []);
 	const pageHref = (p: PluginPageEntry) => to(`/add-ons/${encodeURIComponent(p.plugin)}/${encodeURIComponent(p.id)}`);
 	// The last three themes used here, the one in use first when it is not among them.
 	const recentMenu = $derived.by<MenuItem[]>(() => {
@@ -387,7 +400,7 @@
 	});
 	const accountItems = $derived<MenuItem[]>([
 		{ label: t('frame.layout.account'), icon: 'user', href: to('/account') },
-		...(sharedPages.length ? [{ kind: 'separator' } as MenuItem, { kind: 'heading', label: t('frame.layout.pluginPages') } as MenuItem, ...sharedPages.map((p): MenuItem => ({ label: p.title, icon: 'grid', href: pageHref(p) }))] : []),
+		...(sharedPages.some((p) => !p.pinned) ? [{ kind: 'separator' } as MenuItem, { kind: 'heading', label: t('frame.layout.pluginPages') } as MenuItem, ...sharedPages.filter((p) => !p.pinned).map((p): MenuItem => ({ label: p.title, icon: 'grid', href: pageHref(p) }))] : []),
 		// Support sits on the Status page, so only accounts that can open Status see it.
 		...(pageAllowed('/health') ? [{ label: t('frame.layout.support'), icon: 'heart' as const, href: to('/health?tab=support') }] : []),
 		{ kind: 'separator' },
@@ -662,7 +675,7 @@
 			<div class="more-sec">
 				<h3>{t('frame.layout.you')}</h3>
 				<ul><li><SidebarItem href={to('/account')} label={t('frame.layout.accountName', { name: session.s.name })} icon="user" current={path === '/account'} onclick={() => (moreOpen = false)} /></li>{#if pageAllowed('/health')}<li><SidebarItem href={to('/health?tab=support')} label={t('frame.layout.support')} icon="heart" current={false} onclick={() => (moreOpen = false)} /></li>{/if}</ul>
-				{#if sharedPages.length}<h3>{t('frame.layout.pluginPages')}</h3><ul data-testid="shared-plugin-pages">{#each sharedPages as p (p.plugin + p.id)}<li><SidebarItem href={pageHref(p)} label={p.title} icon="grid" current={path === `/add-ons/${p.plugin}/${p.id}`} onclick={() => (moreOpen = false)} /></li>{/each}</ul>{/if}
+				{#if sharedPages.some((p) => !p.pinned)}<h3>{t('frame.layout.pluginPages')}</h3><ul data-testid="shared-plugin-pages">{#each sharedPages.filter((p) => !p.pinned) as p (p.plugin + p.id)}<li><SidebarItem href={pageHref(p)} label={p.title} icon="grid" current={path === `/add-ons/${p.plugin}/${p.id}`} onclick={() => (moreOpen = false)} /></li>{/each}</ul>{/if}
 				<div class="more-theme"><SegmentedControl label={t('frame.layout.appearance')} options={themeOptions} bind:value={themeChoice} onchange={(v) => setTheme(v)} /></div>
 				<Button icon="user" full onclick={() => { moreOpen = false; void switchAccount(); }}>{t('frame.layout.switch')}</Button>
 				<Button variant="destructive" icon="signout" full onclick={() => { moreOpen = false; void signOut(); }}>{t('frame.layout.signOut')}</Button>
@@ -707,7 +720,7 @@
 	   restyle the whole page twice (about 28ms each on Settings) as the bell and the picture changed class. */
 	:global(.ui-sidebar.collapsed .foot) { flex-direction: column; align-items: stretch; }
 	.alerts-bell.only { align-self: flex-start; margin-inline-start: calc((var(--sidebar-collapsed) - 20px - 34px) / 2); }
-	.alerts-bell { position: relative; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); }
+	.alerts-bell { position: relative; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--r-btn); color: var(--text-muted); }
 	.alerts-bell:hover, .alerts-bell[aria-expanded='true'] { color: var(--text); background: var(--surface-2); }
 	.alerts-bell:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 	.alerts-count { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: calc(8px * var(--radius-scale, 1)); display: grid; place-items: center; font: 700 10px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--bg); background: var(--text-muted); box-shadow: 0 0 0 2px var(--sidebar-solid, var(--bg)); }

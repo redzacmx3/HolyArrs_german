@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { subsPort } from '../fakes/index.mjs';
-import { moviesDir, noSidewaysScroll, owner, signIn, libraryTool, openSeasonNamed, episodeAction, openAdvanced, openLibraryTab, openSubtitles } from '../helpers/helpers.ts';
+import { moviesDir, noSidewaysScroll, owner, signIn, libraryTool, openSeasonNamed, episodeAction, openAdvanced, openLibraryTab, openOwnTab, openSubtitles } from '../helpers/helpers.ts';
 import { axe as scan } from '../helpers/axe.ts';
 
 // Subtitles (4.16): the owner sets English and Spanish as the default
@@ -103,6 +103,48 @@ test('Settings > Subtitles: English and Spanish become the default languages; th
 	await expect(page.getByText('Subtitle settings saved')).toBeVisible();
 	await axe(page, 'settings subtitles');
 });
+
+for (const locale of ['en', 'de']) {
+	test(`Saved and new subtitle pickers show their selections in ${locale}`, async ({ page }) => {
+		await signIn(page, owner());
+		if (locale === 'de') {
+			// A small named pack keeps the test independent of downloaded translations.
+			const words = {
+				'subtitles.wants.add': 'Sprache hinzufügen',
+				'subtitles.wants.language': 'Sprache',
+				'subtitles.wants.hi': 'Untertitelart',
+				'subtitles.wants.forced': 'Nur fremdsprachige Stellen',
+				'subtitles.hi.normal': 'Zuerst normale (für Hörgeschädigte, wenn es nur die gibt)',
+				'subtitles.hi.either': 'Egal'
+			};
+			await page.route('**/api/v1/languages/de/pack', (route) => route.fulfill({ json: { keys: Object.keys(words), values: Object.values(words) } }));
+			await page.route('**/api/v1/my/profile', (route) => route.fulfill({ json: { language: 'de', display_name: '' } }));
+		}
+		const languages = page.waitForResponse('**/api/v1/subtitles/languages');
+		await page.goto('/settings/subtitles');
+		expect((await languages).status()).toBe(200);
+		await expect(page.locator('#def-lang-0')).toHaveValue('en');
+		await expect(page.locator('#def-hi-0')).toHaveValue('normal');
+		await page.getByRole('button', { name: locale === 'de' ? 'Sprache hinzufügen' : 'Add a language' }).click();
+		for (const [i, code, name] of [[0, 'de', locale === 'de' ? 'Deutsch' : 'German'], [2, 'it', locale === 'de' ? 'Italienisch' : 'Italian']] as const) {
+			const language = page.locator(`#def-lang-${i}`);
+			const type = page.locator(`#def-hi-${i}`);
+			// The label sits above its picker, never beside or over it.
+			for (const id of [`def-lang-${i}`, `def-hi-${i}`]) {
+				const label = (await page.locator(`label[for="${id}"]`).boundingBox())!;
+				expect(label.y + label.height).toBeLessThanOrEqual((await page.locator(`#${id}`).boundingBox())!.y + 1);
+			}
+			// selectOption also works on a picker squeezed down to its arrow.
+			for (const picker of [language, type]) {
+				expect(await picker.evaluate((el) => el.clientWidth)).toBeGreaterThan(120);
+			}
+			await language.selectOption(code);
+			await expect(language.locator('option:checked')).toHaveText(name);
+			await type.selectOption('either');
+			await expect(type.locator('option:checked')).toHaveText(locale === 'de' ? 'Egal' : 'No preference');
+		}
+	});
+}
 
 test('Subtitle sites: the lab site is added and tested; a site that needs your account waits for its key; pause and remove', async () => {
 	await page.getByRole('button', { name: 'Add a Subtitle site' }).click();
@@ -254,9 +296,9 @@ test('Movie page: its own languages, every result with score and reasons, Choose
 
 	// History lists the subtitle Events.
 	await page.reload();
-	await openLibraryTab(page);
-	// The title's history sits beside its files on the Library tab.
-	const hist = page.getByTestId('lib-pane').locator('aside', { has: page.getByRole('heading', { name: 'History' }) });
+	await openOwnTab(page, 'History');
+	// The title's history has its own tab.
+	const hist = page.getByTestId('title-history');
 	await expect(hist).toContainText('Subtitles');
 	// Its rows are short; the full History page says what happened.
 	await hist.getByText('Subtitles', { exact: false }).first().click();
@@ -358,6 +400,49 @@ test('Show page: one episode gets its own subtitle languages in its sheet', asyn
 	await axe(page, 'episode subtitles', '[data-testid="episode-subtitles"]');
 	await sheet.getByTestId('subtitle-search').click();
 	await expect(page.getByText('Searching for subtitles')).toBeVisible();
+	await page.keyboard.press('Escape');
+});
+
+test('An episode loads only its own subtitles, and Clean all still asks about the whole show', async () => {
+	const asked: string[] = [];
+	const cleans: string[] = [];
+	const found = (id: number, name: string) => ({ ID: id, language: 'en', forced: false, hearing_impaired: false, place: 'beside', origin: 'found', state: 'present', relative_path: name, score_parts: [], tries: 0, sync: {} });
+	// The lab show has one episode file, so a second one is added to the whole show's answer.
+	await page.route(/\/api\/v1\/titles\/\d+\/subtitles(\?|$)/, async (route) => {
+		const url = new URL(route.request().url());
+		asked.push(url.search);
+		const res = await route.fetch();
+		const body = await res.json();
+		const own = body.files[0];
+		own.subtitles = [...own.subtitles, found(900001, 'S01E01.en.srt')];
+		if (!url.searchParams.has('item_id')) body.files.push({ ...own, file_id: 900000, item_id: 900000, subtitles: [found(900002, 'S01E02.en.srt')] });
+		await route.fulfill({ response: res, json: body });
+	});
+	await page.route(/\/subtitles\/clean(\?|$)/, (route) => {
+		cleans.push(new URL(route.request().url()).search);
+		return route.fulfill({ json: { changed: 0 } });
+	});
+	await page.goto('/library');
+	await page.getByRole('link', { name: /Fennel Clock/ }).first().click();
+	await openLibraryTab(page);
+	await openSeasonNamed(page, 'Season 1');
+	await page.waitForLoadState('networkidle');
+	asked.length = 0;
+	await episodeAction(page, 'S01E01', 'History');
+	await page.getByTestId('episode-subtitles-row').getByRole('button', { name: 'Subtitle options' }).click();
+	await page.getByRole('menuitem', { name: 'Choose languages…' }).click();
+	const sheet = page.getByTestId('episode-subtitles');
+	await expect(sheet.getByTestId('subtitle-file')).toHaveCount(1);
+	expect(asked.length).toBeGreaterThan(0);
+	expect(asked.every((q) => /^\?item_id=\d+$/.test(q)), asked.join(' ')).toBe(true);
+	await sheet.getByTestId('subtitle-clean-all').click();
+	const ask = page.getByRole('dialog').filter({ hasText: 'Subtitles saved by another app' });
+	await expect(ask).toContainText('another app: 2.');
+	expect(asked.at(-1)).toBe('');
+	expect(cleans).toEqual([]);
+	await ask.getByRole('button', { name: 'Clean all' }).click();
+	await expect.poll(() => cleans).toEqual(['?found=true']);
+	await page.unrouteAll({ behavior: 'wait' });
 	await page.keyboard.press('Escape');
 });
 

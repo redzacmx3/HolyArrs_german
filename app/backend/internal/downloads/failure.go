@@ -101,7 +101,7 @@ func (m *Manager) Discard(ctx context.Context, downloadID int64) error {
 	if err := database.Get(ctx, m.Store.Read(), "downloaders", d.DownloaderID, &dr); err != nil {
 		return err
 	}
-	if ok, err := mediafiles.ImportRefused(ctx, m.Store.Read(), d.ID); err != nil || !ok {
+	if ok, err := mediafiles.ImportRefused(ctx, m.Store.Read(), d.ID, d.SlotIDs); err != nil || !ok {
 		return err
 	}
 	if dr.Protocol == "torrent" {
@@ -264,6 +264,16 @@ func (m *Manager) RemoveSaid(ctx context.Context, downloadID int64, c RemoveChoi
 				continue
 			}
 			if !active.Valid || active.Int64 != d.ID {
+				continue
+			}
+			// Clearing a failed download lets go of a Slot that has left it behind for
+			// another Release, unless the person picks the next one (Block it only).
+			if cur == "failed" && state != string(mediafiles.SlotDownloading) && state != string(mediafiles.SlotStalled) && state != string(mediafiles.SlotImporting) && state != string(mediafiles.SlotNeedsADecision) {
+				if search || !c.TurnDown {
+					if err := mediafiles.ClearSlotDownloadTx(tx, sid); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			if state == string(mediafiles.SlotNeedsADecision) {

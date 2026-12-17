@@ -306,7 +306,7 @@ func TestSiteSourceAdd(t *testing.T) {
 		Sites []Site `json:"sites"`
 	}
 	_ = json.Unmarshal(do(t, "GET", srv.URL+"/api/v1/sources/sites", "", 200), &sites)
-	if len(sites.Sites) != 19 {
+	if len(sites.Sites) != 21 {
 		t.Fatalf("sites %+v", sites)
 	}
 	var x SourceView
@@ -399,7 +399,7 @@ func TestKnabenFeedCategories(t *testing.T) {
 	}
 	knaben := cards.Builtin()["knaben"]
 	for _, c := range cases {
-		b, _, err := cardRequest(knaben, "https://api.knaben.org", c.q)
+		b, _, err := cardRequest(knaben, "https://api.knaben.org", c.q, "")
 		var body struct {
 			Categories []int `json:"categories"`
 		}

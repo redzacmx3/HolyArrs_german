@@ -416,11 +416,7 @@ func (s *Searcher) HandleSeason(ctx context.Context, r *jobs.Run) error {
 	answered, note := got.answered, got.note
 	if reason, data, ok, failed := noAnswer(got.failures, answered, got.skipped); ok {
 		rest(reason)
-		s.addEvent(ctx, by, &jobID, ti.ID, targets[0], EventSearchFailed, reason, noted(data, note))
-		if !failed {
-			return nil
-		}
-		return errors.New(reason)
+		return s.endNoAnswer(ctx, r, by, ti.ID, targets[0], reason, noted(data, note), got.skipped, failed, hand || show)
 	}
 	foundBy := "auto_search"
 	if hand {
@@ -451,7 +447,7 @@ func (s *Searcher) HandleSeason(ctx context.Context, r *jobs.Run) error {
 		r.SetResult(result)
 		return nil
 	}
-	chosen, held, took := s.settlePicks(ctx, by, &jobID, set.ti.ID, set.labels(), all, vs, ids, picks, "Season search", note)
+	chosen, held, took, picks := s.settlePicks(ctx, by, &jobID, set.ti.ID, set.labels(), all, vs, ids, picks, "Season search", note)
 	if chosen > 0 {
 		for _, pk := range picks {
 			if took[pk.slots[0]] && !pk.held {
@@ -470,7 +466,8 @@ func (s *Searcher) HandleSeason(ctx context.Context, r *jobs.Run) error {
 	result["chosen"], result["held"] = chosen, held
 	var left []*epSlot
 	for _, e := range looking {
-		if set.target[e.sl.ID] && !took[e.sl.ID] {
+		// An episode another search took meanwhile is not searched on its own.
+		if set.target[e.sl.ID] && !took[e.sl.ID] && slices.Contains(pickStates, s.slotState(ctx, e.sl.ID)) {
 			left = append(left, e)
 		}
 	}

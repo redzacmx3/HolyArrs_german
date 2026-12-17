@@ -19,13 +19,13 @@
 	import { fileOK, fontState, LIMITS, mediaUrl, newBg, newLogo, newParts, putFile, type Custom } from './theme-custom.svelte.ts';
 	import LogoOptions from './options/logo/LogoOptions.svelte';
 	import LogoMarks from './options/logo/LogoMarks.svelte';
-	import { AUTO_KEYS, AUTO_PARENT, assetUrl, autoColour, BUILT_IN, checkTheme, contrast, formatColour, parseColour, SCHEMA, type Mode, type ThemeFile } from './theme-file.ts';
+	import { AUTO_KEYS, AUTO_PARENT, assetUrl, autoColour, BUILT_IN, checkTheme, contrast, formatColour, hasHat, hatOf, keepFiles, parseColour, SCHEMA, type Mode, type ThemeFile } from './theme-file.ts';
 	import { themeModes, FONTS } from './theme-apply.ts';
 	import { fishCount } from './particles-aquarium.ts';
 	import { rainLevel } from './particles-citynight.ts';
 	import { snowLevel } from './snow.ts';
 	import { activeTheme, dropOwnTheme, keepOwnTheme, pickKey, previewTheme, setThemePick, switchTheme, theme } from './theme.svelte.ts';
-	import { setOverride } from './theme-overrides.svelte.ts';
+	import { clearOverride, setOverride } from './theme-overrides.svelte.ts';
 
 	// Save keeps the changes on the theme itself (your own theme on the server, any other as this theme's own changes on this
 	// device, reset from the theme's menu). Save as new theme makes a separate copy. copy: start as a copy (Save makes a new theme).
@@ -74,7 +74,8 @@
 	let busy = $state(false);
 	let panel = $state<HTMLElement | null>(null);
 	const modes = $derived(themeModes(draft));
-	const logoVars = $derived(SCHEMA.palette.filter((k) => k.startsWith('logo-')).map((k) => `--${k}: ${draft[editMode]?.[k] ?? (BUILT_IN[0][editMode] as Record<string, string>)?.[k]}`).join(';'));
+	const hatVars = $derived.by(() => { const h = hatOf(draft, editMode); return h ? [`--logo-hat: url("${h.anim}")`, `--logo-hat-still: url("${h.still}")`] : []; });
+	const logoVars = $derived(SCHEMA.palette.filter((k) => k.startsWith('logo-')).map((k) => `--${k}: ${draft[editMode]?.[k] ?? (BUILT_IN[0][editMode] as Record<string, string>)?.[k]}`).concat(hatVars).join(';'));
 	// The small preview shows only the mode being edited; the page itself stays in the mode in use.
 	const shownDraft = $derived.by(() => {
 		const d = $state.snapshot(draft) as ThemeFile;
@@ -106,6 +107,7 @@
 		const c = structuredClone($state.snapshot(f)) as ThemeFile;
 		c.description ??= '';
 		if (!own) {
+			keepFiles(c);
 			const slug = c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28) || 'theme';
 			c.id = `${slug}-${Math.random().toString(36).slice(2, 8)}`;
 			c.name = `${c.name} 2`.slice(0, SCHEMA.nameMax);
@@ -276,7 +278,7 @@
 	const nudgeLogo = (dx: number, dy: number) => { if (lg) { lg.x = Math.max(-60, Math.min(120, lg.x + dx)); lg.y = Math.max(-60, Math.min(120, lg.y + dy)); } };
 	const decoVars = $derived(lg?.on && mediaUrl(lg.file) ? `--logo-deco: url("${mediaUrl(lg.file)}"); --logo-deco-size: ${lg.size}%; --logo-deco-x: ${lg.x}%; --logo-deco-y: ${lg.y}%; --logo-deco-rot: ${lg.rot}deg;` : '--logo-deco: none;');
 	// What the Logo decoration block works with.
-	const logoCtx = $derived({ lg, own: ownLogo, choice: logoChoice, choices: [{ value: 'none', label: t('accounts.theme.none') }, { value: 'santa-hat', label: t('accounts.theme.logoSantaHat') }, { value: '__own', label: t('accounts.theme.ed.yourOwn') }], setChoice: setLogoChoice, upload: logoUpload, reset: logoReset, drop: logoDrop, drag: logoDrag, key: logoKey, patch: (p: Partial<NonNullable<typeof lg>>) => { if (lg) Object.assign(lg, p); }, url: lg?.file ? mediaUrl(lg.file) : undefined, vars: `${logoVars};${decoVars}`, mode: editMode, mark: draft.effects.logo, title: t('accounts.theme.logoDecor') });
+	const logoCtx = $derived({ lg, own: ownLogo, choice: logoChoice, choices: [{ value: 'none', label: t('accounts.theme.none') }, ...(hasHat(draft) ? [{ value: 'santa-hat', label: t('accounts.theme.logoSantaHat') }] : []), { value: '__own', label: t('accounts.theme.ed.yourOwn') }], setChoice: setLogoChoice, upload: logoUpload, reset: logoReset, drop: logoDrop, drag: logoDrag, key: logoKey, patch: (p: Partial<NonNullable<typeof lg>>) => { if (lg) Object.assign(lg, p); }, url: lg?.file ? mediaUrl(lg.file) : undefined, vars: `${logoVars};${decoVars}`, mode: editMode, mark: draft.effects.logo, title: t('accounts.theme.logoDecor') });
 	function logoKey(e: KeyboardEvent) {
 		const d = e.shiftKey ? 10 : 2;
 		const m: Record<string, [number, number]> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
@@ -383,6 +385,8 @@
 			const r = await keepOwnTheme(c.theme, asNew ? 0 : mine);
 			// The server keeps no own media; this browser keeps it with the theme as its own changes.
 			if (c.theme.custom) { r.theme.custom = c.theme.custom; setOverride(asNew ? `mine:${r.id}` : (ovKeyGiven ?? pickKey(theme)), r.theme); }
+			// Saved without own pictures or fonts: older kept changes must not hide the saved theme.
+			else if (!asNew) clearOverride(ovKeyGiven ?? pickKey(theme));
 			if (live) {
 				previewTheme(null);
 				switchTheme({ id: r.theme.id, mine: r.id, file: r.theme });
@@ -594,8 +598,8 @@
 	.ft-ico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px dashed currentColor; opacity: .8; }
 	.ft-n { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--t-footnote); }
 	@media (hover: hover) { .ftile:not([aria-checked='true']):hover { color: var(--text); } }
-	.ftile[aria-checked='true'] { background: var(--seg-thumb, var(--surface-2)); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 2px var(--accent); }
-	.ftile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.ftile[aria-checked='true'] { background: var(--seg-thumb, var(--surface-2)); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 35%, transparent); }
+	.ftile:focus-visible { outline: 2px solid color-mix(in srgb, var(--text, #fff) 35%, transparent); outline-offset: 2px; }
 	.ownfonts { display: grid; gap: 4px; }
 	.ofont { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
 	.ofs { font-size: 18px; white-space: nowrap; }

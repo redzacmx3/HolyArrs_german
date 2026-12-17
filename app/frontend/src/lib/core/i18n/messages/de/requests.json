@@ -182,6 +182,8 @@
 	"requests.lists.trakt": "Trakt-Liste",
 	"requests.lists.traktHint": "user/list, user/watchlist oder der Link, zum Beispiel trakt.tv/users/ana/lists/favourites. Oder eine Rangliste: trending, popular, anticipated, boxoffice, watched-weekly.",
 	"requests.lists.mdblist": "MDBList-Liste",
+	"requests.lists.plugin": "Aus einem Plugin",
+	"requests.lists.pluginHint": "Eine Liste, die ein von dir installiertes Plugin liest. Wähle sie unten aus.",
 	"requests.lists.mdblistHint": "user/list oder der Link, zum Beispiel mdblist.com/lists/ana/favourites. Öffentliche Listen funktionieren ohne Schlüssel.",
 	"requests.lists.everyDay": "jeden Tag",
 	"requests.lists.everyDays": "alle {n} Tage",
@@ -231,6 +233,8 @@
 	"requests.cards.step.importing": "Wird zur Bibliothek hinzugefügt",
 	"requests.cards.step.waitingAdmin": "Wartet auf einen Admin",
 	"requests.cards.step.notOut": "Noch nicht erschienen",
+	"requests.cards.step.outOn": "Erscheint erst am {date}",
+	"requests.cards.step.failed": "Download fehlgeschlagen, neuer Versuch",
 	"requests.cards.step.notKept": "Wird nicht aktuell gehalten",
 	"requests.cards.step.nothingYet": "Noch nichts gefunden · zuletzt gesucht {ago}",
 	"requests.cards.step.notLooked": "Noch nicht gesucht",
@@ -261,6 +265,7 @@
 	"requests.add.cancel": "Abbrechen",
 	"requests.add.submit": "Zur Bibliothek hinzufügen",
 	"requests.add.laterHint": "Fügt es der Bibliothek hinzu, ohne herunterzuladen. Wähle Jetzt herunterladen, sobald Platz frei ist.",
+	"requests.add.upgradeHint": "Nur ein Release, das besser ist als die Kopie auf deinem Medienserver, wird heruntergeladen.",
 	"requests.add.later": "Für später hinzufügen",
 	"requests.add.submitChoose": "Hinzufügen und Release auswählen",
 	"requests.addArtist.albums": "Alben, die aktuell gehalten werden",
@@ -292,6 +297,7 @@
 	"requests.addShow.moreHint": "Etwa jede Folge in 4K neben HD, mit eigenen Auswahlregeln und eigenem Ordner.",
 	"requests.addShow.sameFolder": "Gleicher Ordner wie die Hauptkopie: Die Serie bekommt einen eigenen Ordner mit dem Namen „[{label}]“.",
 	"requests.addShow.noSearch": "Fehlende Folgen werden bei der nächsten Feed-Prüfung und jede Nacht gesucht. Hak Beim Hinzufügen suchen an, um jetzt zu starten.",
+	"requests.addShow.upgradeHint": "Nur Folgen unter deiner Qualität auf dem Medienserver werden berücksichtigt, und nur ein besseres Release wird heruntergeladen.",
 	"requests.ask.title": "{name} anfragen",
 	"requests.ask.titleBare": "Anfragen",
 	"requests.ask.bare": "Anfragen",
@@ -641,7 +647,5 @@
 	"requests.add.autoNone": "Gerade hat keine Speichergruppe einen Ordner mit Platz.",
 	"requests.lists.simkl": "Simkl-Liste",
 	"requests.lists.simklHint": "watching, plantowatch, hold, completed, dropped",
-	"requests.window.usualFolder": "Üblicher Ordner",
-	"requests.add.upgradeHint": "Nur ein Release, das besser ist als die Kopie auf deinem Medienserver, wird heruntergeladen.",
-	"requests.addShow.upgradeHint": "Nur Folgen unter deiner Qualität auf dem Medienserver werden berücksichtigt, und nur ein besseres Release wird heruntergeladen."
+	"requests.window.usualFolder": "Üblicher Ordner"
 }
