@@ -23,6 +23,8 @@ export interface StatusRow {
 	// Settings page that fixes the problem.
 	fix?: string;
 	check?: CheckAction;
+	// The folder of a no-hardlink warning, for "Copying is expected".
+	copies?: number;
 	// Job rows only: when it last ran, when it runs next and how the last run ended.
 	lastRun?: string;
 	nextRun?: string;
@@ -88,7 +90,7 @@ const checkFix: Record<string, string> = {
 	same_downloader: '/settings/downloaders',
 	pick_rules: '/settings/pick-rules',
 	people_check: '/settings/media-servers',
-	plugin_import_check: '/settings/plugins'
+	plugin_import_check: '/add-ons'
 };
 const checkName: Record<string, string> = {
 	get library_folder() { return t('health.check.folder'); },
@@ -224,10 +226,12 @@ export function buildRows(i: StatusInput): StatusRow[] {
 			name: checkTitle(c),
 			tone,
 			word: tone === 'ok' ? t('health.word.working') : tone === 'wait' ? t('health.state.warning') : t('health.word.broken'),
-			reason: c.kind === 'config_folder' && c.state !== 'ok' ? t('health.check.configSteps') : c.kind === 'save_folder' && c.state !== 'ok' ? t('health.check.saveFolderWhy', { app: c.subject }) : c.kind === 'no_downloader' && c.state !== 'ok' ? t(c.subject === 'usenet' ? 'health.check.noUsenetDl' : 'health.check.noTorrentDl') : c.kind === 'same_downloader' && c.state !== 'ok' ? sameDownloaderWhy(c) : c.kind === 'pick_rules' ? pickRulesWhy(c.message) : c.key === 'backups:key' && c.state === 'ok' && c.message ? keyKitNote(c.message) : c.message,
+			reason: c.kind === 'config_folder' && c.state !== 'ok' ? t('health.check.configSteps') : c.kind === 'save_folder' && c.state !== 'ok' ? t('health.check.saveFolderWhy', { app: c.subject }) : c.kind === 'no_downloader' && c.state !== 'ok' ? t(c.subject === 'usenet' ? 'health.check.noUsenetDl' : 'health.check.noTorrentDl') : c.kind === 'same_downloader' && c.state !== 'ok' ? sameDownloaderWhy(c) : c.kind === 'pick_rules' ? pickRulesWhy(c.message) : c.key === 'backups:key' && c.state === 'ok' && c.message ? keyKitNote(c.message) : serverWords(c.message),
 			at: c.checked_at || c.since,
 			fix: c.kind === 'pick_rules' ? `/settings/pick-rules/${c.key.split(':')[1]}?fix=advice` : checkFix[c.kind] || undefined,
-			check: { kind: 'checks' }
+			check: { kind: 'checks' },
+			// A folder check only warns for no hardlinks; its other problems are errors.
+			copies: c.kind === 'library_folder' && c.state === 'warning' ? (linkId(c.key) ?? undefined) : undefined
 		});
 	}
 	for (const l of i.lists ?? []) {
@@ -256,7 +260,7 @@ export function buildRows(i: StatusInput): StatusRow[] {
 		rows.push({
 			group: 'jobs',
 			key: `job:${s.kind}`,
-			name: s.label,
+			name: serverWords(s.label),
 			...jobTone(s, i.now),
 			at: s.last_job_ended || s.last_run,
 			lastRun: lastSeen(s).at,
@@ -329,7 +333,7 @@ export function pickRulesWhy(message: string): string {
 function checkTitle(c: Pick<HealthCheck, 'kind' | 'subject'>): string {
 	const n = checkName[c.kind];
 	if (c.kind === 'no_downloader') return c.subject === 'usenet' ? t('health.check.usenetDl') : t('health.check.torrentDl');
-	if (!c.subject || c.subject === n || c.kind === 'waiting_downloads' || c.kind === 'clear_waiting' || c.kind.startsWith('config_')) return n;
+	if (!c.subject || c.subject === n || (c.kind === 'backups' && c.subject === 'Backups') || c.kind === 'waiting_downloads' || c.kind === 'clear_waiting' || c.kind.startsWith('config_')) return n;
 	return c.kind === 'update' ? c.subject : `${n} ${c.subject}`;
 }
 

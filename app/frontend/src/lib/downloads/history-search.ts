@@ -96,6 +96,7 @@ export const searchSteps: { key: string; label: string; kinds: string[] }[] = [
 	{ key: 'deleted', get label() { return W('Deleted'); }, kinds: ['title_removed', 'episodes_removed', 'movie_file_removed', 'file_held', 'holding_cleaned'] },
 	{ key: 'declined', get label() { return W('Turned down'); }, kinds: ['ask_turned_down', 'release_turned_down', 'ai_ask_turned_down', 'subtitle_turned_down'] },
 	{ key: 'failed', get label() { return W('Failed'); }, kinds: (tabKinds('problems') ?? []).filter((k) => !decideKinds.includes(k)) },
+	{ key: 'stalled', get label() { return W('Stalled'); }, kinds: ['download_stalled'] },
 	{ key: 'asked', get label() { return W('Asked'); }, kinds: ['ask_made', 'ai_ask_made'] },
 	{ key: 'approved', get label() { return W('Approved'); }, kinds: ['ask_approved', 'ai_ask_approved'] },
 	{ key: 'added', get label() { return W('Added'); }, kinds: ['title_added', 'list_synced', 'version_changed', 'gate_opened'] },
@@ -166,7 +167,8 @@ export function toggleStep(steps: string[], key: string): string {
 	return (steps.includes(key) ? steps.filter((s) => s !== key) : [...steps, key]).join(',');
 }
 
-const day = (d: Date) => d.toISOString().slice(0, 10);
+/** A date as the viewer's calendar has it, the way the date inputs write it. */
+const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** A span back from now ('' is All time), or Custom (From and To). */
 export const whenSpans: { days: number; label: string }[] = [
@@ -257,10 +259,10 @@ export function rowStep(row: HistoryRow, fallback = ''): RowStep {
 	// A successful retry settles earlier download/import failures, which remain in the details.
 	const bad = row.events.find((e, i) => isProblem(e.Kind) && !fineCheck(e) &&
 		(imported < 0 || i < imported || !/^(download_(failed|vanished)|import_(failed|rejected)|file_hold_failed|free_space_low|needs_decision)$/.test(e.Kind)))?.Kind;
-	// Low space and a check's warning stay under the Filter's Failed but never take the fail tone.
+	// Low space and a check's warning stay under the Filter's Failed but read Warning, as on the Health page, never Failed (#1554).
 	// A paused subtitle site waits and comes back on its own.
 	if (bad === 'subtitle_site_paused' && row.steps.length === 0) return { label: W('Paused'), icon: 'alert', failed: false };
-	if (bad && row.steps.length === 0 && (bad === 'free_space_low' || (bad === 'health_broken' && row.head.Data?.state === 'warning'))) return { label: W('Failed'), icon: 'alert', failed: false };
+	if (bad && row.steps.length === 0 && (bad === 'free_space_low' || (bad === 'health_broken' && row.head.Data?.state === 'warning'))) return { label: say('downloads.hl.tag.warning'), icon: 'alert', failed: false };
 	if (bad || row.steps.some((s) => s.state === 'failed')) return { label: bad === 'needs_decision' ? W('Needs you') : W('Failed'), icon: bad === 'needs_decision' ? 'alert' : 'x', failed: true };
 	const pick = row.steps.length ? (kinds.includes('file_replaced') ? 'file_replaced' : kinds.find((k) => /^import_/.test(k)) ?? kinds.find((k) => /^download_(finished|seeding)$/.test(k)) ?? row.head.Kind) : row.head.Kind;
 	const hit = kindStep.find(([re]) => re.test(pick));
@@ -417,7 +419,7 @@ export function rowLinks(row: HistoryRow, titleHref?: string): GoLink[] {
 	}
 	if (titleHref) out.push({ key: 'title', get label() { return W('Title page'); }, href: titleHref });
 	// A copy that was replaced or deleted waits in Recently deleted, shown for its title.
-	const held = row.events.find((e) => e.Kind === 'file_replaced' || e.Kind === 'file_held');
+	const held = row.events.find((e) => (e.Kind === 'file_replaced' || e.Kind === 'file_held') && e.Data?.deleted !== true);
 	if (held) out.push({ key: 'deleted', get label() { return W('Recently deleted'); }, href: held.TitleID ? `/library/deleted?title=${held.TitleID}` : '/library/deleted' });
 	const dl = row.events.map((e) => e.DownloadID ?? (typeof e.Data?.download_id === 'number' ? e.Data.download_id : null)).find((v) => v != null);
 	// Only rows about a release or a download lead to Downloads; a sign-in does not.

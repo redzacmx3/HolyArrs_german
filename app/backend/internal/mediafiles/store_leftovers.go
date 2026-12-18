@@ -116,9 +116,14 @@ func SetFileQualityTx(ctx context.Context, tx *sql.Tx, fileID int64, q Quality) 
 // UnlinkFileTx turns a File back into a found note with the reason: the
 // Slots it filled are empty again. Nothing on disk changes.
 func UnlinkFileTx(ctx context.Context, tx *sql.Tx, fileID int64, reason string, now time.Time, by database.Actor) error {
+	return unlinkFileTx(ctx, tx, fileID, "file matched by hand elsewhere", reason, now, by)
+}
+
+// unlinkFileTx is UnlinkFileTx with the reason the freed Slots show.
+func unlinkFileTx(ctx context.Context, tx *sql.Tx, fileID int64, slotReason, reason string, now time.Time, by database.Actor) error {
 	at := database.FormatTime(now)
 	if _, err := tx.ExecContext(ctx, `UPDATE slots SET file_id = NULL, good_enough = 0, state = 'wanted', last_reason = ?, updated_at = ?, updated_by = ? WHERE file_id = ?`,
-		"file matched by hand elsewhere", at, actorJSON(by), fileID); err != nil {
+		slotReason, at, actorJSON(by), fileID); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE files SET slot_ids = '[]', origin = 'found', leftover_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?`, reason, at, actorJSON(by), fileID)
@@ -164,6 +169,10 @@ func UnlinkVersionFilesTx(ctx context.Context, tx *sql.Tx, versionID, keep int64
 	}
 	return nil
 }
+
+// ReasonNumberedOtherwise is the leftover reason of a file whose season is
+// numbered another way here than in its name: a rescan never links it.
+const ReasonNumberedOtherwise = "season_numbered_otherwise"
 
 // SetLeftoverReason stores why a found File fills no episode.
 func SetLeftoverReason(ctx context.Context, q database.Execer, fileID int64, reason string) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -16,9 +17,9 @@ import (
 // leavingLabelText is the label as Plex shows it.
 const leavingLabelText = "Leaving soon"
 
-// LeavingSoonLabels makes the Leaving soon label sit on exactly the titles
-// in want, on every switched-on Plex server. Only labels HolyArrs put on are
-// ever taken off; other labels on an item stay.
+// LeavingSoonLabels shows exactly the titles in want as leaving soon, on
+// every switched-on media server that can: a label in Plex, a collection in
+// Jellyfin and Emby. Only what HolyArrs put on is ever taken off.
 func (l *Linker) LeavingSoonLabels(ctx context.Context, want map[int64]bool) error {
 	l.labelling.Lock()
 	defer l.labelling.Unlock()
@@ -28,10 +29,17 @@ func (l *Linker) LeavingSoonLabels(ctx context.Context, want map[int64]bool) err
 	}
 	var errs []error
 	for _, m := range ms {
-		if m.Kind != "plex" || m.TokenSecretID == nil {
+		var show func(context.Context, domain.MediaServer, map[int64]bool) error
+		switch m.Kind {
+		case "plex":
+			show = l.leavingServer
+		case "jellyfin", "emby":
+			show = l.leavingCollection
+		}
+		if show == nil || m.TokenSecretID == nil {
 			continue
 		}
-		if err := l.leavingServer(ctx, m, want); err != nil {
+		if err := show(ctx, m, want); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -114,6 +122,10 @@ func (l *Linker) leavingServer(ctx context.Context, m domain.MediaServer, want m
 // dropPlexLabel takes the Leaving soon label off one item and sets the
 // rest again, so the other labels stay.
 func (l *Linker) dropPlexLabel(ctx context.Context, m domain.MediaServer, it plexItem, rest []string) error {
+	if unreadableLabel(rest) {
+		log.Printf("media servers: Plex item %s has a label with characters that cannot be read; its labels are left as they are", it.ratingKey)
+		return nil
+	}
 	q := url.Values{}
 	q.Set("type", it.typ)
 	q.Set("id", it.ratingKey)

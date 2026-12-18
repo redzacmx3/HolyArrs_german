@@ -36,6 +36,7 @@ func (h *FolderHandlers) Routes(m *http.ServeMux) {
 	m.HandleFunc("DELETE /api/v1/never-add/{id}", h.deleteNeverAdd)
 	m.HandleFunc("GET /api/v1/settings/release-gate", h.getGateDefaults)
 	m.HandleFunc("PUT /api/v1/settings/release-gate", h.putGateDefaults)
+	h.storageGroupRoutes(m)
 }
 
 // FolderView is a Library folder as the API shows it.
@@ -55,6 +56,12 @@ type FolderView struct {
 	NewTitleAudio     []string   `json:"new_title_audio"`
 	LookOnly          bool       `json:"look_only"`
 	Flat              bool       `json:"flat"`
+	// ProcessRecipe is what a plugin changes in each new file after import
+	// (held back).
+	ProcessRecipe mf.ProcessRecipe `json:"process_recipe"`
+	// StorageGroup names the turned-on storage group the folder is in, ""
+	// for none: the add boxes then offer to let the groups pick.
+	StorageGroup string `json:"storage_group"`
 }
 
 func nonNilTags(t []string) []string {
@@ -66,7 +73,7 @@ func nonNilTags(t []string) []string {
 
 func folderView(f mf.LibraryFolder) FolderView {
 	return FolderView{ID: f.ID, Path: f.Path, Kind: f.Kind, Label: f.Label, DefaultPickRules: f.DefaultPickRules, FreeSpace: f.FreeSpace,
-		Health: f.Health, HealthReason: f.HealthReason, HealthCheckedAt: f.HealthCheckedAt, CopiesExpected: f.CopiesExpected, NewTitleTags: nonNilTags(f.NewTitleTags), OnlyTaggedSources: f.OnlyTaggedSources, NewTitleAudio: nonNilTags(f.NewTitleAudio), LookOnly: f.LookOnly, Flat: f.Flat}
+		Health: f.Health, HealthReason: f.HealthReason, HealthCheckedAt: f.HealthCheckedAt, CopiesExpected: f.CopiesExpected, NewTitleTags: nonNilTags(f.NewTitleTags), OnlyTaggedSources: f.OnlyTaggedSources, NewTitleAudio: nonNilTags(f.NewTitleAudio), LookOnly: f.LookOnly, Flat: f.Flat, ProcessRecipe: f.Process}
 }
 
 // NeverAddView is a Never-add entry as the API shows it.
@@ -89,9 +96,27 @@ func (h *FolderHandlers) listFolders(w http.ResponseWriter, r *http.Request) {
 		webserver.Internal(w, "api", err)
 		return
 	}
+	gs, err := ListStorageGroups(r.Context(), h.Store.Read())
+	if err != nil {
+		webserver.Internal(w, "api", err)
+		return
+	}
+	inGroup := map[int64]string{}
+	if !storageGroupsOn(r.Context(), h.Store.Read()) {
+		gs = nil // turned off: no folder takes titles by a group
+	}
+	for _, g := range gs {
+		for _, id := range g.FolderIDs {
+			if g.Enabled {
+				inGroup[id] = g.Name
+			}
+		}
+	}
 	out := []FolderView{}
 	for _, f := range fs {
-		out = append(out, folderView(f))
+		v := folderView(f)
+		v.StorageGroup = inGroup[f.ID]
+		out = append(out, v)
 	}
 	webserver.WriteJSON(w, http.StatusOK, map[string]any{"library_folders": out})
 }
@@ -115,7 +140,7 @@ func (h *FolderHandlers) editFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var c FolderChange
-	if !webserver.Decode(w, r, &c, `send {"label": "...", "default_pick_rules_id": <id>, "copies_expected": true, "new_title_tags": ["anime"], "only_tagged_sources": true, "new_title_audio": ["it"], "look_only": true, "flat": true}`) {
+	if !webserver.Decode(w, r, &c, `send {"label": "...", "default_pick_rules_id": <id>, "copies_expected": true, "new_title_tags": ["anime"], "only_tagged_sources": true, "new_title_audio": ["it"], "look_only": true, "flat": true, "process_recipe": {"default_audio": "fr", "keep_audio": true}}`) {
 		return
 	}
 	lf, err := UpdateFolder(r.Context(), h.Store, id, c, h.Actor(r))

@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: import fail secara manual dari Pustaka.** Fail filem disemak dari segi tempoh, video dan audio sebelum diimport, serta banyak pembaikan. [Lihat perkara baharu](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: pembaikan keselamatan, sila kemas kini.** 1.4.3 menambah import sejarah Plex daripada Tautulli, penapis Explore mengikut negara dan TorrentLeech terbina dalam. [Lihat perkara baharu](https://holyarrs.com/whats-new/)
 
 > Setiap poster, treler dan skor dalam HolyArrs anda datang daripada pelayan yang saya jalankan dan bayar sendiri, supaya ia kekal percuma untuk semua orang. Jika HolyArrs menjadikan malam menonton filem anda sedikit lebih baik, seorang penaja membantu menghidupkan lampu untuk kita semua 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> ialah satu app dihoskan sendiri untuk siri, filem dan muzik anda.<br>Semak imbas seperti app penstriman, minta apa yang anda mahu, dan ia uruskan selebihnya.</p>
 
-<p align="center"><b>Kira-kira 16.1 MB untuk dimuat turun · kira-kira 95 MiB RAM ketika melahu pada pemasangan baharu · amd64, arm64, armv7</b><br><sub>Enam app yang digantikannya bersaiz 685.0 MB apabila digabungkan.</sub></p>
+<p align="center"><b>Kira-kira 16.1 MB untuk dimuat turun · kira-kira 93 MiB RAM ketika melahu pada pemasangan baharu · amd64, arm64, armv7</b><br><sub>Enam app yang digantikannya bersaiz 685.0 MB apabila digabungkan.</sub></p>
 
 <p align="center"><a href="#quick-start">Mula pantas</a> · <a href="#why">Mengapa</a> · <a href="#what-it-does">Fungsinya</a> · <a href="#moving">Berpindah dari app lain</a> · <a href="#manual">Manual</a> · <a href="#help">Bantuan</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-Buka `http://your-server:6262` dan buat akaun pemilik. Persediaan ringkas akan membimbing anda melalui folder, pemuat turun dan Sumber.
+Buka `http://your-server:6262` dan buat akaun pemilik. Persediaan ringkas akan membimbing anda melalui folder, pemuat turun dan Indexer.
 
 Tiada kunci API untuk dicari. Tiada kontena kedua. Setiap tetapan diterangkan dalam [manual](#manual) di bawah.
 
@@ -98,32 +98,26 @@ Saya mahukan satu app. Satu log masuk, satu port, satu tempat untuk menyemak.
 
 Jadi saya membinanya.
 
-| App | Muat turun (amd64) | RAM ketika melahu | Log masuk | Port web |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Enam app digabungkan** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| App | Muat turun (amd64) | RAM ketika melahu | Sedia dalam |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr dan Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>Kira-kira 43 kali lebih kecil. Muat turun registri termampat, imej linuxserver.io, amd64, diukur pada 2026-11-13. RAM ketika melahu diukur dengan 10,000 judul dan 55,000 filem dan episod. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>Kira-kira 43 kali lebih kecil, 8.5 kali kurang RAM, dan sedia dalam setengah saat. Saiz muat turun seperti dipaparkan di Docker Hub (imej linuxserver.io, amd64), diukur pada 2026-11-13. RAM dan permulaan diukur pada 2026-12-06 pada pemasangan baharu, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Minta sebuah judul, dan ia muncul dalam Pustaka anda
 
-Seseorang meminta sebuah judul. HolyArrs mencari dalam Sumber anda, memilih keluaran terbaik dengan Peraturan pilihan anda, menghantarnya kepada pemuat turun anda dan menyimpannya dalam Pustaka anda. Pelayan media anda diberitahu apabila ia sampai.
+Seseorang meminta sebuah judul. HolyArrs mencari dalam Indexer anda, memilih keluaran terbaik dengan Peraturan Kualiti anda, menghantarnya kepada pemuat turun anda dan menyimpannya dalam Pustaka anda. Pelayan media anda diberitahu apabila ia sampai.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Semak imbas seperti app penstriman. Minta apa sahaja. Ia mencarinya. Terus ke pemuat turun anda. Sari kata disimpan. Masuk ke Pustaka anda." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Semak imbas seperti app penstriman. Halakan tetikus pada sebuah judul dan treler dimainkan. |
-| 🙋 **Requests** | Satu siri penuh atau satu musim sahaja. Anda meluluskan, atau biarkan orang yang dipercayai memotong baris gilir. Senarai tontonan Plex dan Pulsarr boleh menjadi permintaan. |
-| 🎯 **Pick rules** | Anda tentukan keluaran mana yang menang: saiz, kualiti, bahasa. |
+| 🙋 **Requests** | Sebuah filem, satu siri penuh atau satu musim sahaja. Anda meluluskan, atau biarkan orang yang dipercayai memotong baris gilir. Senarai tontonan Plex dan Pulsarr boleh menjadi permintaan. |
+| 🎯 **Quality Rules** | Anda tentukan keluaran mana yang menang: saiz, kualiti, bahasa. |
 | 💬 **Sari kata** | Dalam bahasa yang anda pilih, dicari di laman sari kata dan disimpan bersama fail. |
 | 📅 **Calendar** | Apa yang akan disiarkan seterusnya untuk semua yang anda ikuti. |
 | 🔔 **Alerts** | Discord, e-mel, Telegram, ntfy, Gotify, Pushover atau webhook. |
@@ -154,27 +148,26 @@ Seseorang meminta sebuah judul. HolyArrs mencari dalam Sumber anda, memilih kelu
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="Pemuat turun: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Pelayan media: Plex, Jellyfin, Emby." /></picture>
 
 - **Pemuat turun:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Pelayan media:** Plex, Jellyfin, Emby
-- **Sumber:** mana-mana pengindeks Torznab atau Newznab, atau Prowlarr atau Jackett
-- **Mengimport persediaan anda dari:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Pelayan media:** Plex, Jellyfin, Emby, Silo (pratonton), Kodi, Navidrome/Subsonic
+- **Pengindeks:** laman torrent terbina dalam, mana-mana pengindeks Torznab atau Newznab, atau Prowlarr atau Jackett anda
 
 <a id="moving"></a>
 
 ## 🚚 Bawa persediaan lama anda bersama
 
-Buka **Settings > Import from other apps**, tambah alamat dan kunci API setiap app lama (atau zip sandaran), pilih apa yang hendak dibawa, kemudian pilih **Import**. Anda boleh membuat asal sesuatu import kemudian.
+Buka **Settings > Import from Old Apps**, tambah alamat dan kunci API setiap app lama (qBittorrent: atau nama pengguna dan kata laluan) (atau zip sandaran), pilih apa yang hendak dibawa, kemudian pilih **Import**. Anda boleh membuat asal sesuatu import kemudian.
 
 | Dari | Apa yang dibawa |
 |---|---|
-| Sonarr, Radarr, Lidarr | Folder Pustaka, judul, profil kualiti sebagai Peraturan pilihan, pengecualian, penamaan, pengindeks dan klien muat turun |
-| Prowlarr | Pengindeks sebagai Sumber |
-| Bazarr | Bahasa sari kata lalai |
+| Sonarr, Radarr, Lidarr | Folder Pustaka, judul, profil kualiti sebagai Peraturan Kualiti, pengecualian, penamaan, pengindeks dan klien muat turun |
+| Prowlarr | Pengindeks |
+| Bazarr | Bahasa sari kata lalai dan laman sari kata yang tidak memerlukan akaun |
 | Seerr, Overseerr | Orang dan permintaan mereka yang menunggu atau telah diluluskan |
 | qBittorrent, SABnzbd | Pemuat turun |
 
 HolyArrs hanya membaca app lama anda dan tidak mengubah apa-apa di dalamnya, jadi anda boleh menjalankan kedua-duanya bersebelahan sehingga anda mempercayainya.
 
-Kunci dan kata laluan tidak dibawa; anda taip semula atau import daripada fail. Format tersuai, teg dan sejarah tidak dibawa. Fail media tidak pernah dipindahkan. Langkah demi langkah: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+Kunci dan kata laluan tidak dibawa; anda taip semula atau import daripada fail. Format tersuai dibawa sebagai ciri Peraturan Kualiti yang memberinya skor; teg tidak dibawa. Sonarr dan Radarr membawa sejarah muat turun terkini. Fail media tidak pernah dipindahkan. Langkah demi langkah: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Apa yang belum boleh dilakukannya
 
@@ -287,7 +280,7 @@ Setiap satu ditulis sebagai `<outside>:<inside>`. Ubah bahagian kiri sahaja.
 | `-v /tv` | Pilihan. Satu folder Pustaka siri. |
 | `-v /music` | Pilihan. Satu folder Pustaka muzik. |
 | `-v /downloads` | Pilihan. Folder muat turun pemuat turun anda. |
-| `--read-only=true` | Pilihan. Hanya `/config` dan `/tmp` perlu boleh ditulis. |
+| `--read-only=true` | Pilihan. Tambah `--tmpfs /tmp`; hanya `/config` dan `/tmp` perlu boleh ditulis. |
 | `--user=1000:1000` | Pilihan. Mulakan sebagai pengguna tetap. `PUID` dan `PGID` kemudian diabaikan. |
 
 Lebih banyak pemboleh ubah (proksi songsang, asas URL, laluan simpan): [Pemboleh ubah persekitaran](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs tidak pernah menukar pemilik folder media atau muat turun anda. Berikan
 
 Buka `http://your-server:6262` dan buat akaun pemilik serta-merta. Tiada kata laluan lalai. Selagi anda belum membuatnya, sesiapa yang membuka HolyArrs dahulu akan menjadi pemilik.
 
-Persediaan yang dibuka seterusnya meminta folder anda, pemuat turun dan Sumber. Panduan: [First run](https://docs.HolyArrs.com/start/first-run/).
+Persediaan yang dibuka seterusnya meminta folder anda, pemuat turun dan Indexer. Panduan: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Jika versi baharu mengubah cara data disimpan, HolyArrs membuat sandaran dahulu. Untuk kembali kepadanya: `docker exec holyarrs /holyarrs restore --pre-update`, kemudian `docker restart holyarrs`. Jangan sekali-kali buang `/config` semasa kemas kini. Lihat [Kemas kini](https://docs.HolyArrs.com/run/updates/).
+Jika versi baharu mengubah cara data disimpan, HolyArrs membuat sandaran dahulu. Untuk kembali, ikut [Kembali ke versi lama](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). Jangan sekali-kali buang `/config` semasa kemas kini.
 
 ## Keselamatan
 
@@ -401,7 +394,7 @@ Lagi: [Penyelesaian masalah](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | Satu soalan | [Discord](https://discord.com/invite/mthsvesKpC) |
 | Satu idea atau undian | [r/HolyArrs](https://reddit.com/r/HolyArrs) dan [pelan hala tuju](https://holyarrs.com/roadmap/) |
-| Satu pepijat | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (pepijat dan pelan hala tuju sahaja) |
+| Satu pepijat | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (pepijat, pelan hala tuju dan pull request yang dirancang) |
 | Masalah keselamatan | [SECURITY](../SECURITY.md) |
 | Perkara lain | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Lagi: [Penyelesaian masalah](https://docs.HolyArrs.com/help/troubleshooting/).
 
 Baca [CONTRIBUTING](../CONTRIBUTING.md), kemudian [Architecture](../../docs/dev/architecture.md) dan [Setup](../../docs/dev/setup.md). Buka satu issue sebelum membuat perubahan besar.
 
-Pada pull request pertama anda, sebuah bot meminta anda menerima perjanjian lesen ringkas ([CLA.md](../CLA.md)). Satu klik, sekali sahaja.
+Pada pull request pertama anda, sebuah bot meminta anda menerima perjanjian lesen ringkas ([CLA.md](../CLA.md)). Anda membalas dengan satu ayat, sekali sahaja.
 
 ## Lesen
 

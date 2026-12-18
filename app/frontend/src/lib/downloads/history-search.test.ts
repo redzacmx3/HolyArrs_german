@@ -73,6 +73,14 @@ describe('search look rows', () => {
 		expect(rowStep(dl(ev('download_downloading'), ev('download_sent'))).label).toBe('Downloading');
 		const f = rowStep(dl(ev('download_failed'), ev('download_sent')));
 		expect(f).toEqual({ label: 'Failed', icon: 'x', failed: true });
+		// #1554: a warning (a newer release out, low space) reads Warning as on the Health page, never Failed; an error still fails.
+		const update = one(ev('health_broken', { Data: { check: 'update', state: 'warning', subject: 'HolyArrs 1.3.23', message: 'HolyArrs 1.3.27 is out (this is 1.3.23)' } }));
+		expect(rowStep(update)).toEqual({ label: 'Warning', icon: 'alert', failed: false });
+		expect(rowStep(one(ev('free_space_low', { Data: { reason: 'Only 900 MB are free on Movies' } })))).toEqual({ label: 'Warning', icon: 'alert', failed: false });
+		expect(rowStep(one(ev('health_broken', { Data: { state: 'error' } })))).toEqual({ label: 'Failed', icon: 'x', failed: true });
+		expect(rowStep(one(ev('health_broken')))).toEqual({ label: 'Failed', icon: 'x', failed: true });
+		// The list, the panel and the day's tally read the same word.
+		expect(filterVerb(update, { word: 'Warning', icon: 'alert', tone: 'wait' })).toEqual({ word: 'Warning', icon: 'alert', tone: 'wait' });
 		expect(isProblem('library_folder_gone')).toBe(true);
 		expect(isProblem('import_done')).toBe(false);
 	});
@@ -153,6 +161,16 @@ describe('search look rows', () => {
 		expect(rowStep(one(ev('library_folder_health', { Data: { health: 'gone' } }))).failed).toBe(true);
 	});
 
+	it('every step picked at once stays within what the server takes', () => {
+		expect(stepKinds(searchSteps.map((s) => s.key)).length).toBeLessThanOrEqual(128);
+	});
+
+	it('offers Stalled on its own, and names a stalled row by it', () => {
+		expect(stepKinds(['stalled'])).toEqual(['download_stalled']);
+		const row = groupDownloads([{ ID: 1, At: '2026-10-01T10:00:00Z', Kind: 'download_stalled', Data: {} } as unknown as EventRecord])[0];
+		expect(filterVerb(row, { word: 'Stalled', icon: 'waiting', tone: 'wait' }).word).toBe('Stalled');
+	});
+
 	it('gives a row with no title its own line, and the details the same step', () => {
 		const sign = one(ev('signed_in'));
 		expect(rowExtra(sign, rowStep(sign), undefined, 'Maya signed in')).toBe('Maya signed in');
@@ -167,7 +185,7 @@ describe('search look rows', () => {
 		expect(whoMatches(ai, 'holyarrs')).toBe(false);
 		expect(whoMatches(ai, 'people')).toBe(false);
 		expect(rowStep(one(ai)).label).toBe('Asked');
-		expect(rowStep(one(ev('ai_ask_approved'))).label).toBe('Approved');
+		expect(rowStep(one(ev('ai_ask_approved'))).label).toBe('Request approved');
 		expect(rowStep(one(ev('ai_ask_turned_down'))).label).toBe('Turned down');
 		const bad = one(ev('ai_action_failed', { Data: { error: 'not allowed for this key' } }));
 		expect(rowStep(bad).failed).toBe(true);

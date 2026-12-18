@@ -95,7 +95,9 @@ func (m *Manager) packPending(ctx context.Context, dr domain.Downloader, d domai
 	if err == nil {
 		return
 	}
-	_ = m.ControlEngine(ctx, dr, func(e Engine) error { return e.Remove(ctx, d.ExternalID, true) })
+	_ = m.ControlEngine(ctx, dr, func(e Engine) error {
+		return e.Remove(ctx, d.ExternalID, m.sharedKeep(ctx, e, dr, []string{d.ExternalID})[d.ExternalID] == "")
+	})
 	next := d
 	next.State = "failed"
 	reason := "the season pack's files could not be chosen: " + err.Error()
@@ -178,7 +180,7 @@ func (m *Manager) buildPack(ctx context.Context, d domain.Download, files []Torr
 		if mediafiles.IsPack(p) {
 			continue
 		}
-		found, why := mediafiles.MatchEpisodes(p, order, refs)
+		found, _, why := mediafiles.MatchRun(p, order, refs)
 		if why != "" || len(found) == 0 {
 			continue
 		}

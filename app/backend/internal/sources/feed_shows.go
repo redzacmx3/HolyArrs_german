@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -77,6 +78,7 @@ func (s *Searcher) feedShow(ctx context.Context, by domain.Actor, jobID *int64, 
 			}
 		}
 		heldNow := map[int64]int64{}
+		heldIndefinite := map[int64]bool{}
 		cands := copyTakes(group[0], fs)
 		for _, c := range group {
 			if !kept[c.sl.ID] {
@@ -85,6 +87,7 @@ func (s *Searcher) feedShow(ctx context.Context, by domain.Actor, jobID *int64, 
 			set.target[c.sl.ID] = true
 			if c.sl.State == mediafiles.SlotHeld && c.sl.HeldReleaseID != nil {
 				heldNow[c.sl.ID] = *c.sl.HeldReleaseID
+				heldIndefinite[c.sl.ID] = c.sl.NextTryAt == nil
 				dup := false
 				for _, f := range cands {
 					dup = dup || f.relID == *c.sl.HeldReleaseID
@@ -134,17 +137,53 @@ func (s *Searcher) feedShow(ctx context.Context, by domain.Actor, jobID *int64, 
 		for _, pk := range picks {
 			same := pk.held
 			for _, id := range pk.slots {
-				same = same && heldNow[id] == ids[pk.idx]
+				// The same Release in the same kind of hold (timed or policy) needs no new settlement.
+				same = same && heldNow[id] == ids[pk.idx] && heldIndefinite[id] == vs[pk.idx].PolicyHold
 			}
 			if !same {
 				keep = append(keep, pk)
 			}
 		}
+		if err := s.openSoon(ctx, by, group, keep); err != nil {
+			return chosen, held, stored, err
+		}
 		if beforeSettle != nil {
 			beforeSettle(first)
 		}
-		c1, h1, _ := s.settlePicks(ctx, by, jobID, set.ti.ID, set.labels(), cands, vs, ids, keep, "Feed check", group[0].note)
+		c1, h1, _, _ := s.settlePicks(ctx, by, jobID, set.ti.ID, set.labels(), cands, vs, ids, keep, "Feed check", group[0].note)
 		chosen, held = chosen+c1, held+h1
 	}
 	return chosen, held, stored, nil
+}
+
+// openSoon marks wanted the Slots not out yet that a pick fills: the feed
+// looks at episodes airing within the early-release grace, and a release
+// that passed the early check for one is taken as it is posted.
+func (s *Searcher) openSoon(ctx context.Context, by domain.Actor, group []slotCtx, picks []showPick) error {
+	notOut := map[int64]bool{}
+	for _, c := range group {
+		notOut[c.sl.ID] = c.sl.State == mediafiles.SlotNotOutYet
+	}
+	var open []int64
+	for _, pk := range picks {
+		for _, id := range pk.slots {
+			if notOut[id] {
+				open = append(open, id)
+			}
+		}
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	return s.Store.Write(ctx, func(tx *sql.Tx) error {
+		for _, id := range open {
+			if st, err := slotStateTx(tx, id); err != nil || st != mediafiles.SlotNotOutYet {
+				continue
+			}
+			if err := mediafiles.MoveSlotTx(tx, id, mediafiles.SlotWanted, "posted before it airs, within the early-release grace", by); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

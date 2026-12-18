@@ -152,7 +152,7 @@ func (s *Service) IsFollowing(ctx context.Context, userID, titleID int64) (bool,
 
 // Following lists what a person follows, by name.
 func (s *Service) Following(ctx context.Context, userID int64) ([]Followed, error) {
-	rows, err := s.Store.Read().QueryContext(ctx, followingSQL, userID)
+	rows, err := s.Store.Reader(ctx).QueryContext(ctx, followingSQL, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func (s *Service) Following(ctx context.Context, userID int64) ([]Followed, erro
 	rows.Close()
 	// Follows of titles not in the Library yet: shows and movies by TMDB id
 	// (skipping any whose title is now followed in the Library), then albums.
-	more, err := s.Store.Read().QueryContext(ctx, followingSQL2, userID, userID, userID)
+	more, err := s.Store.Reader(ctx).QueryContext(ctx, followingSQL2, userID, userID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -255,12 +255,12 @@ func (s *Service) SendAlbumNotices(ctx context.Context) (int, error) {
 			continue
 		}
 		told++
-		m := alerts.Message{Moment: alerts.MomentNewAlbums, Subject: text, Text: text + " is in the Library and ready to play."}
+		m := alerts.Message{Moment: alerts.MomentNewAlbums, Subject: text, Text: text + " is in the Library and ready to play.", TitleID: a.id}
 		if a.n > 1 {
 			m.Text = text + " are in the Library and ready to play."
 		}
 		for _, p := range people {
-			m.People = append(m.People, alerts.Person{Name: p.Name, Email: p.Email, DiscordID: p.DiscordID})
+			m.People = append(m.People, alerts.Person{Name: p.Name, Email: p.Email, DiscordID: p.DiscordID, PushoverKey: p.PushoverKey})
 		}
 		s.send(ctx, m)
 	}
@@ -285,7 +285,7 @@ func (s *Service) followers(ctx context.Context, titleID int64) ([]person, error
 	var out []person
 	for rows.Next() {
 		var p person
-		if err := rows.Scan(&p.ID, &p.Name, &p.Email, &p.DiscordID); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Email, &p.DiscordID, &p.PushoverKey); err != nil {
 			return nil, err
 		}
 		p.Name = strings.TrimSpace(p.Name)

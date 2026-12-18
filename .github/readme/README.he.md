@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: ייבוא קבצים ידני מהספרייה.** קובצי סרטים נבדקים לאורך, וידאו ושמע לפני הייבוא, ועוד הרבה תיקונים. [מה חדש](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: תיקוני אבטחה, נא לעדכן.** 1.4.3 הוסיפה ייבוא היסטוריית Plex מ-Tautulli, סינון לפי מדינה ב-Explore ו-TorrentLeech מובנה. [מה חדש](https://holyarrs.com/whats-new/)
 
 > כל פוסטר, טריילר וציון ב-HolyArrs שלך מגיעים משרת שאני מפעיל ומשלם עליו בעצמי, כדי שישאר חינמי לכולם. אם HolyArrs שיפר קצת את ערב הסרט שלך, תמיכה כספית שומרת על האור דלוק בשבילנו כולנו 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> היא אפליקציה אחת באחסון עצמי לסדרות, לסרטים ולמוזיקה שלך.<br>גלוש כמו באפליקציית סטרימינג, בקש מה שאתה רוצה, והיא מטפלת בשאר.</p>
 
-<p align="center"><b>כ-16.1 MB להורדה · כ-95 MiB של RAM במצב סרק בהתקנה חדשה · amd64, arm64, armv7</b><br><sub>שש האפליקציות שהיא מחליפה שוקלות יחד 685.0 MB להורדה.</sub></p>
+<p align="center"><b>כ-16.1 MB להורדה · כ-93 MiB של RAM במצב סרק בהתקנה חדשה · amd64, arm64, armv7</b><br><sub>שש האפליקציות שהיא מחליפה שוקלות יחד 685.0 MB להורדה.</sub></p>
 
 <p align="center"><a href="#quick-start">התחלה מהירה</a> · <a href="#why">למה</a> · <a href="#what-it-does">מה היא עושה</a> · <a href="#moving">ייבוא מאפליקציות אחרות</a> · <a href="#manual">המדריך</a> · <a href="#help">עזרה</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-פתח את `http://your-server:6262` וצור את חשבון הבעלים. הגדרה קצרה מובילה אותך דרך התיקיות, מוריד ומקור.
+פתח את `http://your-server:6262` וצור את חשבון הבעלים. הגדרה קצרה מובילה אותך דרך התיקיות, מוריד ואינדקסר.
 
 בלי מפתחות API לחפש. בלי קונטיינר שני. כל הגדרה מוסברת ב[מדריך](#manual) בהמשך.
 
@@ -98,32 +98,26 @@ docker compose up -d
 
 אז בניתי אותה.
 
-| אפליקציה | הורדה (amd64) | RAM במצב סרק | התחברויות | פורטים לאינטרנט |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **שש יחד** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| אפליקציה | הורדה (amd64) | RAM במצב סרק | מוכנה תוך |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr ו Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>קטנה פי 43 בערך. הורדה דחוסה מה-registry, אימג'ים של linuxserver.io, amd64, נמדד ב-2026-11-13. RAM במצב סרק נמדד עם 10,000 כותרים ו-55,000 סרטים ופרקים. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>קטנה פי 43 בערך, צורכת פי 8.5 פחות RAM ומוכנה תוך חצי שנייה. גודל ההורדה כפי שמוצג ב-Docker Hub (אימג'ים של linuxserver.io, amd64), נמדד ב-2026-11-13. RAM וזמן עלייה נמדדו ב-2026-12-06 בהתקנות חדשות, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 בקש כותר, והוא מופיע בספרייה שלך
 
-מישהו מבקש כותר. HolyArrs מחפש במקורות שלך, בוחר את גרסת ההפצה הטובה ביותר לפי כללי הבחירה שלך, שולח אותה למוריד שלך ומסדר אותה בספרייה. שרת המדיה שלך מקבל הודעה ברגע שהיא נוחתת.
+מישהו מבקש כותר. HolyArrs מחפש באינדקסרים שלך, בוחר את גרסת ההפצה הטובה ביותר לפי כללי האיכות שלך, שולח אותה למוריד שלך ומסדר אותה בספרייה. שרת המדיה שלך מקבל הודעה ברגע שהיא נוחתת.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="גלוש כמו באפליקציית סטרימינג. בקש כל דבר. הוא נמצא. ישר למוריד שלך. הכתוביות נשמרות. ישר לספרייה שלך." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** (גילוי) | גלוש כמו באפליקציית סטרימינג. רחף מעל כותר, והטריילר מתחיל לרוץ. |
-| 🙋 **Requests** (בקשות) | סדרה שלמה או עונה אחת. אתה מאשר, או נותן לאנשים שאתה סומך עליהם לדלג על התור. רשימות צפייה מ-Plex ומ-Pulsarr יכולות להפוך לבקשות. |
-| 🎯 **Pick rules** (כללי בחירה) | אתה מחליט איזו גרסת הפצה מנצחת: גודל, איכות, שפה. |
+| 🙋 **Requests** (בקשות) | סרט, סדרה שלמה או עונה אחת. אתה מאשר, או נותן לאנשים שאתה סומך עליהם לדלג על התור. רשימות צפייה מ-Plex ומ-Pulsarr יכולות להפוך לבקשות. |
+| 🎯 **Quality Rules** (כללי איכות) | אתה מחליט איזו גרסת הפצה מנצחת: גודל, איכות, שפה. |
 | 💬 **כתוביות** | בשפות שאתה בוחר, נמצאות באתרי כתוביות ונשמרות עם הקובץ. |
 | 📅 **Calendar** (לוח שנה) | מה משודר בקרוב, לכל מה שאתה עוקב אחריו. |
 | 🔔 **Alerts** | Discord, אימייל, Telegram, ntfy, Gotify, Pushover או webhook. |
@@ -154,27 +148,26 @@ docker compose up -d
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="מורידים: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. שרתי מדיה: Plex, Jellyfin, Emby." /></picture>
 
 - **מורידים:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **שרתי מדיה:** Plex, Jellyfin, Emby
-- **מקורות:** כל אינדקסר Torznab או Newznab, או Prowlarr או Jackett
-- **מייבאת את ההגדרות שלך מ:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **שרתי מדיה:** Plex, Jellyfin, Emby, Silo (גרסת תצוגה מקדימה), Kodi, Navidrome/Subsonic
+- **אינדקסרים:** אתרי טורנט מובנים, כל אינדקסר Torznab או Newznab, או ה-Prowlarr או ה-Jackett שלך
 
 <a id="moving"></a>
 
 ## 🚚 קח איתך את ההגדרות הישנות
 
-פתח את **Settings > Import from other apps** (הגדרות > ייבוא מאפליקציות אחרות), הוסף את הכתובת ומפתח ה-API של כל אפליקציה ישנה (או קובץ zip של גיבוי), בחר מה עובר, ואז בחר **Import**. אפשר לבטל ייבוא מאוחר יותר.
+פתח את **Settings > Import from Old Apps** (הגדרות > ייבוא מאפליקציות אחרות), הוסף את הכתובת ומפתח ה-API של כל אפליקציה ישנה (qBittorrent: או שם משתמש וסיסמה), או קובץ zip של גיבוי, בחר מה עובר, ואז בחר **Import**. אפשר לבטל ייבוא מאוחר יותר.
 
 | מאיפה | מה עובר |
 |---|---|
-| Sonarr, Radarr, Lidarr | תיקיות הספרייה, כותרים, פרופילי איכות ככללי בחירה, החרגות, מתן שמות, אינדקסרים ולקוחות הורדה |
-| Prowlarr | אינדקסרים כמקורות |
-| Bazarr | שפות ברירת המחדל של הכתוביות |
+| Sonarr, Radarr, Lidarr | תיקיות הספרייה, כותרים, פרופילי איכות ככללי איכות, החרגות, מתן שמות, אינדקסרים ולקוחות הורדה |
+| Prowlarr | אינדקסרים |
+| Bazarr | שפות ברירת המחדל של הכתוביות ואתרי כתוביות שלא דורשים חשבון |
 | Seerr, Overseerr | אנשים והבקשות שלהם שממתינות או אושרו |
 | qBittorrent, SABnzbd | מורידים |
 
 HolyArrs רק קורא את האפליקציות הישנות שלך ולא משנה בהן כלום, אז אפשר להריץ את שתיהן במקביל עד שתסמוך עליו.
 
-מפתחות וסיסמאות נשארים מאחור; אתה מקליד אותם מחדש או מייבא אותם מקובץ. פורמטים מותאמים, תגיות והיסטוריה לא עוברים. קבצי מדיה אף פעם לא זזים. צעד אחר צעד: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+מפתחות וסיסמאות נשארים מאחור; אתה מקליד אותם מחדש או מייבא אותם מקובץ. פורמטים מותאמים עוברים כמאפיינים של כללי האיכות שמנקדים אותם; תגיות לא. Sonarr ו-Radarr מביאים את היסטוריית ההורדות האחרונה. קבצי מדיה אף פעם לא זזים. צעד אחר צעד: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 מה היא עדיין לא עושה
 
@@ -287,7 +280,7 @@ docker run -d \
 | `-v /tv` | אופציונלי. תיקיית ספרייה לסדרות. |
 | `-v /music` | אופציונלי. תיקיית ספרייה למוזיקה. |
 | `-v /downloads` | אופציונלי. תיקיית ההורדות של המוריד שלך. |
-| `--read-only=true` | אופציונלי. רק `/config` ו-`/tmp` צריכים להיות ניתנים לכתיבה. |
+| `--read-only=true` | אופציונלי. הוסף `--tmpfs /tmp`; רק `/config` ו-`/tmp` צריכים להיות ניתנים לכתיבה. |
 | `--user=1000:1000` | אופציונלי. הפעלה כמשתמש קבוע. אז `PUID` ו-`PGID` מתעלמים. |
 
 עוד משתנים (reverse proxy, URL base, נתיב שמירה): [משתני סביבה](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs אף פעם לא משנה את הבעלים של תיקיות המדי�
 
 פתח את `http://your-server:6262` וצור את חשבון הבעלים מיד. אין סיסמת ברירת מחדל. עד שתיצור אותו, מי שפותח את HolyArrs ראשון הופך לבעלים.
 
-ההגדרה שנפתחת אחר כך שואלת על התיקיות שלך, מוריד ומקור. מדריך: [First run](https://docs.HolyArrs.com/start/first-run/).
+ההגדרה שנפתחת אחר כך שואלת על התיקיות שלך, מוריד ואינדקסר. מדריך: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-אם הגרסה החדשה משנה את דרך שמירת הנתונים, HolyArrs עושה קודם גיבוי. כדי לחזור אליו: `docker exec holyarrs /holyarrs restore --pre-update`, ואז `docker restart holyarrs`. לעולם אל תמחק את `/config` בזמן עדכון. ראה [Updates](https://docs.HolyArrs.com/run/updates/).
+אם הגרסה החדשה משנה את דרך שמירת הנתונים, HolyArrs עושה קודם גיבוי. כדי לחזור אחורה, עקוב אחרי [חזרה לגרסה הישנה יותר](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). לעולם אל תמחק את `/config` בזמן עדכון.
 
 ## אבטחה
 
@@ -401,7 +394,7 @@ docker compose up -d
 | --- | --- |
 | שאלה | [Discord](https://discord.com/invite/mthsvesKpC) |
 | רעיון או הצבעה | [r/HolyArrs](https://reddit.com/r/HolyArrs) וה[מפת דרכים](https://holyarrs.com/roadmap/) |
-| באג | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (רק באגים ומפת דרכים) |
+| באג | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (באגים, מפת דרכים ו-pull requests מתוכננים) |
 | בעיית אבטחה | [SECURITY](../SECURITY.md) |
 | כל דבר אחר | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ docker compose up -d
 
 קרא את [CONTRIBUTING](../CONTRIBUTING.md), ואז את [Architecture](../../docs/dev/architecture.md) ואת [Setup](../../docs/dev/setup.md). פתח issue לפני שינוי גדול.
 
-ב-pull request הראשון שלך בוט יבקש ממך לאשר הסכם רישיון קצר ([CLA.md](../CLA.md)). לחיצה אחת, פעם אחת.
+ב-pull request הראשון שלך בוט יבקש ממך לאשר הסכם רישיון קצר ([CLA.md](../CLA.md)). אתה משיב במשפט אחד, פעם אחת.
 
 ## רישיון
 

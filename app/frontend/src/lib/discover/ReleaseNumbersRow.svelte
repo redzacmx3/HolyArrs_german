@@ -4,8 +4,9 @@
 	// is set) or by TVmaze's, which follows TVDB. Files keep the order's
 	// numbers either way.
 	import { t } from '#lib/core/i18n/i18n.svelte.ts';
-	import Icon from '#lib/ui/Icon.svelte';
-	import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+	import { type MenuItem } from '#lib/ui/Menu.svelte';
+	import SettingRow from '#lib/ui/SettingRow.svelte';
+	import SettingPick from '#lib/ui/SettingPick.svelte';
 
 	let { value = '', grouped = false, busy = false, onpick }: { value?: string; grouped?: boolean; busy?: boolean; onpick: (v: string) => void } = $props();
 
@@ -14,7 +15,6 @@
 	const menu = $derived<MenuItem[]>((grouped ? ['', 'tmdb', 'tvmaze'] : ['', 'tvmaze']).map((v) => ({ label: words(v), checked: value === v, onselect: () => value !== v && onpick(v) })));
 </script>
 
-<div class="lib-row static" data-testid="release-numbers-row">
-	<span><b>{t('discover.titleLibrary.releaseNumbers')}</b><small class="wrap">{t('discover.titleLibrary.releaseNumbersHint')}</small></span>
-	<div class="lib-pick"><Menu label={t('discover.titleLibrary.releaseNumbers')} variant="button" items={menu} width={240}>{#snippet trigger()}<span>{busy ? t('discover.titleLibrary.saving') : words(value)}</span><Icon name="chevronDown" size={14} />{/snippet}</Menu></div>
-</div>
+<SettingRow label={t('discover.titleLibrary.releaseNumbers')} tip={t('discover.titleLibrary.releaseNumbersHint')} tipWrap testid="release-numbers-row">
+	<SettingPick label={t('discover.titleLibrary.releaseNumbers')} text={busy ? t('discover.titleLibrary.saving') : words(value)} items={menu} width={240} />
+</SettingRow>

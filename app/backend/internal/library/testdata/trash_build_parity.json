@@ -37,7 +37,8 @@
       "kind": "source",
       "value": "web_dl"
      }
-    ]
+    ],
+    "Renamed": false
    },
    "Points": 1700
   },
@@ -64,7 +65,8 @@
       "value": "[xh][ ._-]?265|\\bHEVC\\b",
       "required": true
      }
-    ]
+    ],
+    "Renamed": false
    },
    "Points": -500
   },
@@ -91,7 +93,8 @@
       "value": "en",
       "negate": true
      }
-    ]
+    ],
+    "Renamed": false
    },
    "Points": -10000
   },
@@ -117,7 +120,8 @@
       "kind": "group",
       "value": "^(BADGRP)$"
      }
-    ]
+    ],
+    "Renamed": false
    },
    "Points": -20000
   }

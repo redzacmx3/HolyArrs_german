@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: flyttu inn skrár handvirkt úr Safninu.** Lengd, mynd og hljóð kvikmyndaskráa eru athuguð fyrir innflutning, og margar lagfæringar. [Sjáðu hvað er nýtt](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: öryggislagfæringar, vinsamlegast uppfærðu.** 1.4.3 bætti við innflutningi á Plex-sögu úr Tautulli, landasíu í Explore og innbyggðu TorrentLeech. [Sjáðu hvað er nýtt](https://holyarrs.com/whats-new/)
 
 > Hvert veggspjald, hver stikla og hver einkunn í HolyArrs kemur frá server sem ég rek og borga sjálfur, svo að það haldist ókeypis fyrir alla. Ef HolyArrs gerði bíókvöldið aðeins betra heldur styrktaraðili ljósunum kveiktum fyrir okkur öll 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> er eitt forrit fyrir þættina þína, kvikmyndir og tónlist sem keyrir á þinni eigin vél.<br>Flettu eins og í streymisforriti, biddu um það sem þú vilt og forritið sér um restina.</p>
 
-<p align="center"><b>Um 16.1 MB niðurhal · um 95 MiB af minni í lausagangi á nýrri uppsetningu · amd64, arm64, armv7</b><br><sub>Forritin sex sem það leysir af hólmi eru samtals 685.0 MB í niðurhali.</sub></p>
+<p align="center"><b>Um 16.1 MB niðurhal · um 93 MiB af minni í lausagangi á nýrri uppsetningu · amd64, arm64, armv7</b><br><sub>Forritin sex sem það leysir af hólmi eru samtals 685.0 MB í niðurhali.</sub></p>
 
 <p align="center"><a href="#quick-start">Fljótleg byrjun</a> · <a href="#why">Af hverju</a> · <a href="#what-it-does">Hvað það gerir</a> · <a href="#moving">Flytja úr öðrum forritum</a> · <a href="#manual">Handbókin</a> · <a href="#help">Hjálp</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-Opnaðu `http://your-server:6262` og búðu til eigandareikninginn. Stutt uppsetning leiðir þig í gegnum möppur, niðurhalsforrit og uppsprettu.
+Opnaðu `http://your-server:6262` og búðu til eigandareikninginn. Stutt uppsetning leiðir þig í gegnum möppur, niðurhalsforrit og indexer.
 
 Engir API-lyklar til að leita að. Enginn annar container. Hver stilling er útskýrð í [handbókinni](#manual) hér neðar.
 
@@ -98,32 +98,26 @@ Venjulegur margmiðlunarþjónn keyrir sex forrit: Sonarr, Radarr, Lidarr, Bazar
 
 Þannig að ég bjó það til.
 
-| Forrit | Niðurhal (amd64) | Minni í lausagangi | Innskráningar | Vefport |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Öll sex saman** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| Forrit | Niðurhal (amd64) | Minni í lausagangi | Tilbúið á |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr og Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>Um 43 sinnum minna. Þjappað niðurhal úr registry, image frá linuxserver.io, amd64, mælt 2026-11-13. Minni í lausagangi mælt með 10,000 titlum og 55,000 kvikmyndum og þáttum. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>Um 43 sinnum minna, 8.5 sinnum minna minni og tilbúið á hálfri sekúndu. Stærð niðurhals samkvæmt Docker Hub (image frá linuxserver.io, amd64), mælt 2026-11-13. Minni og ræsing mæld 2026-12-06 á nýjum uppsetningum, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Biddu um titil og hann birtist í safninu þínu
 
-Einhver biður um titil. HolyArrs leitar í uppsprettunum þínum, velur bestu útgáfuna með valreglunum þínum (Pick rules), sendir hana í niðurhalsforritið þitt og kemur henni fyrir í safninu þínu. Margmiðlunarþjónninn þinn fréttir af því þegar hún er komin.
+Einhver biður um titil. HolyArrs leitar í indexerunum þínum, velur bestu útgáfuna með gæðareglunum þínum (Quality Rules), sendir hana í niðurhalsforritið þitt og kemur henni fyrir í safninu þínu. Margmiðlunarþjónninn þinn fréttir af því þegar hún er komin.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Flettu eins og í streymisforriti. Biddu um hvað sem er. Það finnur það. Beint í niðurhalsforritið þitt. Skjátextar varðveittir. Inn í safnið þitt." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Flettu eins og í streymisforriti. Færðu bendilinn yfir titil og stiklan spilast. |
-| 🙋 **Requests** | Heil þáttaröð eða bara ein. Þú samþykkir, eða leyfir fólki sem þú treystir að fara fram fyrir í röðinni. Áhorfslistar úr Plex og Pulsarr geta orðið að beiðnum. |
-| 🎯 **Pick rules** | Þú ákveður hvaða útgáfa vinnur: stærð, gæði, tungumál. |
+| 🙋 **Requests** | Kvikmynd, heil þáttaröð eða bara ein. Þú samþykkir, eða leyfir fólki sem þú treystir að fara fram fyrir í röðinni. Áhorfslistar úr Plex og Pulsarr geta orðið að beiðnum. |
+| 🎯 **Quality Rules** | Þú ákveður hvaða útgáfa vinnur: stærð, gæði, tungumál. |
 | 💬 **Skjátextar** | Á tungumálunum sem þú velur, sóttir af skjátextasíðum og geymdir með skránni. |
 | 📅 **Calendar** | Hvað er næst á dagskrá hjá öllu sem þú fylgir. |
 | 🔔 **Alerts** | Discord, tölvupóstur, Telegram, ntfy, Gotify, Pushover eða webhook. |
@@ -154,27 +148,26 @@ Einhver biður um titil. HolyArrs leitar í uppsprettunum þínum, velur bestu �
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="Niðurhalsforrit: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Margmiðlunarþjónar: Plex, Jellyfin, Emby." /></picture>
 
 - **Niðurhalsforrit:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Margmiðlunarþjónar:** Plex, Jellyfin, Emby
-- **Uppsprettur:** hvaða Torznab- eða Newznab-indexer sem er, eða Prowlarr eða Jackett
-- **Tekur uppsetninguna yfir frá:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Margmiðlunarþjónar:** Plex, Jellyfin, Emby, Silo (forútgáfa), Kodi, Navidrome/Subsonic
+- **Indexers:** innbyggðar torrent-síður, hvaða Torznab- eða Newznab-indexer sem er, eða þinn Prowlarr eða Jackett
 
 <a id="moving"></a>
 
 ## 🚚 Taktu gömlu uppsetninguna með þér
 
-Opnaðu **Settings > Import from other apps**, bættu við vistfangi og API-lykli hvers gamals forrits (eða afritunar-zip), veldu hvað flyst yfir og veldu svo **Import**. Þú getur afturkallað innflutning síðar.
+Opnaðu **Settings > Import from Old Apps**, bættu við vistfangi og API-lykli hvers gamals forrits (qBittorrent: eða notandanafni og lykilorði), eða afritunar-zip, veldu hvað flyst yfir og veldu svo **Import**. Þú getur afturkallað innflutning síðar.
 
 | Frá | Hvað flyst yfir |
 |---|---|
-| Sonarr, Radarr, Lidarr | Safnmöppur, titlar, gæðasnið sem valreglur, útilokanir, nafngiftir, indexers og niðurhalsforrit |
-| Prowlarr | Indexers sem uppsprettur |
-| Bazarr | Sjálfgefin tungumál skjátexta |
+| Sonarr, Radarr, Lidarr | Safnmöppur, titlar, gæðasnið sem gæðareglur, útilokanir, nafngiftir, indexers og niðurhalsforrit |
+| Prowlarr | Indexers |
+| Bazarr | Sjálfgefin tungumál skjátexta og skjátextasíður sem þurfa engan reikning |
 | Seerr, Overseerr | Fólk og beiðnir þeirra sem bíða eða hafa verið samþykktar |
 | qBittorrent, SABnzbd | Niðurhalsforrit |
 
 HolyArrs les aðeins gömlu forritin þín og breytir engu í þeim, svo þú getur keyrt bæði hlið við hlið þar til þú treystir því.
 
-Lyklar og lykilorð verða eftir; þú slærð þau inn aftur eða flytur þau inn úr skrá. Sérsniðin snið, tög og saga flytjast ekki yfir. Miðlunarskrár eru aldrei fluttar. Skref fyrir skref: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+Lyklar og lykilorð verða eftir; þú slærð þau inn aftur eða flytur þau inn úr skrá. Sérsniðin snið flytjast yfir sem eiginleikar gæðareglnanna sem gefa þeim stig; tög ekki. Sonarr og Radarr koma með nýlega niðurhalssögu. Miðlunarskrár eru aldrei fluttar. Skref fyrir skref: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Það sem það gerir ekki enn
 
@@ -287,7 +280,7 @@ Hver þeirra er skrifuð `<outside>:<inside>`. Breyttu aðeins vinstri hliðinni
 | `-v /tv` | Valfrjálst. Safnmappa fyrir þætti. |
 | `-v /music` | Valfrjálst. Safnmappa fyrir tónlist. |
 | `-v /downloads` | Valfrjálst. Niðurhalsmappa niðurhalsforritsins þíns. |
-| `--read-only=true` | Valfrjálst. Aðeins `/config` og `/tmp` þurfa að vera skrifanleg. |
+| `--read-only=true` | Valfrjálst. Bættu við `--tmpfs /tmp`; aðeins `/config` og `/tmp` þurfa að vera skrifanleg. |
 | `--user=1000:1000` | Valfrjálst. Ræsa sem fastur notandi. `PUID` og `PGID` er þá hunsað. |
 
 Fleiri breytur (reverse proxy, URL-grunnur, vistunarslóð): [Umhverfisbreytur](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs breytir aldrei eiganda miðlunar- eða niðurhalsmappanna þinna. Gefð
 
 Opnaðu `http://your-server:6262` og búðu strax til eigandareikninginn. Það er ekkert sjálfgefið lykilorð. Þar til þú býrð hann til verður sá eigandi sem opnar HolyArrs fyrst.
 
-Uppsetningin sem opnast næst spyr um möppurnar þínar, niðurhalsforrit og uppsprettu. Leiðbeiningar: [First run](https://docs.HolyArrs.com/start/first-run/).
+Uppsetningin sem opnast næst spyr um möppurnar þínar, niðurhalsforrit og indexer. Leiðbeiningar: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Ef nýja útgáfan breytir því hvernig gögn eru vistuð tekur HolyArrs backup fyrst. Til að fara aftur í það: `docker exec holyarrs /holyarrs restore --pre-update`, svo `docker restart holyarrs`. Fjarlægðu aldrei `/config` í uppfærslu. Sjá [Updates](https://docs.HolyArrs.com/run/updates/).
+Ef nýja útgáfan breytir því hvernig gögn eru vistuð tekur HolyArrs backup fyrst. Til að fara til baka skaltu fylgja [Fara aftur í eldri útgáfu](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). Fjarlægðu aldrei `/config` í uppfærslu.
 
 ## Öryggi
 
@@ -401,7 +394,7 @@ Meira: [Bilanaleit](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | Spurningu | [Discord](https://discord.com/invite/mthsvesKpC) |
 | Hugmynd eða atkvæði | [r/HolyArrs](https://reddit.com/r/HolyArrs) og [vegvísinn](https://holyarrs.com/roadmap/) |
-| Villu | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (aðeins villur og vegvísir) |
+| Villu | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (villur, vegvísir og fyrirhugaðar pull requests) |
 | Öryggisvandamál | [SECURITY](../SECURITY.md) |
 | Eitthvað annað | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Meira: [Bilanaleit](https://docs.HolyArrs.com/help/troubleshooting/).
 
 Lestu [CONTRIBUTING](../CONTRIBUTING.md), svo [Architecture](../../docs/dev/architecture.md) og [Setup](../../docs/dev/setup.md). Opnaðu issue áður en þú gerir stóra breytingu.
 
-Við fyrstu pull request biður bot þig um að samþykkja stutt leyfissamkomulag ([CLA.md](../CLA.md)). Einn smellur, einu sinni.
+Við fyrstu pull request biður bot þig um að samþykkja stutt leyfissamkomulag ([CLA.md](../CLA.md)). Þú svarar með einni setningu, einu sinni.
 
 ## Leyfi
 

@@ -37,7 +37,7 @@ func showSources(v *secrets.Vault, hosted *metadata.Hosted) metadata.ShowSources
 	return metadata.ShowSources{
 		"tmdb":   tmdb,
 		"tvmaze": maze,
-		"tvdb":   metadata.TVDBOrTMDB{TVDB: tvdbSource(v, hosted), TMDB: tmdb},
+		"tvdb":   metadata.TVDBOrTMDB{TVDB: tvdbSource(v, hosted), Hosted: metadata.HostedTVDB{Service: hosted.Service}, TMDB: tmdb},
 	}
 }
 
@@ -84,7 +84,7 @@ func musicSource(s *database.Store, version string) *metadata.MusicBrainz {
 	client := func(allow func(net.IP) bool) *http.Client {
 		t := http.DefaultTransport.(*http.Transport).Clone()
 		t.Proxy = nil // the policy must see the real address
-		t.DialContext = outbound.PolicyDialer(allow).DialContext
+		t.DialContext = outbound.BuiltinDialer(allow)
 		return &http.Client{Transport: t}
 	}
 	public, local := client(outbound.PublicOnly), client(outbound.NotMetadata)

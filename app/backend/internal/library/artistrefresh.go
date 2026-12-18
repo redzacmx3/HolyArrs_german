@@ -137,7 +137,7 @@ func (s *Service) RefreshArtist(ctx context.Context, titleID int64, by domain.Ac
 			}
 			ps, err = p.Pressings(lctx, al.SourceIDs["musicbrainz"])
 		}
-		cut := errors.Is(err, metadata.ErrListCut)
+		cut := usableCut(ps, err, t.MusicStatuses)
 		switch {
 		case errors.Is(err, metadata.ErrArtistNotFound), err == nil && len(ps) == 0:
 			// Gone since the album list was read, or no Pressings listed:
@@ -284,8 +284,7 @@ func (s *Service) handleRefreshArtists(ctx context.Context, r *jobs.Run) error {
 	if err != nil {
 		return err
 	}
-	var failed []string
-	dropped, added := 0, 0
+	failed, dropped, added := []string(nil), 0, 0
 	for i, id := range ids {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -293,7 +292,8 @@ func (s *Service) handleRefreshArtists(ctx context.Context, r *jobs.Run) error {
 		_ = r.Progress(ctx, float64(i)/float64(len(ids)), fmt.Sprintf("refreshing artist %d of %d", i+1, len(ids)))
 		out, err := s.RefreshArtist(ctx, id, JobActor(r), &r.Job.ID)
 		if err != nil {
-			if errors.Is(err, metadata.ErrMusicBusy) || errors.Is(err, ErrNoMusicSource) {
+			stop, err := AgainIfDown(r, err, i+1, len(ids), len(failed)+1)
+			if stop || errors.Is(err, metadata.ErrMusicBusy) || errors.Is(err, ErrNoMusicSource) {
 				return err
 			}
 			failed = append(failed, fmt.Sprintf("title %d: %v", id, err))
@@ -479,7 +479,8 @@ type AlbumSummary struct {
 	Missing        int        `json:"missing"`       // out, kept up to date, no file yet
 	BetterWanted   int        `json:"better_wanted"` // in the Library, a better copy is sought
 	NotOutYet      int        `json:"not_out_yet"`
-	State          string     `json:"state"` // not_included, not_out_yet, missing, partial, complete, no_tracks, not_kept
+	// not_included, not_out_yet, missing, downloading, failed, partial, complete, no_tracks, not_kept
+	State string `json:"state"`
 }
 
 // Albums summarises an artist's albums (newest first) from their tracks
@@ -583,6 +584,7 @@ func summarise(p mediafiles.Part, ps []domain.AlbumPressing, ts []trackState) Al
 			a.Pressing, a.PressingID = pressingLabel(pr), pr.ID
 		}
 	}
+	downloading, failed := 0, 0
 	for _, t := range ts {
 		a.Tracks++
 		switch mediafiles.SlotState(t.state) {
@@ -593,10 +595,14 @@ func summarise(p mediafiles.Part, ps []domain.AlbumPressing, ts []trackState) Al
 			a.BetterWanted++
 		case mediafiles.SlotNotOutYet:
 			a.NotOutYet++
-		case mediafiles.SlotWanted:
+		case mediafiles.SlotWanted, mediafiles.SlotSearching, mediafiles.SlotHeld, mediafiles.SlotRejected:
 			if t.keep {
 				a.Missing++
 			}
+		case mediafiles.SlotChosen, mediafiles.SlotDownloading, mediafiles.SlotStalled, mediafiles.SlotImporting:
+			downloading++
+		case mediafiles.SlotFailed, mediafiles.SlotNeedsADecision:
+			failed++
 		}
 	}
 	switch {
@@ -612,8 +618,16 @@ func summarise(p mediafiles.Part, ps []domain.AlbumPressing, ts []trackState) Al
 		a.State = "not_kept"
 	case a.InLibrary > 0:
 		a.State = "partial"
-	default:
+	case a.Missing > 0: // "missing" always comes with a count
 		a.State = "missing"
+	case downloading > 0:
+		a.State = "downloading"
+	case failed > 0:
+		a.State = "failed"
+	case a.NotOutYet > 0:
+		a.State = "not_out_yet"
+	default:
+		a.State = "not_kept"
 	}
 	return a
 }
@@ -650,11 +664,12 @@ func Totals(ctx context.Context, db database.Querier, titleID int64, now time.Ti
 		}
 	}
 	err = db.QueryRowContext(ctx, `SELECT count(*), COALESCE(sum(s.state IN (?, ?)), 0), COALESCE(sum(s.state = ?), 0),
-		COALESCE(sum(s.state = ?), 0), COALESCE(sum(s.state = ? AND i.keep_up_to_date), 0),
+		COALESCE(sum(s.state = ?), 0), COALESCE(sum(s.state IN (?, ?, ?, ?) AND i.keep_up_to_date), 0),
 		COALESCE(sum(s.state IN (?, ?, ?, ?)), 0), COALESCE(sum(s.state IN (?, ?)), 0) FROM items i
 		LEFT JOIN slots s ON s.item_id = i.id AND s.version_id = (SELECT id FROM versions WHERE title_id = ? ORDER BY is_main DESC, id LIMIT 1)
 		WHERE i.title_id = ? AND i.kind = 'track' AND i.part_id IN (SELECT id FROM parts WHERE title_id = ? AND kind = 'album')`,
-		mediafiles.SlotInLibrary, mediafiles.SlotBetterWanted, mediafiles.SlotBetterWanted, mediafiles.SlotNotOutYet, mediafiles.SlotWanted,
+		mediafiles.SlotInLibrary, mediafiles.SlotBetterWanted, mediafiles.SlotBetterWanted, mediafiles.SlotNotOutYet,
+		mediafiles.SlotWanted, mediafiles.SlotSearching, mediafiles.SlotHeld, mediafiles.SlotRejected,
 		mediafiles.SlotChosen, mediafiles.SlotDownloading, mediafiles.SlotStalled, mediafiles.SlotImporting, mediafiles.SlotFailed, mediafiles.SlotNeedsADecision, titleID, titleID, titleID).
 		Scan(&t.Tracks, &t.InLibrary, &t.BetterWanted, &t.NotOutYet, &t.Missing, &t.Downloading, &t.Failed)
 	return t, err
@@ -694,7 +709,7 @@ func (s *Service) ChooseEdition(ctx context.Context, partID int64, release strin
 		if err != nil {
 			return false, err
 		}
-		ps, err := src.Pressings(ctx, p.SourceIDs["musicbrainz"])
+		ps, err := pressingsSoon(ctx, src, p.SourceIDs["musicbrainz"])
 		cut := errors.Is(err, metadata.ErrListCut)
 		if err != nil && !cut || len(ps) == 0 {
 			return false, err

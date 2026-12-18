@@ -79,8 +79,13 @@ func setTurnedDownSlotsTx(tx *sql.Tx, releaseID int64, ids []int64) error {
 }
 
 // heldReleaseIDsTx lists the held Releases, or just id when it is above 0.
-func heldReleaseIDsTx(tx *sql.Tx, id int64) ([]int64, error) {
-	q := "SELECT id FROM releases WHERE state = 'held'"
+type heldRef struct {
+	id   int64
+	name string
+}
+
+func heldReleaseIDsTx(tx *sql.Tx, id int64) ([]heldRef, error) {
+	q := "SELECT id, name FROM releases WHERE state = 'held'"
 	args := []any{}
 	if id > 0 {
 		q += " AND id = ?"
@@ -91,15 +96,15 @@ func heldReleaseIDsTx(tx *sql.Tx, id int64) ([]int64, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var ids []int64
+	var refs []heldRef
 	for rows.Next() {
-		var rid int64
-		if err := rows.Scan(&rid); err != nil {
+		var h heldRef
+		if err := rows.Scan(&h.id, &h.name); err != nil {
 			return nil, err
 		}
-		ids = append(ids, rid)
+		refs = append(refs, h)
 	}
-	return ids, rows.Err()
+	return refs, rows.Err()
 }
 
 // markRemovedByHandTx passes over a Release a person removed from the Held list.
@@ -150,20 +155,27 @@ func removeTurnedDownTx(tx *sql.Tx, id int64, by domain.Actor) (int, error) {
 	return n, nil
 }
 
+// listReleasesQuery returns the WHERE clause, args, and ORDER BY clause for a
+// Release list state. Shared between listReleases and its query-plan test.
+func listReleasesQuery(state string) (where string, args []any, order string) {
+	where, args = "state = ?", []any{state}
+	if state == "turned_down" {
+		where, args = turnedDownList, nil
+	}
+	order = "updated_at DESC, id DESC"
+	if state == "held" {
+		order = "hold_until, id"
+	}
+	return where, args, order
+}
+
 // listReleases returns a page of Releases in a state, newest first (held ones
 // by wait end), and the total before paging.
 func listReleases(ctx context.Context, db *sql.DB, state string, limit, offset int) ([]domain.Release, int, error) {
 	var total int
-	where, args := "state = ?", []any{state}
-	if state == "turned_down" {
-		where, args = turnedDownList, nil
-	}
+	where, args, order := listReleasesQuery(state)
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM releases WHERE "+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
-	}
-	order := "updated_at DESC, id DESC"
-	if state == "held" {
-		order = "hold_until, id"
 	}
 	rels, err := database.Select[domain.Release](ctx, db, "releases", where+" ORDER BY "+order+" LIMIT ? OFFSET ?", append(args, limit, offset)...)
 	return rels, total, err
@@ -174,6 +186,62 @@ func sourceName(ctx context.Context, q database.Querier, id int64) string {
 	var name string
 	_ = q.QueryRowContext(ctx, "SELECT name FROM sources WHERE id = ?", id).Scan(&name)
 	return name
+}
+
+// releaseNames returns the name of each Release in ids that still exists,
+// in one read.
+func releaseNames(ctx context.Context, q database.Lister, ids []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, "SELECT id, name FROM releases WHERE id IN (SELECT value FROM json_each(?))", string(raw))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	return out, rows.Err()
+}
+
+// sourceNames returns the name of each Source in ids that still exists.
+func sourceNames(ctx context.Context, q database.Lister, ids []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, "SELECT id, name FROM sources WHERE id IN (SELECT value FROM json_each(?))", string(raw))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // dangerousDownloadOf says whether a Download of the Release failed for dangerous files,
@@ -212,8 +280,9 @@ func dangerousDownloads(ctx context.Context, db *sql.DB) ([]dangerousPair, error
 func updateJudgedTx(tx *sql.Tx, releaseID int64, state string, hold *time.Time, v mediafiles.Verdict, bySlot map[string]any, by domain.Actor) error {
 	_, err := tx.Exec(`UPDATE releases SET state = CASE WHEN state = 'chosen' THEN state ELSE ? END,
 					hold_until = CASE WHEN state = 'chosen' THEN hold_until ELSE ? END,
-					verdict = json_patch(json_set(json(?), '$.by_slot', json_patch(COALESCE(json_extract(verdict, '$.by_slot'), '{}'), json(?))),
+					verdict = json_patch(json_patch(json_set(json(?), '$.by_slot', json_patch(COALESCE(json_extract(verdict, '$.by_slot'), '{}'), json(?))),
 						CASE WHEN json_type(verdict, '$.pick_slot_ids') = 'array' THEN json_object('pick_slot_ids', json_extract(verdict, '$.pick_slot_ids')) ELSE '{}' END),
+						CASE WHEN json_type(verdict, '$.policy_holds') = 'object' THEN json_object('policy_holds', json(json_extract(verdict, '$.policy_holds'))) ELSE '{}' END),
 					matched_slot_ids = (SELECT json_group_array(value) FROM (SELECT value FROM json_each(matched_slot_ids) UNION SELECT value FROM json_each(?))),
 					updated_at = ?, updated_by = ? WHERE id = ?`,
 		state, timeOrNil(hold), jsonText(toMap(v)), jsonText(bySlot), jsonText(nonNil(v.SlotIDs)), database.FormatTime(time.Now()), actorText(by), releaseID)
@@ -270,8 +339,9 @@ func passOverHeldReleaseTx(tx *sql.Tx, releaseID int64, by domain.Actor) error {
 // for the Slot, whole or for it alone.
 func turnedDownNames(ctx context.Context, db *sql.DB, slotID int64) ([]string, error) {
 	rows, err := db.QueryContext(ctx, `SELECT name, COALESCE(info_hash, '') FROM releases
-		WHERE state = 'turned_down' AND EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(verdict, '$.turned_down_slot_ids'), matched_slot_ids))
-			WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(json_extract(verdict, '$.turned_down_slot_ids')) WHERE value = ?)`, slotID, slotID)
+		WHERE (state = 'turned_down' AND EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(verdict, '$.turned_down_slot_ids'), matched_slot_ids))
+			WHERE value = ?))
+		OR (json_extract(verdict, '$.turned_down_slot_ids') IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(json_extract(verdict, '$.turned_down_slot_ids')) WHERE value = ?))`, slotID, slotID)
 	if err != nil {
 		return nil, err
 	}
@@ -318,6 +388,9 @@ type slotFilter struct {
 // Release again for each Slot of the title (matched_slot_ids is JSON, so no
 // index leads from a Slot to its Releases), which takes minutes for a long
 // show. The releases_job index holds every releases column read here.
+//
+// Jobs are found through jobs_subject. CROSS JOIN keeps the title's Slots
+// outside, and the + drops the column's type, which the index needs.
 func latestSearchJobsSQL(slotFilterSQL string) string {
 	return `WITH ts AS MATERIALIZED (
 			SELECT s.id AS id, s.version_id AS version_id, i.part_id AS part_id FROM slots s JOIN items i ON i.id = s.item_id
@@ -326,11 +399,11 @@ func latestSearchJobsSQL(slotFilterSQL string) string {
 		SELECT j.value AS slot, r.job_id AS job_id FROM releases r JOIN json_each(r.matched_slot_ids) j
 			WHERE r.job_id IS NOT NULL AND r.found_by != 'feed' AND j.value IN (SELECT id FROM ts)
 		UNION ALL
-		SELECT ts.id, jb.id FROM jobs jb JOIN ts ON ts.id = json_extract(jb.subject, '$.id')
+		SELECT ts.id, jb.id FROM ts CROSS JOIN jobs jb ON json_extract(jb.subject, '$.id') = +ts.id
 			WHERE jb.kind = ? AND json_extract(jb.subject, '$.type') = 'slot'
 			AND EXISTS (SELECT 1 FROM releases r WHERE r.job_id = jb.id)
 		UNION ALL
-		SELECT ts.id, jb.id FROM jobs jb JOIN ts ON ts.part_id = json_extract(jb.subject, '$.id')
+		SELECT ts.id, jb.id FROM ts CROSS JOIN jobs jb ON json_extract(jb.subject, '$.id') = +ts.part_id
 			AND ts.version_id = json_extract(jb.params, '$.version_id')
 			WHERE jb.kind IN (?, ?) AND json_extract(jb.subject, '$.type') = 'part'
 			AND EXISTS (SELECT 1 FROM releases r WHERE r.job_id = jb.id)
@@ -558,6 +631,18 @@ type LastSearch struct {
 	DroppedBy []string   `json:"dropped_sources,omitempty"`
 }
 
+// lastSearchWhere picks the Job lastSearch reads.
+func lastSearchWhere(slotFilterSQL string) string {
+	return `state IN ('done', 'failed') AND id = (
+		WITH ts AS MATERIALIZED (SELECT s.id AS id, i.part_id AS part_id FROM slots s JOIN items i ON i.id = s.item_id WHERE i.title_id = ?` + slotFilterSQL + `)
+		SELECT max(id) FROM (
+			SELECT jb.id FROM ts CROSS JOIN jobs jb ON json_extract(jb.subject, '$.id') = +ts.id
+				WHERE jb.kind = ? AND jb.state IN ('done', 'failed') AND json_extract(jb.subject, '$.type') = 'slot'
+			UNION ALL
+			SELECT jb.id FROM ts CROSS JOIN jobs jb ON json_extract(jb.subject, '$.id') = +ts.part_id
+				WHERE jb.kind IN (?, ?) AND jb.state IN ('done', 'failed') AND json_extract(jb.subject, '$.type') = 'part'))`
+}
+
 // lastSearch reads the newest finished search Job of the Title's Slots or
 // parts; nil when there is none.
 func lastSearch(ctx context.Context, db *sql.DB, titleID int64, filters []slotFilter) *LastSearch {
@@ -568,11 +653,7 @@ func lastSearch(ctx context.Context, db *sql.DB, titleID int64, filters []slotFi
 		slotArg = append(slotArg, f.id)
 	}
 	args := append(append([]any{titleID}, slotArg...), jobs.KindSearchSlot, jobs.KindSearchSeason, jobs.KindSearchAlbum)
-	js, err := database.Select[domain.Job](ctx, db, "jobs", `state IN ('done', 'failed') AND id = (
-		WITH ts AS MATERIALIZED (SELECT s.id AS id, i.part_id AS part_id FROM slots s JOIN items i ON i.id = s.item_id WHERE i.title_id = ?`+slotFilterSQL+`)
-		SELECT max(jb.id) FROM jobs jb WHERE jb.state IN ('done', 'failed') AND (
-			jb.kind = ? AND json_extract(jb.subject, '$.type') = 'slot' AND json_extract(jb.subject, '$.id') IN (SELECT id FROM ts)
-			OR jb.kind IN (?, ?) AND json_extract(jb.subject, '$.type') = 'part' AND json_extract(jb.subject, '$.id') IN (SELECT part_id FROM ts)))`, args...)
+	js, err := database.Select[domain.Job](ctx, db, "jobs", lastSearchWhere(slotFilterSQL), args...)
 	if err != nil || len(js) == 0 {
 		return nil
 	}

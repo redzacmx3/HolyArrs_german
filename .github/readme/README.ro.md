@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: importă fișiere manual din Bibliotecă.** Fișierele de filme sunt verificate (durată, video și audio) înainte de import, plus multe remedieri. [Vezi ce e nou](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: remedieri de securitate, actualizează.** 1.4.3 a adăugat importul istoricului Plex din Tautulli, un filtru Explore după țară și TorrentLeech integrat. [Vezi ce e nou](https://holyarrs.com/whats-new/)
 
 > Fiecare poster, trailer și scor din HolyArrs-ul tău vine de la un server pe care îl țin și îl plătesc eu, ca să rămână gratuit pentru toată lumea. Dacă HolyArrs ți-a făcut seara de film puțin mai frumoasă, un sponsor ține luminile aprinse pentru noi toți 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> este o singură aplicație self-hosted pentru serialele, filmele și muzica ta.<br>Răsfoiești ca într-o aplicație de streaming, ceri ce vrei, iar restul îl face ea.</p>
 
-<p align="center"><b>Circa 16.1 MB de descărcat · circa 95 MiB de RAM în repaus la o instalare nouă · amd64, arm64, armv7</b><br><sub>Cele șase aplicații pe care le înlocuiește au împreună 685.0 MB de descărcat.</sub></p>
+<p align="center"><b>Circa 16.1 MB de descărcat · circa 93 MiB de RAM în repaus la o instalare nouă · amd64, arm64, armv7</b><br><sub>Cele șase aplicații pe care le înlocuiește au împreună 685.0 MB de descărcat.</sub></p>
 
 <p align="center"><a href="#quick-start">Pornire rapidă</a> · <a href="#why">De ce</a> · <a href="#what-it-does">Ce face</a> · <a href="#moving">Trecerea de la alte aplicații</a> · <a href="#manual">Manualul</a> · <a href="#help">Ajutor</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-Deschide `http://your-server:6262` și creează contul de proprietar. O configurare scurtă te duce prin dosare, un program de descărcare și o Sursă.
+Deschide `http://your-server:6262` și creează contul de proprietar. O configurare scurtă te duce prin dosare, un program de descărcare și un Indexer.
 
 Nu trebuie să cauți chei API. Nu ai nevoie de un al doilea container. Fiecare setare este explicată în [manual](#manual), mai jos.
 
@@ -98,32 +98,26 @@ Eu voiam o singură aplicație. Un cont, un port, un loc unde te uiți.
 
 Așa că am făcut-o.
 
-| Aplicație | Descărcare (amd64) | RAM în repaus | Conturi | Porturi web |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Toate șase la un loc** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| Aplicație | Descărcare (amd64) | RAM în repaus | Gata în |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr și Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>De circa 43 de ori mai mic. Descărcare comprimată din registry, imagini linuxserver.io, amd64, măsurat la 2026-11-13. RAM în repaus măsurat cu 10,000 de titluri și 55,000 de filme și episoade. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>De circa 43 de ori mai mic, de 8.5 ori mai puțin RAM și gata în jumătate de secundă. Mărimea descărcării conform Docker Hub (imagini linuxserver.io, amd64), măsurată la 2026-11-13. RAM și pornirea măsurate la 2026-12-06 pe instalări noi, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Cere un titlu și ajunge în Biblioteca ta
 
-Cineva cere un titlu. HolyArrs caută în Sursele tale, alege cea mai bună variantă cu Regulile tale de alegere, o trimite programului tău de descărcare și o așază în Biblioteca ta. Serverul tău media află când ajunge.
+Cineva cere un titlu. HolyArrs caută în Indexerele tale, alege cea mai bună variantă cu Regulile tale de calitate, o trimite programului tău de descărcare și o așază în Biblioteca ta. Serverul tău media află când ajunge.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Răsfoiești ca într-o aplicație de streaming. Ceri orice. Îl găsește. Direct la programul tău de descărcare. Subtitrările rămân. Intră în Biblioteca ta." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Răsfoiești ca într-o aplicație de streaming. Treci cu mouse-ul peste un titlu și pornește trailerul. |
-| 🙋 **Requests** | Un serial întreg sau doar un sezon. Aprobi tu, sau lași oamenii de încredere să sară peste coadă. Listele de vizionare din Plex și Pulsarr pot deveni cereri. |
-| 🎯 **Pick rules** | Tu decizi ce variantă câștigă: mărime, calitate, limbă. |
+| 🙋 **Requests** | Un film, un serial întreg sau doar un sezon. Aprobi tu, sau lași oamenii de încredere să sară peste coadă. Listele de vizionare din Plex și Pulsarr pot deveni cereri. |
+| 🎯 **Quality Rules** | Tu decizi ce variantă câștigă: mărime, calitate, limbă. |
 | 💬 **Subtitrări** | În limbile pe care le alegi, găsite pe site-uri de subtitrări și păstrate împreună cu fișierul. |
 | 📅 **Calendar** | Ce se difuzează în continuare pentru tot ce urmărești. |
 | 🔔 **Alerts** | Discord, e-mail, Telegram, ntfy, Gotify, Pushover sau un webhook. |
@@ -154,27 +148,26 @@ Cineva cere un titlu. HolyArrs caută în Sursele tale, alege cea mai bună vari
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="Programe de descărcare: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Servere media: Plex, Jellyfin, Emby." /></picture>
 
 - **Programe de descărcare:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Servere media:** Plex, Jellyfin, Emby
-- **Surse:** orice indexer Torznab sau Newznab, sau Prowlarr ori Jackett
-- **Preia configurarea de la:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Servere media:** Plex, Jellyfin, Emby, Silo (previzualizare), Kodi, Navidrome/Subsonic
+- **Indexere:** site-uri torrent integrate, orice indexer Torznab sau Newznab, sau Prowlarr ori Jackett al tău
 
 <a id="moving"></a>
 
 ## 🚚 Adu-ți vechea configurare cu tine
 
-Deschide **Settings > Import from other apps** (Setări > Importă din alte aplicații), adaugă adresa și cheia API ale fiecărei aplicații vechi (sau un zip de backup), alege ce vrei să treacă, apoi alege **Import** (importă). Poți anula un import mai târziu.
+Deschide **Settings > Import from Old Apps** (Setări > Importă din aplicații vechi), adaugă adresa și cheia API ale fiecărei aplicații vechi (qBittorrent: sau numele de utilizator și parola) (sau un zip de backup), alege ce vrei să treacă, apoi alege **Import** (importă). Poți anula un import mai târziu.
 
 | De la | Ce trece |
 |---|---|
-| Sonarr, Radarr, Lidarr | Dosarele Bibliotecii, titlurile, profilurile de calitate ca Reguli de alegere, excluderile, denumirea fișierelor, indexerele și clienții de descărcare |
-| Prowlarr | Indexerele ca Surse |
-| Bazarr | Limbile implicite pentru subtitrări |
+| Sonarr, Radarr, Lidarr | Dosarele Bibliotecii, titlurile, profilurile de calitate ca Reguli de calitate, excluderile, denumirea fișierelor, indexerele și clienții de descărcare |
+| Prowlarr | Indexere |
+| Bazarr | Limbile implicite pentru subtitrări și site-urile de subtitrări care nu cer cont |
 | Seerr, Overseerr | Oamenii și cererile lor în așteptare sau aprobate |
 | qBittorrent, SABnzbd | Programele de descărcare |
 
 HolyArrs doar citește aplicațiile tale vechi și nu schimbă nimic în ele, așa că poți rula ambele în paralel până când ai încredere în el.
 
-Cheile și parolele rămân în urmă; le scrii din nou sau le imporți dintr-un fișier. Formatele personalizate, etichetele și istoricul nu trec. Fișierele media nu se mută niciodată. Pas cu pas: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+Cheile și parolele rămân în urmă; le scrii din nou sau le imporți dintr-un fișier. Formatele personalizate trec ca trăsături ale Regulilor de calitate care le punctează; etichetele nu. Sonarr și Radarr aduc istoricul recent de descărcări. Fișierele media nu se mută niciodată. Pas cu pas: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Ce nu face încă
 
@@ -287,7 +280,7 @@ Fiecare se scrie `<outside>:<inside>`. Schimbă doar partea stângă.
 | `-v /tv` | Opțional. Un dosar al Bibliotecii pentru seriale. |
 | `-v /music` | Opțional. Un dosar al Bibliotecii pentru muzică. |
 | `-v /downloads` | Opțional. Dosarul de descărcări al programului tău de descărcare. |
-| `--read-only=true` | Opțional. Doar `/config` și `/tmp` trebuie să permită scrierea. |
+| `--read-only=true` | Opțional. Adaugă `--tmpfs /tmp`; doar `/config` și `/tmp` trebuie să permită scrierea. |
 | `--user=1000:1000` | Opțional. Pornește cu un utilizator fix. `PUID` și `PGID` sunt atunci ignorate. |
 
 Mai multe variabile (reverse proxy, URL base, calea de salvare): [Variabile de mediu](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs nu schimbă niciodată proprietarul dosarelor tale media sau de descăr
 
 Deschide `http://your-server:6262` și creează contul de proprietar imediat. Nu există nicio parolă implicită. Până îl creezi, primul care deschide HolyArrs devine proprietar.
 
-Configurarea care se deschide apoi îți cere dosarele, un program de descărcare și o Sursă. Ghid: [First run](https://docs.HolyArrs.com/start/first-run/).
+Configurarea care se deschide apoi îți cere dosarele, un program de descărcare și un Indexer. Ghid: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Dacă noua versiune schimbă felul în care se stochează datele, HolyArrs face mai întâi o copie de rezervă. Ca să revii la ea: `docker exec holyarrs /holyarrs restore --pre-update`, apoi `docker restart holyarrs`. Nu șterge niciodată `/config` în timpul unei actualizări. Vezi [Updates](https://docs.HolyArrs.com/run/updates/).
+Dacă noua versiune schimbă felul în care se stochează datele, HolyArrs face mai întâi o copie de rezervă. Ca să revii, urmează [Revenirea la versiunea mai veche](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). Nu șterge niciodată `/config` în timpul unei actualizări.
 
 ## Securitate
 
@@ -401,7 +394,7 @@ Mai multe: [Depanare](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | O întrebare | [Discord](https://discord.com/invite/mthsvesKpC) |
 | O idee sau un vot | [r/HolyArrs](https://reddit.com/r/HolyArrs) și [roadmap](https://holyarrs.com/roadmap/) |
-| Un bug | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (doar bug-uri și roadmap) |
+| Un bug | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (bug-uri, roadmap și pull request-uri planificate) |
 | O problemă de securitate | [SECURITY](../SECURITY.md) |
 | Orice altceva | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Mai multe: [Depanare](https://docs.HolyArrs.com/help/troubleshooting/).
 
 Citește [CONTRIBUTING](../CONTRIBUTING.md), apoi [Architecture](../../docs/dev/architecture.md) și [Setup](../../docs/dev/setup.md). Deschide un issue înainte de o schimbare mare.
 
-La primul tău pull request, un bot te roagă să accepți un scurt acord de licență ([CLA.md](../CLA.md)). Un clic, o singură dată.
+La primul tău pull request, un bot te roagă să accepți un scurt acord de licență ([CLA.md](../CLA.md)). Răspunzi cu o propoziție, o singură dată.
 
 ## Licență
 

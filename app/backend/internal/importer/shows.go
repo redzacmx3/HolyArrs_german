@@ -44,6 +44,10 @@ type ShowTarget struct {
 	ReleaseNames string
 	// oneVideo says the download holds a single video (episodeName).
 	oneVideo bool
+	// videosComing counts the videos of the download that are not here yet.
+	videosComing int
+	// Others are the library's other shows (see Target.Others).
+	Others []mediafiles.TitleRef
 }
 
 func (t ShowTarget) episodePath(p releasename.Result, source string, eps []Episode) string {
@@ -52,8 +56,7 @@ func (t ShowTarget) episodePath(p releasename.Result, source string, eps []Episo
 		ns = *t.Naming
 	}
 	ns = ns.For(mediafiles.PartShows)
-	ext := filepath.Ext(source)
-	base := strings.TrimSuffix(filepath.Base(source), ext)
+	base, ext := libraryExt(source)
 	release, p := t.episodeName(source, p)
 	if t.ByOrder {
 		eps = NamedEpisodes(eps)
@@ -67,7 +70,7 @@ func (t ShowTarget) episodePath(p releasename.Result, source string, eps []Episo
 	if ns.RenameOnImport && f.NeedsMedia(ns.EpisodePattern, ns.DailyPattern, ns.AnimePattern) {
 		f.AddMedia(InspectFacts(source)) // as Rename files does later, so both agree
 	}
-	season := ExistingSeasonFolder(filepath.Join(t.LibraryPath, filepath.FromSlash(t.FolderName)), f.Season, mediafiles.SeasonFolder(ns, f.Season))
+	season := ExistingSeasonFolder(filepath.Join(t.LibraryPath, filepath.FromSlash(t.FolderName)), f.Season, mediafiles.SeasonFolder(ns, f.NameFacts, f.Season))
 	if !ns.RenameOnImport {
 		return path.Join(t.FolderName, season, mediafiles.CleanWith(ns, base)+strings.ToLower(ext))
 	}
@@ -75,6 +78,12 @@ func (t ShowTarget) episodePath(p releasename.Result, source string, eps []Episo
 }
 
 var seasonDirRe = regexp.MustCompile(`(?i)^season[ ._-]*0*(\d+)$`)
+
+// titledSeasonRe is what follows the show's name in a season folder such
+// as "Breaking Bad Season 01".
+var titledSeasonRe = regexp.MustCompile(`(?i)^[ ._-]+season[ ._-]*0*(\d+)$`)
+
+var showTagRe = regexp.MustCompile(` *[(\[{].*$`)
 
 // ExistingSeasonFolder returns the folder already in showDir that holds this
 // season ("Season 1", "Season 01", "season 001", "Specials" for 0, or the
@@ -89,6 +98,9 @@ func ExistingSeasonFolder(showDir string, season int, named string) string {
 		return named
 	}
 	var match string
+	// The show folder keeps its name when the show is renamed or the
+	// pattern changes, so a season folder starting with it is still found.
+	show := showTagRe.ReplaceAllString(filepath.Base(showDir), "")
 	for _, e := range ents {
 		if !e.IsDir() {
 			continue
@@ -104,6 +116,10 @@ func ExistingSeasonFolder(showDir string, season int, named string) string {
 			match = n
 		} else if m := seasonDirRe.FindStringSubmatch(n); m != nil && m[1] == strconv.Itoa(season) {
 			match = n
+		} else if show != "" && len(n) > len(show) && strings.EqualFold(n[:len(show)], show) {
+			if m := titledSeasonRe.FindStringSubmatch(n[len(show):]); m != nil && m[1] == strconv.Itoa(season) {
+				match = n
+			}
 		}
 	}
 	if match != "" {
@@ -242,7 +258,7 @@ func PlanEpisodes(cands []Candidate, t ShowTarget) []mediafiles.PlanStep {
 		refs[i] = e.Ref
 		byItem[e.Ref.ItemID] = e
 	}
-	videos := videoFiles(cands)
+	videos := videoFiles(cands) + t.videosComing
 	t.oneVideo = videos == 1
 	var steps []mediafiles.PlanStep
 	for _, c := range cands {
@@ -288,18 +304,20 @@ func PlanEpisodes(cands []Candidate, t ShowTarget) []mediafiles.PlanStep {
 					p, m = gp, gm
 				}
 			}
-			if m.Title == nil && t.ReleaseName != "" && shortNameOf(p.Title.Value, t) {
+			if m.Title == nil && t.ReleaseName != "" && !namesOther(c.Path, p, t.Others) && (shortNameOf(p.Title.Value, t) ||
+				bracketedName(c.Path, p.Title.Value, append([]string{t.Show.Name}, t.Show.Aliases...))) {
 				// Grabbed for this show, and the group shortens its name on
 				// the files ("[Judas] Beerus - S01E05"): take the show
 				// from the grab and only the episode from the file, as Sonarr
-				// does. A file naming another show is still refused.
+				// does. So is a local name with the show's own in brackets. A
+				// file naming another show is still refused.
 				m = mediafiles.Match{Title: &lib[0], Conf: releasename.Likely, Detail: "the show the download was grabbed for"}
 			}
 			if m.Title == nil {
 				s.Method, s.Why = "refuse", []string{"does not match the show: " + m.Detail}
 				break
 			}
-			found, why := mediafiles.MatchEpisodes(p, t.Order, t.releaseRefs(refs))
+			found, _, why := mediafiles.MatchRun(p, t.Order, t.releaseRefs(refs))
 			var eps, want []Episode
 			for _, f := range found {
 				e := byItem[f.ItemID]

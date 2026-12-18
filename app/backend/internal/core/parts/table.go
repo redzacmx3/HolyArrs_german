@@ -27,7 +27,6 @@ const (
 	Subtitles Part = "subtitles"
 	Wishlist  Part = "wishlist"
 	Sources   Part = "sources"
-
 	Core    = startup.Core
 	Media   = startup.Media
 	ByTitle = startup.ByTitle
@@ -46,15 +45,15 @@ var (
 // whose route is gone.
 var routeOwners = map[string]Owner{
 	// AI connections: core; each tool checks the parts it needs.
-	"POST /api/v1/mcp":                          Core,
-	"GET /api/v1/mcp":                           Core,
-	"POST /mcp":                                 Core,
-	"GET /mcp":                                  Core,
-	"GET /api/v1/settings/ai":                   Core,
-	"PUT /api/v1/settings/ai":                   Core,
-	"GET /api/v1/ai/approvals":                  Core,
-	"POST /api/v1/ai/approvals/{token}":         Core,
-	"GET /.well-known/oauth-protected-resource": Core,
+	"POST /api/v1/mcp":                                    Core,
+	"GET /api/v1/mcp":                                     Core,
+	"POST /mcp":                                           Core,
+	"GET /mcp":                                            Core,
+	"GET /api/v1/settings/ai":                             Core,
+	"PUT /api/v1/settings/ai":                             Core,
+	"GET /api/v1/ai/approvals":                            Core,
+	"POST /api/v1/ai/approvals/{token}":                   Core,
+	"GET /.well-known/oauth-protected-resource":           Core,
 	"GET /.well-known/oauth-protected-resource/{path...}": Core,
 	"GET /.well-known/oauth-authorization-server":         Core,
 	"POST /oauth/register":                                Core,
@@ -72,10 +71,13 @@ var routeOwners = map[string]Owner{
 	"POST /api/v1/plugin-hooks/subtitles":               Core,
 	"GET /api/v1/plugin-hooks/metadata":                 Core,
 	"POST /api/v1/plugin-hooks/metadata":                Core,
+	"GET /api/v1/plugin-hooks/release-policy":           Core,
+	"POST /api/v1/plugin-hooks/release-policy":          Core,
 	"GET /api/v1/plugins/{id}/activity":                 Core,
 	"GET /api/v1/plugins/{id}/remote/status":            Core,
 	"POST /api/v1/plugins/{id}/remote/signout":          Core,
 	"POST /api/v1/plugins/{id}/remote/name":             Core,
+	"POST /api/v1/plugins/{id}/remote/funnel":           Core,
 	"POST /api/v1/plugin-hooks/link":                    Core,
 	"GET /api/v1/plugin-hooks/links":                    Core,
 	"DELETE /api/v1/plugin-hooks/links/{user}":          Core,
@@ -118,6 +120,7 @@ var routeOwners = map[string]Owner{
 	"POST /api/v1/plugins/{id}/test-event":              Core,
 	"PUT /api/v1/plugins/{id}/test-versions":            Core,
 	"POST /api/v1/plugins/{id}/approve":                 Core,
+	"PUT /api/v1/plugins/{id}/pages/{page}":             Core,
 	"PUT /api/v1/plugins/{id}/owner-hosts":              Core,
 	"DELETE /api/v1/plugins/{id}":                       Core,
 	"GET /api/v1/plugins/{id}/settings":                 Core,
@@ -146,8 +149,10 @@ var routeOwners = map[string]Owner{
 	"PUT /api/v1/downloads/{id}/edition":                Media,
 	"GET /api/v1/collections":                           movies,
 	"GET /api/v1/collections/{id}":                      movies,
+	"GET /api/v1/collections/missing":                   movies,
 	"POST /api/v1/collections/{id}/remove/preview":      movies,
 	"POST /api/v1/collections/{id}/remove":              movies,
+	"PUT /api/v1/collections/{id}/keep":                 movies,
 	"GET /api/v1/library/copies":                        movies,
 	"POST /api/v1/library/copies/search/preview":        movies,
 	"POST /api/v1/library/copies/search":                movies,
@@ -225,6 +230,7 @@ var routeOwners = map[string]Owner{
 	"DELETE /api/v1/auth/media-link/{kind}":           Core,
 	"GET /api/v1/users/media-accounts":                Core,
 	"GET /api/v1/users/invite-media":                  Core,
+	"GET /api/v1/users/{id}/invite-accounts":          Core,
 	"PUT /api/v1/users/{id}/media-link":               Core,
 	"DELETE /api/v1/users/{id}/media-link/{kind}":     Core,
 	"POST /api/v1/users/{id}/sso/unlink":              Core,
@@ -247,6 +253,11 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/users/{id}/sessions":                 Core,
 	"POST /api/v1/users/{id}/sessions/end-all":        Core,
 	"DELETE /api/v1/users/{id}/sessions/{sid}":        Core,
+	"GET /api/v1/auth/app-tokens":                     Core,
+	"POST /api/v1/auth/app-tokens":                    Core,
+	"DELETE /api/v1/auth/app-tokens/{tid}":            Core,
+	"GET /api/v1/users/{id}/app-tokens":               Core,
+	"DELETE /api/v1/users/{id}/app-tokens/{tid}":      Core,
 	"PUT /api/v1/account/avatar":                      Core,
 	"DELETE /api/v1/account/avatar":                   Core,
 	"GET /api/v1/users/{id}/avatar":                   Core,
@@ -263,14 +274,21 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/backups/{name}":               Core,
 	"DELETE /api/v1/backups/{name}":            Core,
 	"POST /api/v1/backups/restore":             Core,
+	"GET /api/v1/storage":                      Core,
+	"PUT /api/v1/storage/limits":               Core,
+	"POST /api/v1/storage/clear":               Core,
+	"POST /api/v1/storage/compact":             Core,
 	"POST /api/v1/system/key-kit":              Core,
 	"GET /api/v1/health":                       Core,
 	"GET /api/v1/health/checks":                Core,
 	"GET /api/v1/health/disks":                 Core,
 	"POST /api/v1/health/checks/run":           Core,
 	"GET /api/v1/health/states":                Core,
+	"GET /metrics":                             Core,
 	"GET /api/v1/settings/health":              Core,
 	"PUT /api/v1/settings/health":              Core,
+	"GET /api/v1/settings/ip-check":            Core,
+	"PUT /api/v1/settings/ip-check":            Core,
 	"GET /api/v1/settings/alerts":              Core,
 	"PUT /api/v1/settings/alerts":              Core,
 	"GET /api/v1/settings/url-base":            Core,
@@ -303,6 +321,8 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/settings/plex-labels":         Media,
 	"PUT /api/v1/settings/plex-labels":         Media,
 	"POST /api/v1/settings/plex-labels/run":    Media,
+	"GET /api/v1/settings/plex-artwork":        Media,
+	"PUT /api/v1/settings/plex-artwork":        Media,
 	"GET /api/v1/settings/default-tracks":      Media,
 	"PUT /api/v1/settings/default-tracks":      Media,
 	"GET /api/v1/events":                       Core,
@@ -332,6 +352,12 @@ var routeOwners = map[string]Owner{
 	"DELETE /api/v1/library-folders/{id}":     Core,
 	"PUT /api/v1/library-folders/{id}/path":   Core,
 	"POST /api/v1/library-folders/{id}/check": Core,
+	"GET /api/v1/storage-groups":              Core,
+	"GET /api/v1/storage-groups/place":        Core,
+	"POST /api/v1/storage-groups":             Core,
+	"PUT /api/v1/storage-groups":              Core,
+	"PUT /api/v1/storage-groups/{id}":         Core,
+	"DELETE /api/v1/storage-groups/{id}":      Core,
 
 	// Sources, Downloaders and Downloads (linked apps are core).
 	"GET /api/v1/sources":                                        Core,
@@ -499,12 +525,14 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/my/watched":                         Media,
 	"GET /api/v1/library/watched-by-anyone":          Media,
 	"GET /api/v1/library/watched-cleanup":            Media,
+	"PUT /api/v1/titles/{id}/watched":                Media,
 	"GET /api/v1/search/suggest":                     Media,
 	"GET /api/v1/search":                             Media,
 	"GET /api/v1/home":                               Media,
 	"POST /api/v1/titles/refresh":                    Media,
 	"GET /api/v1/artwork/{name}":                     Media,
 	"GET /api/v1/artwork/tmdb/{size}/{file}":         Media,
+	"GET /api/v1/artwork/tvdb":                       Media,
 	"GET /api/v1/calendar":                           Media,
 	"GET /api/v1/pick-rules":                         Media,
 	"GET /api/v1/settings/status":                    Core,
@@ -518,6 +546,7 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/own-traits":                         Media,
 	"POST /api/v1/own-traits":                        Media,
 	"PUT /api/v1/own-traits/{id}":                    Media,
+	"PUT /api/v1/own-traits/{id}/name":                    Media,
 	"DELETE /api/v1/own-traits/{id}":                 Media,
 	"GET /api/v1/trash/profiles":                     Media,
 	"POST /api/v1/pick-rules/{id}/trash":             Media,
@@ -577,38 +606,34 @@ var routeOwners = map[string]Owner{
 	"PUT /api/v1/settings/import-folders":            Media,
 	"GET /api/v1/settings/side-files":                Media,
 	"PUT /api/v1/settings/side-files":                Media,
-	"GET /api/v1/upkeep":                             Media,
-	"PUT /api/v1/settings/upkeep":                    Media,
-	"POST /api/v1/upkeep/apply":                      Media,
 
 	// The metadata server's stored title and person pictures.
 	"GET /api/v1/artwork/img/{kind}/{id}/{file}": Media,
 
 	// One title: its kind decides.
-	"GET /api/v1/titles/{id}":                    ByTitle,
-	"PUT /api/v1/titles/{id}":                    ByTitle,
-	"POST /api/v1/titles/{id}/move":              ByTitle,
-	"POST /api/v1/titles/{id}/versions":          ByTitle,
-	"PUT /api/v1/titles/{id}/versions/{vid}":     ByTitle,
-	"DELETE /api/v1/titles/{id}/versions/{vid}":  ByTitle,
-	"POST /api/v1/titles/{id}/refresh":           ByTitle,
-	"POST /api/v1/titles/{id}/search":            ByTitle,
-	"GET /api/v1/titles/{id}/releases":           ByTitle,
-	"GET /api/v1/titles/{id}/rename":             ByTitle,
-	"POST /api/v1/titles/{id}/rename":            ByTitle,
-	"GET /api/v1/titles/{id}/leftovers":          ByTitle,
-	"GET /api/v1/titles/{id}/points":             ByTitle,
-	"POST /api/v1/titles/{id}/leftovers/match":   ByTitle,
-	"POST /api/v1/titles/{id}/leftovers/unmatch": ByTitle,
-	"PUT /api/v1/titles/{id}/leftovers/{fid}":    ByTitle,
-	"POST /api/v1/titles/{id}/rescan":            ByTitle,
-	"POST /api/v1/titles/{id}/delete":            ByTitle,
-	"GET /api/v1/titles/{id}/wishes":             ByTitle,
-	"PUT /api/v1/titles/{id}/wishes":             ByTitle,
-	"POST /api/v1/titles/{id}/wishes/preview":    ByTitle,
-	"GET /api/v1/settings/wishes/{kind}":         Media,
-	"PUT /api/v1/settings/wishes/{kind}":         Media,
-	"POST /api/v1/settings/wishes/{kind}/preview":Media,
+	"GET /api/v1/titles/{id}":                   ByTitle,
+	"PUT /api/v1/titles/{id}":                   ByTitle,
+	"POST /api/v1/titles/{id}/move":             ByTitle,
+	"POST /api/v1/titles/{id}/versions":         ByTitle,
+	"PUT /api/v1/titles/{id}/versions/{vid}":    ByTitle,
+	"DELETE /api/v1/titles/{id}/versions/{vid}": ByTitle,
+	"POST /api/v1/titles/{id}/refresh":          ByTitle,
+	"POST /api/v1/titles/{id}/search":           ByTitle,
+	"GET /api/v1/titles/{id}/held-better":       ByTitle, "GET /api/v1/titles/{id}/releases": ByTitle,
+	"GET /api/v1/titles/{id}/rename":                   ByTitle,
+	"POST /api/v1/titles/{id}/rename":                  ByTitle,
+	"GET /api/v1/titles/{id}/leftovers":                ByTitle,
+	"GET /api/v1/titles/{id}/points":                   ByTitle,
+	"POST /api/v1/titles/{id}/leftovers/match":         ByTitle,
+	"POST /api/v1/titles/{id}/leftovers/unmatch":       ByTitle,
+	"PUT /api/v1/titles/{id}/leftovers/{fid}":          ByTitle,
+	"DELETE /api/v1/titles/{id}/leftovers/{fid}":       ByTitle,
+	"POST /api/v1/titles/{id}/leftovers/{fid}/version": ByTitle,
+	"POST /api/v1/titles/{id}/rescan":                  ByTitle,
+	"POST /api/v1/titles/{id}/delete":                  ByTitle,
+	"POST /api/v1/titles/delete":                       Media,
+	"POST /api/v1/titles/relink/suggest":               Media,
+	"POST /api/v1/titles/relink":                       Media,
 
 	// Movies.
 	"POST /api/v1/titles":                                  movies,
@@ -630,6 +655,7 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/explore/tail":                             Media,
 	"GET /api/v1/explore/top":                              Media,
 	"GET /api/v1/explore/service-top":                      Media,
+	"GET /api/v1/explore/catalog":                          Media,
 	"GET /api/v1/explore/genre":                            Media,
 	"GET /api/v1/explore/genre-row":                        Media,
 	"GET /api/v1/explore/new":                              Media,
@@ -662,8 +688,7 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/settings/release-gate":                    movies,
 	"PUT /api/v1/settings/release-gate":                    movies,
 
-	// The arr API (decision 0008): the Sonarr side is TV shows, the
-	// Radarr side Movies; its settings are core.
+	// The arr API (decision 0008): Sonarr side TV shows, Radarr side Movies, settings core.
 	"GET /sonarr/":    shows,
 	"POST /sonarr/":   shows,
 	"PUT /sonarr/":    shows,
@@ -693,7 +718,6 @@ var routeOwners = map[string]Owner{
 	"POST /api/v1/titles/{id}/seasons/{number}/pack-next": shows,
 	"GET /api/v1/titles/{id}/episodes":                    shows,
 	"PUT /api/v1/episodes/{id}":                           shows,
-
 	// Music.
 	"POST /api/v1/artists":              music,
 	"GET /api/v1/artists/lookup":        music,
@@ -706,7 +730,6 @@ var routeOwners = map[string]Owner{
 	"GET /api/v1/albums/{id}/tracks":    music,
 	"GET /api/v1/albums/{id}/cover":     music,
 	"PUT /api/v1/albums/{id}":           music,
-
 	// Subtitles (4.16).
 	"GET /api/v1/settings/subtitles":            subtitles,
 	"PUT /api/v1/settings/subtitles":            subtitles,
@@ -730,16 +753,13 @@ var routeOwners = map[string]Owner{
 	"PUT /api/v1/subtitle-sites/{id}":           subtitles,
 	"DELETE /api/v1/subtitle-sites/{id}":        subtitles,
 	"POST /api/v1/subtitle-sites/{id}/test":     subtitles,
-
 	// Subtitle translation.
 	"GET /api/v1/settings/subtitles/translator":       subtitles,
 	"PUT /api/v1/settings/subtitles/translator":       subtitles,
 	"POST /api/v1/settings/subtitles/translator/test": subtitles,
 	"POST /api/v1/files/{id}/subtitles/translate":     subtitles,
-
-	// Requests: asks, limits, and the messages about asks. The follows sit
-	// here too but go with the title's part: they put its dates on the
-	// calendar, so they keep working while the Requests are off.
+	// Requests: asks, limits, and the messages about asks. The follows go with the title's part:
+	// they put its dates on the calendar, so they keep working while the Requests are off.
 	"GET /api/v1/asks":                               wishlist,
 	"GET /api/v1/asks/{id}":                          wishlist,
 	"GET /api/v1/asks/{id}/parts":                    wishlist,
@@ -772,7 +792,6 @@ var routeOwners = map[string]Owner{
 	"POST /api/v1/settings/asks/streaming-cleanup":   wishlist,
 	"GET /api/v1/messages":                           wishlist,
 	"POST /api/v1/messages/read":                     wishlist,
-
 	// Reports: problems people report with titles in the Library.
 	"GET /api/v1/reports":              Core,
 	"POST /api/v1/reports":             Core,

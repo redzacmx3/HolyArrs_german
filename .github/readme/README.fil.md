@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: mag-import ng file nang mano-mano mula sa Library.** Sinusuri ang haba, video at audio ng mga movie file bago i-import, kasama ang maraming ayos. [Tingnan ang mga bago](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: mga ayos sa seguridad, paki-update.** Idinagdag ng 1.4.3 ang pag-import ng history ng Plex mula sa Tautulli, isang Explore filter ayon sa bansa at built-in na TorrentLeech. [Tingnan ang mga bago](https://holyarrs.com/whats-new/)
 
 > Ang bawat poster, trailer at score sa HolyArrs mo ay galing sa server na ako mismo ang nagpapatakbo at nagbabayad, kaya nananatili itong libre para sa lahat. Kung napaganda nang kaunti ng HolyArrs ang movie night mo, ang sponsor ang nagpapanatiling bukas ang ilaw para sa ating lahat 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> ay isang self-hosted na app para sa mga palabas, pelikula at musika mo.<br>Mag-browse na parang streaming app, humiling ng gusto mo, at ito na ang bahala sa iba.</p>
 
-<p align="center"><b>Mga 16.1 MB ang download · mga 95 MiB ng RAM kapag idle sa bagong install · amd64, arm64, armv7</b><br><sub>Ang anim na app na pinapalitan nito ay 685.0 MB kapag pinagsama.</sub></p>
+<p align="center"><b>Mga 16.1 MB ang download · mga 93 MiB ng RAM kapag idle sa bagong install · amd64, arm64, armv7</b><br><sub>Ang anim na app na pinapalitan nito ay 685.0 MB kapag pinagsama.</sub></p>
 
 <p align="center"><a href="#quick-start">Mabilis na simula</a> · <a href="#why">Bakit</a> · <a href="#what-it-does">Ano ang kaya nito</a> · <a href="#moving">Paglipat mula sa ibang app</a> · <a href="#manual">Ang manual</a> · <a href="#help">Tulong</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-Buksan ang `http://your-server:6262` at gawin ang owner account. Gagabayan ka ng maikling setup sa mga folder, isang downloader at isang Pinagkukunan.
+Buksan ang `http://your-server:6262` at gawin ang owner account. Gagabayan ka ng maikling setup sa mga folder, isang downloader at isang Indexer.
 
 Walang API key na kailangang hanapin. Walang pangalawang container. Ang bawat setting ay ipinaliwanag sa [manual](#manual) sa ibaba.
 
@@ -98,32 +98,26 @@ Isang app ang gusto ko. Isang login, isang port, isang lugar na titingnan.
 
 Kaya ginawa ko ito.
 
-| App | Download (amd64) | RAM kapag idle | Mga login | Mga web port |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Anim na magkakasama** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| App | Download (amd64) | RAM kapag idle | Handa sa loob ng |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr at Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>Mga 43 beses na mas maliit. Naka-compress na registry download, mga image ng linuxserver.io, amd64, sinukat noong 2026-11-13. Sinukat ang RAM kapag idle na may 10,000 pamagat at 55,000 pelikula at episode. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>Mga 43 beses na mas maliit, 8.5 beses na mas kaunting RAM, at handa sa loob ng kalahating segundo. Laki ng download ayon sa Docker Hub (mga image ng linuxserver.io, amd64), sinukat noong 2026-11-13. Sinukat ang RAM at start-up noong 2026-12-06 sa mga bagong install, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Humiling ng pamagat, at lalabas ito sa Aklatan mo
 
-May humiling ng pamagat. Hahanapin ng HolyArrs ang mga Pinagkukunan mo, pipiliin ang pinakamagandang release gamit ang mga patakaran sa pagpili mo, ipapadala ito sa downloader mo at ilalagay sa Aklatan mo. Malalaman ng media server mo pagdating nito.
+May humiling ng pamagat. Hahanapin ng HolyArrs ang mga Indexer mo, pipiliin ang pinakamagandang release gamit ang mga patakaran sa kalidad mo, ipapadala ito sa downloader mo at ilalagay sa Aklatan mo. Malalaman ng media server mo pagdating nito.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Mag-browse na parang streaming app. Humiling ng kahit ano. Hahanapin nito. Diretso sa downloader mo. Naiingatan ang mga subtitle. Papasok sa Aklatan mo." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Mag-browse na parang streaming app. Ilagay ang cursor sa isang pamagat at magpe-play ang trailer. |
-| 🙋 **Requests** | Buong palabas o isang season lang. Ikaw ang aaprub, o hayaang laktawan ng mga pinagkakatiwalaan mo ang pila. Puwedeng maging request ang mga watchlist sa Plex at Pulsarr. |
-| 🎯 **Pick rules** | Ikaw ang magpapasya kung aling release ang mananalo: laki, kalidad, wika. |
+| 🙋 **Requests** | Isang pelikula, buong palabas o isang season lang. Ikaw ang aaprub, o hayaang laktawan ng mga pinagkakatiwalaan mo ang pila. Puwedeng maging request ang mga watchlist sa Plex at Pulsarr. |
+| 🎯 **Quality Rules** | Ikaw ang magpapasya kung aling release ang mananalo: laki, kalidad, wika. |
 | 💬 **Mga subtitle** | Sa mga wikang pipiliin mo, hinahanap sa mga subtitle site at naka-save kasama ng file. |
 | 📅 **Calendar** | Ang susunod na ipapalabas sa lahat ng sinusundan mo. |
 | 🔔 **Alerts** | Discord, email, Telegram, ntfy, Gotify, Pushover o isang webhook. |
@@ -154,27 +148,26 @@ May humiling ng pamagat. Hahanapin ng HolyArrs ang mga Pinagkukunan mo, pipiliin
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="Mga downloader: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Mga media server: Plex, Jellyfin, Emby." /></picture>
 
 - **Mga downloader:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Mga media server:** Plex, Jellyfin, Emby
-- **Mga Pinagkukunan:** anumang Torznab o Newznab indexer, o Prowlarr o Jackett
-- **Ini-import ang setup mo mula sa:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Mga media server:** Plex, Jellyfin, Emby, Silo (preview), Kodi, Navidrome/Subsonic
+- **Mga Indexer:** mga built-in na torrent site, anumang Torznab o Newznab indexer, o ang iyong Prowlarr o Jackett
 
 <a id="moving"></a>
 
 ## 🚚 Dalhin ang dati mong setup
 
-Buksan ang **Settings > Import from other apps**, idagdag ang address at API key ng bawat lumang app (o isang backup zip), piliin kung ano ang dadalhin, saka piliin ang **Import**. Maaari mong i-undo ang isang import mamaya.
+Buksan ang **Settings > Import from Old Apps**, idagdag ang address at API key ng bawat lumang app (qBittorrent: o user name at password), o isang backup zip, piliin kung ano ang dadalhin, saka piliin ang **Import**. Maaari mong i-undo ang isang import mamaya.
 
 | Mula sa | Ano ang nailalipat |
 |---|---|
-| Sonarr, Radarr, Lidarr | Mga folder ng Aklatan, mga pamagat, mga quality profile bilang mga patakaran sa pagpili, mga exclusion, pagpapangalan, mga indexer at mga download client |
-| Prowlarr | Mga indexer bilang mga Pinagkukunan |
-| Bazarr | Mga default na wika ng subtitle |
+| Sonarr, Radarr, Lidarr | Mga folder ng Aklatan, mga pamagat, mga quality profile bilang mga patakaran sa kalidad, mga exclusion, pagpapangalan, mga indexer at mga download client |
+| Prowlarr | Mga Indexer |
+| Bazarr | Mga default na wika ng subtitle at mga subtitle site na hindi nangangailangan ng account |
 | Seerr, Overseerr | Mga tao at ang mga kahilingan nilang naghihintay o naaprubahan na |
 | qBittorrent, SABnzbd | Mga downloader |
 
 Binabasa lang ng HolyArrs ang mga lumang app mo at walang binabago sa mga ito, kaya maaari mong patakbuhin ang dalawa nang magkatabi hanggang pagkatiwalaan mo ito.
 
-Naiiwan ang mga key at password; i-type mo ulit ang mga ito o i-import mula sa isang file. Hindi nailalipat ang mga custom format, tag at kasaysayan. Hindi kailanman inililipat ang mga media file. Hakbang-hakbang: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+Naiiwan ang mga key at password; i-type mo ulit ang mga ito o i-import mula sa isang file. Nailalipat ang mga custom format bilang mga katangian ng mga patakaran sa kalidad na nag-i-score sa kanila; hindi ang mga tag. Dinadala ng Sonarr at Radarr ang kamakailang history ng download. Hindi kailanman inililipat ang mga media file. Hakbang-hakbang: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Ano ang hindi pa nito kaya
 
@@ -287,7 +280,7 @@ Bawat isa ay isinusulat bilang `<outside>:<inside>`. Kaliwang bahagi lang ang ba
 | `-v /tv` | Opsyonal. Isang folder ng Aklatan para sa mga palabas. |
 | `-v /music` | Opsyonal. Isang folder ng Aklatan para sa musika. |
 | `-v /downloads` | Opsyonal. Ang download folder ng downloader mo. |
-| `--read-only=true` | Opsyonal. Ang `/config` at `/tmp` lang ang kailangang masulatan. |
+| `--read-only=true` | Opsyonal. Magdagdag ng `--tmpfs /tmp`; ang `/config` at `/tmp` lang ang kailangang masulatan. |
 | `--user=1000:1000` | Opsyonal. Magsimula bilang nakatakdang user. Hindi na papansinin ang `PUID` at `PGID`. |
 
 Mas maraming variable (reverse proxy, URL base, save path): [Environment variables](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ Hindi kailanman binabago ng HolyArrs ang owner ng mga media o download folder mo
 
 Buksan ang `http://your-server:6262` at gawin agad ang owner account. Walang default na password. Hangga't hindi mo ito nagagawa, ang unang magbubukas ng HolyArrs ang magiging owner.
 
-Ang setup na bubukas pagkatapos ay magtatanong tungkol sa mga folder mo, isang downloader at isang Pinagkukunan. Gabay: [First run](https://docs.HolyArrs.com/start/first-run/).
+Ang setup na bubukas pagkatapos ay magtatanong tungkol sa mga folder mo, isang downloader at isang Indexer. Gabay: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Kung binago ng bagong bersyon ang paraan ng pag-iimbak ng data, gagawa muna ng backup ang HolyArrs. Para bumalik dito: `docker exec holyarrs /holyarrs restore --pre-update`, saka `docker restart holyarrs`. Huwag kailanman tanggalin ang `/config` habang nag-a-update. Tingnan ang [Updates](https://docs.HolyArrs.com/run/updates/).
+Kung binago ng bagong bersyon ang paraan ng pag-iimbak ng data, gagawa muna ng backup ang HolyArrs. Para bumalik, sundin ang [Bumalik sa mas lumang bersyon](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). Huwag kailanman tanggalin ang `/config` habang nag-a-update.
 
 ## Seguridad
 
@@ -401,7 +394,7 @@ Higit pa: [Pag-troubleshoot](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | Isang tanong | [Discord](https://discord.com/invite/mthsvesKpC) |
 | Isang ideya o boto | [r/HolyArrs](https://reddit.com/r/HolyArrs) at ang [roadmap](https://holyarrs.com/roadmap/) |
-| Isang bug | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (bug at roadmap lang) |
+| Isang bug | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (bug, roadmap at mga nakaplanong pull request) |
 | Isang problema sa seguridad | [SECURITY](../SECURITY.md) |
 | Anumang iba pa | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Higit pa: [Pag-troubleshoot](https://docs.HolyArrs.com/help/troubleshooting/).
 
 Basahin ang [CONTRIBUTING](../CONTRIBUTING.md), saka ang [Architecture](../../docs/dev/architecture.md) at [Setup](../../docs/dev/setup.md). Magbukas ng issue bago ang malaking pagbabago.
 
-Sa unang pull request mo, hihilingin ng isang bot na tanggapin mo ang maikling kasunduan sa lisensya ([CLA.md](../CLA.md)). Isang click, isang beses lang.
+Sa unang pull request mo, hihilingin ng isang bot na tanggapin mo ang maikling kasunduan sa lisensya ([CLA.md](../CLA.md)). Sumagot ka ng isang pangungusap, isang beses lang.
 
 ## Lisensya
 

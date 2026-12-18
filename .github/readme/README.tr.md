@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: Kitaplık'tan dosyaları elle içe aktarın.** Film dosyalarının süresi, görüntüsü ve sesi içe aktarmadan önce kontrol edilir, ayrıca birçok düzeltme var. [Yenilikler](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: güvenlik düzeltmeleri, lütfen güncelle.** 1.4.3, Tautulli'den Plex geçmişini içe aktarmayı, Explore'da ülkeye göre filtreyi ve yerleşik TorrentLeech'i ekledi. [Yenilikler](https://holyarrs.com/whats-new/)
 
 > HolyArrs'ındaki her afiş, fragman ve puan, kendim çalıştırıp ödediğim bir sunucudan geliyor; böylece herkes için ücretsiz kalıyor. HolyArrs film gecene biraz güzellik kattıysa, sponsor olmak hepimiz için ışıkları açık tutar 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b>, dizilerin, filmlerin ve müziğin için kendi sunucunda çalışan tek bir uygulama.<br>Bir yayın uygulaması gibi gez, istediğini iste, gerisini o halleder.</p>
 
-<p align="center"><b>Yaklaşık 16.1 MB indirme · yeni kurulumda boştayken yaklaşık 95 MiB RAM · amd64, arm64, armv7</b><br><sub>Yerine geçtiği altı uygulamanın indirme boyutu birlikte 685.0 MB.</sub></p>
+<p align="center"><b>Yaklaşık 16.1 MB indirme · yeni kurulumda boştayken yaklaşık 93 MiB RAM · amd64, arm64, armv7</b><br><sub>Yerine geçtiği altı uygulamanın indirme boyutu birlikte 685.0 MB.</sub></p>
 
 <p align="center"><a href="#quick-start">Hızlı başlangıç</a> · <a href="#why">Neden</a> · <a href="#what-it-does">Ne yapar</a> · <a href="#moving">Diğer uygulamalardan geçiş</a> · <a href="#manual">El kitabı</a> · <a href="#help">Yardım</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-`http://your-server:6262` adresini aç ve sahip hesabını oluştur. Kısa bir kurulum seni klasörlerden, bir indiriciden ve bir Kaynak'tan geçirir.
+`http://your-server:6262` adresini aç ve sahip hesabını oluştur. Kısa bir kurulum seni klasörlerden, bir indiriciden ve bir İndeksleyici'den geçirir.
 
 Aranacak API anahtarı yok. İkinci bir konteyner yok. Her ayar aşağıda [el kitabında](#manual) anlatılıyor.
 
@@ -98,32 +98,26 @@ Ben tek uygulama istedim. Tek giriş, tek port, bakılacak tek yer.
 
 Ben de yaptım.
 
-| Uygulama | İndirme (amd64) | Boşta RAM | Giriş | Web portu |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Altısı birlikte** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| Uygulama | İndirme (amd64) | Boşta RAM | Hazır olma |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr ve Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>Yaklaşık 43 kat küçük. Sıkıştırılmış registry indirmesi, linuxserver.io imajları, amd64, 2026-11-13'de ölçüldü. Boşta RAM, 10,000 başlık ve 55,000 film ve bölümle ölçüldü. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>Yaklaşık 43 kat küçük, 8.5 kat daha az RAM ve yarım saniyede hazır. İndirme boyutu Docker Hub'da gösterildiği gibi (linuxserver.io imajları, amd64), 2026-11-13'te ölçüldü. RAM ve açılış süresi 2026-12-06'da yeni kurulumlarda ölçüldü, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Bir başlık iste, Kütüphanende belirsin
 
-Biri bir başlık ister. HolyArrs Kaynaklarını arar, Seçim kurallarınla en iyi sürüm adayını seçer, indiricine gönderir ve Kütüphanene yerleştirir. Dosya geldiğinde medya sunucun haberdar olur.
+Biri bir başlık ister. HolyArrs İndeksleyicilerini arar, Kalite kurallarınla en iyi sürüm adayını seçer, indiricine gönderir ve Kütüphanene yerleştirir. Dosya geldiğinde medya sunucun haberdar olur.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Bir yayın uygulaması gibi gez. Her şeyi iste. Bulur. Doğrudan indiricine. Altyazılar saklanır. Kütüphanene." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Bir yayın uygulaması gibi gez. Bir başlığın üzerine gel, fragman oynasın. |
-| 🙋 **Requests** | Bir dizinin tamamı ya da tek bir sezon. Sen onaylarsın ya da güvendiğin kişilerin sırayı atlamasına izin verirsin. Plex ve Pulsarr izleme listeleri isteğe dönüşebilir. |
-| 🎯 **Pick rules** | Hangi sürüm adayının kazanacağına sen karar verirsin: boyut, kalite, dil. |
+| 🙋 **Requests** | Bir film, bir dizinin tamamı ya da tek bir sezon. Sen onaylarsın ya da güvendiğin kişilerin sırayı atlamasına izin verirsin. Plex ve Pulsarr izleme listeleri isteğe dönüşebilir. |
+| 🎯 **Quality Rules** | Hangi sürüm adayının kazanacağına sen karar verirsin: boyut, kalite, dil. |
 | 💬 **Altyazı** | Seçtiğin dillerde, altyazı sitelerinden bulunur ve dosyayla birlikte saklanır. |
 | 📅 **Calendar** | Takip ettiğin her şey için sıradaki yayınlar. |
 | 🔔 **Alerts** | Discord, e-posta, Telegram, ntfy, Gotify, Pushover ya da bir webhook. |
@@ -154,27 +148,26 @@ Biri bir başlık ister. HolyArrs Kaynaklarını arar, Seçim kurallarınla en i
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="İndiriciler: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Medya sunucuları: Plex, Jellyfin, Emby." /></picture>
 
 - **İndiriciler:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Medya sunucuları:** Plex, Jellyfin, Emby
-- **Kaynaklar:** herhangi bir Torznab ya da Newznab indeksleyicisi, ya da Prowlarr veya Jackett
-- **Kurulumunu şuradan içe aktarır:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Medya sunucuları:** Plex, Jellyfin, Emby, Silo (önizleme), Kodi, Navidrome/Subsonic
+- **İndeksleyiciler:** yerleşik torrent siteleri, herhangi bir Torznab ya da Newznab indeksleyicisi, ya da kendi Prowlarr veya Jackett'ın
 
 <a id="moving"></a>
 
 ## 🚚 Eski kurulumunu yanında getir
 
-**Settings > Import from other apps** yolunu aç, her eski uygulamanın adresini ve API anahtarını (ya da bir yedek zip'ini) ekle, nelerin geleceğini seç, sonra **Import**'u seç. İçe aktarmayı sonradan geri alabilirsin.
+**Settings > Import from Old Apps** yolunu aç, her eski uygulamanın adresini ve API anahtarını (qBittorrent için: ya da kullanıcı adı ve parolasını) (ya da bir yedek zip'ini) ekle, nelerin geleceğini seç, sonra **Import**'u seç. İçe aktarmayı sonradan geri alabilirsin.
 
 | Kaynak | Neler gelir |
 |---|---|
-| Sonarr, Radarr, Lidarr | Kütüphane klasörleri, başlıklar, Seçim kuralları olarak kalite profilleri, dışlamalar, adlandırma, indeksleyiciler ve indirme istemcileri |
-| Prowlarr | Kaynak olarak indeksleyiciler |
-| Bazarr | Varsayılan altyazı dilleri |
+| Sonarr, Radarr, Lidarr | Kütüphane klasörleri, başlıklar, Kalite kuralları olarak kalite profilleri, dışlamalar, adlandırma, indeksleyiciler ve indirme istemcileri |
+| Prowlarr | İndeksleyiciler |
+| Bazarr | Varsayılan altyazı dilleri ve hesap gerektirmeyen altyazı siteleri |
 | Seerr, Overseerr | Kişiler ve bekleyen ya da onaylanmış istekleri |
 | qBittorrent, SABnzbd | İndiriciler |
 
 HolyArrs eski uygulamalarını sadece okur, içlerinde hiçbir şeyi değiştirmez. Güvenene kadar ikisini yan yana çalıştırabilirsin.
 
-Anahtarlar ve parolalar geride kalır; onları yeniden yazarsın ya da bir dosyadan içe aktarırsın. Özel formatlar, etiketler ve geçmiş gelmez. Medya dosyaları asla taşınmaz. Adım adım: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+Anahtarlar ve parolalar geride kalır; onları yeniden yazarsın ya da bir dosyadan içe aktarırsın. Özel formatlar, onları puanlayan Kalite kurallarının özellikleri olarak gelir; etiketler gelmez. Sonarr ve Radarr yakın tarihli indirme geçmişini getirir. Medya dosyaları asla taşınmaz. Adım adım: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Henüz yapmadıkları
 
@@ -287,7 +280,7 @@ Her biri `<outside>:<inside>` biçiminde yazılır. Sadece sol tarafı değişti
 | `-v /tv` | İsteğe bağlı. Bir dizi Kütüphane klasörü. |
 | `-v /music` | İsteğe bağlı. Bir müzik Kütüphane klasörü. |
 | `-v /downloads` | İsteğe bağlı. İndiricinin indirme klasörü. |
-| `--read-only=true` | İsteğe bağlı. Sadece `/config` ve `/tmp` yazılabilir olmalı. |
+| `--read-only=true` | İsteğe bağlı. `--tmpfs /tmp` ekle; yalnızca `/config` ve `/tmp` yazılabilir olmalı. |
 | `--user=1000:1000` | İsteğe bağlı. Sabit bir kullanıcıyla başlat. O zaman `PUID` ve `PGID` yok sayılır. |
 
 Daha fazla değişken (ters proxy, URL base, kayıt yolu): [Ortam değişkenleri](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs medya ya da indirme klasörlerinin sahibini asla değiştirmez. O kulla
 
 `http://your-server:6262` adresini aç ve sahip hesabını hemen oluştur. Varsayılan parola yok. Sen oluşturana kadar HolyArrs'ı ilk açan kişi sahip olur.
 
-Ardından açılan kurulum senden klasörlerini, bir indiriciyi ve bir Kaynak'ı ister. Rehber: [First run](https://docs.HolyArrs.com/start/first-run/).
+Ardından açılan kurulum senden klasörlerini, bir indiriciyi ve bir İndeksleyici'yi ister. Rehber: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Yeni sürüm verilerin saklanma biçimini değiştiriyorsa HolyArrs önce bir yedek alır. Ona geri dönmek için: `docker exec holyarrs /holyarrs restore --pre-update`, ardından `docker restart holyarrs`. Güncelleme sırasında `/config` klasörünü asla silme. [Updates](https://docs.HolyArrs.com/run/updates/) sayfasına bak.
+Yeni sürüm verilerin saklanma biçimini değiştiriyorsa HolyArrs önce bir yedek alır. Geri dönmek için [Eski sürüme geri dön](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version) adımlarını izle. Güncelleme sırasında `/config` klasörünü asla silme.
 
 ## Güvenlik
 
@@ -401,7 +394,7 @@ Daha fazlası: [Sorun giderme](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | Bir soru | [Discord](https://discord.com/invite/mthsvesKpC) |
 | Bir fikir ya da bir oy | [r/HolyArrs](https://reddit.com/r/HolyArrs) ve [yol haritası](https://holyarrs.com/roadmap/) |
-| Bir hata | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (sadece hatalar ve yol haritası) |
+| Bir hata | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (hatalar, yol haritası ve planlanan pull request'ler) |
 | Bir güvenlik sorunu | [SECURITY](../SECURITY.md) |
 | Başka her şey | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Daha fazlası: [Sorun giderme](https://docs.HolyArrs.com/help/troubleshooting/).
 
 [CONTRIBUTING](../CONTRIBUTING.md) dosyasını oku, sonra [Architecture](../../docs/dev/architecture.md) ve [Setup](../../docs/dev/setup.md) dosyalarını. Büyük bir değişiklikten önce bir issue aç.
 
-İlk pull request'inde bir bot, kısa bir lisans sözleşmesini kabul etmeni ister ([CLA.md](../CLA.md)). Tek tık, bir kez.
+İlk pull request'inde bir bot, kısa bir lisans sözleşmesini kabul etmeni ister ([CLA.md](../CLA.md)). Tek bir cümleyle yanıt verirsin, bir kez.
 
 ## Lisans
 

@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2 : importez des fichiers à la main depuis la Bibliothèque.** Les fichiers de films sont vérifiés (durée, vidéo et audio) avant l'import, et plein de corrections. [Quoi de neuf](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4 : correctifs de sécurité, veuillez mettre à jour.** La 1.4.3 a ajouté l'import de l'historique Plex depuis Tautulli, un filtre par pays dans Explore et TorrentLeech intégré. [Quoi de neuf](https://holyarrs.com/whats-new/)
 
 > Chaque affiche, bande-annonce et note de ton HolyArrs vient d'un serveur que je fais tourner et que je paie moi-même, pour qu'il reste gratuit pour tout le monde. Si HolyArrs a rendu ta soirée film un peu meilleure, un sponsor garde la lumière allumée pour nous tous 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> est une application auto-hébergée pour vos séries, vos films et votre musique.<br>Parcourez le catalogue comme sur une application de streaming, demandez ce que vous voulez, et elle s'occupe du reste.</p>
 
-<p align="center"><b>Environ 16.1 MB à télécharger · environ 95 MiB de RAM au repos sur une installation neuve · amd64, arm64, armv7</b><br><sub>Les six applications qu'elle remplace pèsent 685.0 MB au total.</sub></p>
+<p align="center"><b>Environ 16.1 MB à télécharger · environ 93 MiB de RAM au repos sur une installation neuve · amd64, arm64, armv7</b><br><sub>Les six applications qu'elle remplace pèsent 685.0 MB au total.</sub></p>
 
 <p align="center"><a href="#quick-start">Démarrage rapide</a> · <a href="#why">Pourquoi</a> · <a href="#what-it-does">Ce qu'elle fait</a> · <a href="#moving">Venir d'autres applications</a> · <a href="#manual">Le manuel</a> · <a href="#help">Aide</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-Ouvrez `http://your-server:6262` et créez le compte propriétaire. Une courte configuration vous guide pour les dossiers, un outil de téléchargement et un Source.
+Ouvrez `http://your-server:6262` et créez le compte propriétaire. Une courte configuration vous guide pour les dossiers, un outil de téléchargement et un indexeur.
 
 Pas de clés d'API à aller chercher. Pas de second conteneur. Chaque réglage est expliqué dans [le manuel](#manual), plus bas.
 
@@ -98,32 +98,26 @@ Je voulais une seule application. Une connexion, un port, un seul endroit où re
 
 Alors je l'ai créée.
 
-| Application | Téléchargement (amd64) | RAM au repos | Connexions | Ports web |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Les six ensemble** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| Application | Téléchargement (amd64) | RAM au repos | Prête en |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr et Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>Environ 43 fois plus petite. Téléchargement compressé depuis le registre, images linuxserver.io, amd64, mesuré le 2026-11-13. La RAM au repos a été mesurée avec 10,000 titres et 55,000 films et épisodes. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>Environ 43 fois plus petite, 8.5 fois moins de RAM et prête en une demi-seconde. Taille de téléchargement indiquée sur Docker Hub (images linuxserver.io, amd64), mesurée le 2026-11-13. RAM et démarrage mesurés le 2026-12-06 sur des installations neuves, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Demandez un titre, il arrive dans votre bibliothèque
 
-Quelqu'un demande un titre. HolyArrs cherche dans vos Sources, choisit la meilleure version avec vos Pick rules, l'envoie à votre outil de téléchargement et la range dans votre bibliothèque. Votre serveur multimédia est prévenu dès qu'elle arrive.
+Quelqu'un demande un titre. HolyArrs cherche dans vos indexeurs, choisit la meilleure version avec vos Quality Rules, l'envoie à votre outil de téléchargement et la range dans votre bibliothèque. Votre serveur multimédia est prévenu dès qu'elle arrive.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Parcourez comme sur une application de streaming. Demandez ce que vous voulez. Elle le trouve. Directement vers votre outil de téléchargement. Sous-titres conservés. Dans votre bibliothèque." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Parcourez le catalogue comme sur une application de streaming. Survolez un titre et la bande-annonce se lance. |
-| 🙋 **Requests** | Une série entière ou une seule saison. Vous approuvez, ou vous laissez les personnes de confiance passer devant. Les listes de suivi de Plex et de Pulsarr peuvent devenir des demandes. |
-| 🎯 **Pick rules** | Vous décidez quelle version l'emporte : taille, qualité, langue. |
+| 🙋 **Requests** | Un film, une série entière ou une seule saison. Vous approuvez, ou vous laissez les personnes de confiance passer devant. Les listes de suivi de Plex et de Pulsarr peuvent devenir des demandes. |
+| 🎯 **Quality Rules** | Vous décidez quelle version l'emporte : taille, qualité, langue. |
 | 💬 **Sous-titres** | Dans les langues que vous choisissez, trouvés sur des sites de sous-titres et conservés avec le fichier. |
 | 📅 **Calendar** | Ce qui passe bientôt pour tout ce que vous suivez. |
 | 🔔 **Alerts** | Discord, e-mail, Telegram, ntfy, Gotify, Pushover ou un webhook. |
@@ -154,27 +148,26 @@ Quelqu'un demande un titre. HolyArrs cherche dans vos Sources, choisit la meille
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="Outils de téléchargement : qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Serveurs multimédias : Plex, Jellyfin, Emby." /></picture>
 
 - **Outils de téléchargement :** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Serveurs multimédias :** Plex, Jellyfin, Emby
-- **Sources :** n'importe quel indexeur Torznab ou Newznab, ou Prowlarr ou Jackett
-- **Reprend votre configuration depuis :** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Serveurs multimédias :** Plex, Jellyfin, Emby, Silo (aperçu), Kodi, Navidrome/Subsonic
+- **Indexeurs :** sites de torrents intégrés, n'importe quel indexeur Torznab ou Newznab, ou votre Prowlarr ou Jackett
 
 <a id="moving"></a>
 
 ## 🚚 Reprenez votre ancienne configuration
 
-Ouvrez **Settings > Import from other apps**, ajoutez l'adresse et la clé d'API de chaque ancienne application (ou un zip de sauvegarde), choisissez ce qui doit venir, puis choisissez **Import**. Vous pourrez annuler une importation plus tard.
+Ouvrez **Settings > Import from Old Apps**, ajoutez l'adresse et la clé d'API de chaque ancienne application (qBittorrent : ou le nom d'utilisateur et le mot de passe), ou un zip de sauvegarde, choisissez ce qui doit venir, puis choisissez **Import**. Vous pourrez annuler une importation plus tard.
 
 | Depuis | Ce qui est repris |
 |---|---|
-| Sonarr, Radarr, Lidarr | Library folders, titres, profils de qualité sous forme de Pick rules, exclusions, nommage, indexeurs et clients de téléchargement |
-| Prowlarr | Les indexeurs, sous forme de Sources |
-| Bazarr | Les langues de sous-titres par défaut |
+| Sonarr, Radarr, Lidarr | Library folders, titres, profils de qualité sous forme de Quality Rules, exclusions, nommage, indexeurs et clients de téléchargement |
+| Prowlarr | Les indexeurs |
+| Bazarr | Les langues de sous-titres par défaut et les sites de sous-titres qui ne demandent pas de compte |
 | Seerr, Overseerr | Les personnes et leurs demandes en attente ou approuvées |
 | qBittorrent, SABnzbd | Les outils de téléchargement |
 
 HolyArrs ne fait que lire vos anciennes applications et n'y change rien, donc vous pouvez faire tourner les deux côte à côte jusqu'à ce que vous lui fassiez confiance.
 
-Les clés et les mots de passe restent sur place ; vous les saisissez de nouveau ou vous les importez depuis un fichier. Les formats personnalisés, les étiquettes et l'historique ne sont pas repris. Les fichiers multimédias ne bougent jamais. Pas à pas : [Importer depuis d'autres applications](https://docs.HolyArrs.com/migrate/).
+Les clés et les mots de passe restent sur place ; vous les saisissez de nouveau ou vous les importez depuis un fichier. Les formats personnalisés sont repris comme caractéristiques des Quality Rules qui les notent ; les étiquettes, non. Sonarr et Radarr apportent l'historique récent des téléchargements. Les fichiers multimédias ne bougent jamais. Pas à pas : [Importer depuis d'autres applications](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Ce qu'elle ne fait pas encore
 
@@ -287,7 +280,7 @@ Chacun s'écrit `<extérieur>:<intérieur>`. Ne changez que le côté gauche.
 | `-v /tv` | Facultatif. Un Library folder de séries. |
 | `-v /music` | Facultatif. Un Library folder de musique. |
 | `-v /downloads` | Facultatif. Le dossier de téléchargement de votre outil de téléchargement. |
-| `--read-only=true` | Facultatif. Seuls `/config` et `/tmp` ont besoin d'être accessibles en écriture. |
+| `--read-only=true` | Facultatif. Ajoutez `--tmpfs /tmp` ; seuls `/config` et `/tmp` ont besoin d'être accessibles en écriture. |
 | `--user=1000:1000` | Facultatif. Démarre avec un utilisateur fixe. `PUID` et `PGID` sont alors ignorés. |
 
 Autres variables (reverse proxy, base d'URL, chemin d'enregistrement) : [Variables d'environnement](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs ne change jamais le propriétaire de vos dossiers multimédias ou de t�
 
 Ouvrez `http://your-server:6262` et créez tout de suite le compte propriétaire. Il n'y a pas de mot de passe par défaut. Tant que vous ne l'avez pas créé, la première personne qui ouvre HolyArrs devient propriétaire.
 
-La configuration qui s'ouvre ensuite vous demande vos dossiers, un outil de téléchargement et un Source. Guide : [Premier lancement](https://docs.HolyArrs.com/start/first-run/).
+La configuration qui s'ouvre ensuite vous demande vos dossiers, un outil de téléchargement et un indexeur. Guide : [Premier lancement](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Si la nouvelle version change la façon dont les données sont stockées, HolyArrs fait d'abord une sauvegarde. Pour y revenir : `docker exec holyarrs /holyarrs restore --pre-update`, puis `docker restart holyarrs`. Ne supprimez jamais `/config` pendant une mise à jour. Voir [Mises à jour](https://docs.HolyArrs.com/run/updates/).
+Si la nouvelle version change la façon dont les données sont stockées, HolyArrs fait d'abord une sauvegarde. Pour revenir en arrière, suivez [Revenir à l'ancienne version](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). Ne supprimez jamais `/config` pendant une mise à jour.
 
 ## Sécurité
 
@@ -401,7 +394,7 @@ Plus d'infos : [Dépannage](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | Une question | [Discord](https://discord.com/invite/mthsvesKpC) |
 | Une idée ou un vote | [r/HolyArrs](https://reddit.com/r/HolyArrs) et la [feuille de route](https://holyarrs.com/roadmap/) |
-| Un bug | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (bugs et feuille de route uniquement) |
+| Un bug | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (bugs, feuille de route et pull requests prévues) |
 | Un problème de sécurité | [SECURITY](../SECURITY.md) |
 | Autre chose | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Plus d'infos : [Dépannage](https://docs.HolyArrs.com/help/troubleshooting/).
 
 Lisez [CONTRIBUTING](../CONTRIBUTING.md), puis [Architecture](../../docs/dev/architecture.md) et [Installation](../../docs/dev/setup.md). Ouvrez une issue avant un gros changement.
 
-À votre première pull request, un bot vous demande d'accepter un court accord de licence ([CLA.md](../CLA.md)). Un clic, une seule fois.
+À votre première pull request, un bot vous demande d'accepter un court accord de licence ([CLA.md](../CLA.md)). Vous répondez par une phrase, une seule fois.
 
 ## Licence
 

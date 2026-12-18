@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: impordi faile käsitsi Kogust.** Filmifailide pikkust, videot ja heli kontrollitakse enne importi, lisaks palju parandusi. [Mis uut](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: turvaparandused, palun uuenda.** 1.4.3 lisas Plexi ajaloo impordi Tautullist, Explore'i riigifiltri ja sisseehitatud TorrentLeechi. [Mis uut](https://holyarrs.com/whats-new/)
 
 > Iga poster, treiler ja hinnang sinu HolyArrsis tuleb serverist, mida ma ise pean ja mille eest ise maksan, et see jääks kõigile tasuta. Kui HolyArrs tegi sinu filmiõhtu veidi paremaks, hoiab sponsor tuled meil kõigil põlemas 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> on üks isehostitav rakendus sinu sarjade, filmide ja muusika jaoks.<br>Sirvi nagu voogedastusrakenduses, soovi, mida tahad, ja ülejäänu teeb ta ise.</p>
 
-<p align="center"><b>Umbes 16.1 MB allalaadimist · umbes 95 MiB RAM-i tühikäigul värskel paigaldusel · amd64, arm64, armv7</b><br><sub>Kuus rakendust, mille ta asendab, on kokku 685.0 MB.</sub></p>
+<p align="center"><b>Umbes 16.1 MB allalaadimist · umbes 93 MiB RAM-i tühikäigul värskel paigaldusel · amd64, arm64, armv7</b><br><sub>Kuus rakendust, mille ta asendab, on kokku 685.0 MB.</sub></p>
 
 <p align="center"><a href="#quick-start">Kiirstart</a> · <a href="#why">Miks</a> · <a href="#what-it-does">Mida ta teeb</a> · <a href="#moving">Import teistest rakendustest</a> · <a href="#manual">Käsiraamat</a> · <a href="#help">Abi</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-Ava `http://your-server:6262` ja loo omaniku konto. Lühike seadistus viib sind läbi kaustade, allalaadija ja allika.
+Ava `http://your-server:6262` ja loo omaniku konto. Lühike seadistus viib sind läbi kaustade, allalaadija ja indekseri.
 
 Ühtegi API-võtit pole vaja taga otsida. Teist konteinerit pole. Iga säte on allpool [käsiraamatus](#manual) lahti seletatud.
 
@@ -98,32 +98,26 @@ Ma tahtsin ühte rakendust. Üks sisselogimine, üks port, üks koht, kust vaada
 
 Nii ma selle ehitasin.
 
-| Rakendus | Allalaadimine (amd64) | RAM tühikäigul | Sisselogimisi | Veebiporte |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Kõik kuus kokku** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| Rakendus | Allalaadimine (amd64) | RAM tühikäigul | Valmis |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr ja Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>Umbes 43 korda väiksem. Pakitud registry allalaadimine, linuxserver.io image'id, amd64, mõõdetud 2026-11-13. RAM tühikäigul mõõdetud 10,000 pealkirja ning 55,000 filmi ja episoodiga. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>Umbes 43 korda väiksem, 8.5 korda vähem RAM-i ja valmis poole sekundiga. Allalaadimise suurus Docker Hubi järgi (linuxserver.io image'id, amd64), mõõdetud 2026-11-13. RAM ja käivitus mõõdetud 2026-12-06 värsketel paigaldustel, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Soovi pealkirja ja see ilmub sinu meediakogusse
 
-Keegi soovib pealkirja. HolyArrs otsib sinu allikatest, valib sinu valikureeglitega parima väljalaske, saadab selle sinu allalaadijale ja paneb sinu meediakogusse. Sinu meediaserver saab sellest teada, kui see kohale jõuab.
+Keegi soovib pealkirja. HolyArrs otsib sinu indekseritest, valib sinu kvaliteedireeglitega parima väljalaske, saadab selle sinu allalaadijale ja paneb sinu meediakogusse. Sinu meediaserver saab sellest teada, kui see kohale jõuab.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Sirvi nagu voogedastusrakenduses. Soovi mida tahes. See leitakse üles. Otse sinu allalaadijasse. Subtiitrid säilivad. Sinu meediakogusse." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Sirvi nagu voogedastusrakenduses. Vii kursor pealkirja kohale ja treiler hakkab mängima. |
-| 🙋 **Requests** | Terve sari või üks hooaeg. Sina kinnitad või lased usaldatud inimestel järjekorrast mööda minna. Plexi ja Pulsarri vaatamisnimekirjadest saavad päringud. |
-| 🎯 **Pick rules** | Sina otsustad, milline väljalase võidab: suurus, kvaliteet, keel. |
+| 🙋 **Requests** | Film, terve sari või üks hooaeg. Sina kinnitad või lased usaldatud inimestel järjekorrast mööda minna. Plexi ja Pulsarri vaatamisnimekirjadest saavad päringud. |
+| 🎯 **Quality Rules** | Sina otsustad, milline väljalase võidab: suurus, kvaliteet, keel. |
 | 💬 **Subtiitrid** | Sinu valitud keeltes, leitud subtiitrisaitidelt ja salvestatud faili kõrvale. |
 | 📅 **Calendar** | Mis läheb järgmisena eetrisse, kõige kohta, mida jälgid. |
 | 🔔 **Alerts** | Discord, e-post, Telegram, ntfy, Gotify, Pushover või webhook. |
@@ -154,27 +148,26 @@ Keegi soovib pealkirja. HolyArrs otsib sinu allikatest, valib sinu valikureeglit
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="Allalaadijad: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Meediaserverid: Plex, Jellyfin, Emby." /></picture>
 
 - **Allalaadijad:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Meediaserverid:** Plex, Jellyfin, Emby
-- **Allikad:** iga Torznabi või Newznabi indekser, või Prowlarr või Jackett
-- **Toob sinu seadistuse üle rakendustest:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Meediaserverid:** Plex, Jellyfin, Emby, Silo (eelvaade), Kodi, Navidrome/Subsonic
+- **Indekserid:** sisseehitatud torrentisaidid, iga Torznabi või Newznabi indekser, või sinu Prowlarr või Jackett
 
 <a id="moving"></a>
 
 ## 🚚 Võta oma vana seadistus kaasa
 
-Ava **Settings > Import from other apps**, lisa iga vana rakenduse aadress ja API-võti (või varukoopia zip), vali, mis üle tuleb, ja vali siis **Import**. Impordi saad hiljem tagasi võtta.
+Ava **Settings > Import from Old Apps**, lisa iga vana rakenduse aadress ja API-võti (qBittorrent: või kasutajanimi ja parool) või varukoopia zip, vali, mis üle tuleb, ja vali siis **Import**. Impordi saad hiljem tagasi võtta.
 
 | Kust | Mis üle tuleb |
 |---|---|
-| Sonarr, Radarr, Lidarr | Meediakogu kaustad, pealkirjad, kvaliteediprofiilid valikureeglitena, välistused, nimetamine, indekserid ja allalaadijad |
-| Prowlarr | Indekserid allikatena |
-| Bazarr | Vaikimisi subtiitrite keeled |
+| Sonarr, Radarr, Lidarr | Meediakogu kaustad, pealkirjad, kvaliteediprofiilid kvaliteedireeglitena, välistused, nimetamine, indekserid ja allalaadijad |
+| Prowlarr | Indekserid |
+| Bazarr | Vaikimisi subtiitrite keeled ja kontot mittevajavad subtiitrisaidid |
 | Seerr, Overseerr | Inimesed ja nende ootel või kinnitatud soovid |
 | qBittorrent, SABnzbd | Allalaadijad |
 
 HolyArrs ainult loeb sinu vanu rakendusi ega muuda neis midagi, nii et saad mõlemat kõrvuti kasutada, kuni sellesse usaldust tunned.
 
-Võtmed ja paroolid jäävad maha; sisesta need uuesti või impordi failist. Kohandatud vormingud, sildid ja ajalugu üle ei tule. Meediafaile ei liigutata kunagi. Samm-sammult: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+Võtmed ja paroolid jäävad maha; sisesta need uuesti või impordi failist. Kohandatud vormingud tulevad üle neid hindavate kvaliteedireeglite omadustena; sildid ei tule. Sonarr ja Radarr toovad kaasa hiljutise allalaadimiste ajaloo. Meediafaile ei liigutata kunagi. Samm-sammult: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Mida ta veel ei tee
 
@@ -287,7 +280,7 @@ Igaüks kirjutatakse kujul `<outside>:<inside>`. Muuda ainult vasakut poolt.
 | `-v /tv` | Valikuline. Sarjade meediakogu kaust. |
 | `-v /music` | Valikuline. Muusika meediakogu kaust. |
 | `-v /downloads` | Valikuline. Sinu allalaadija allalaadimiskaust. |
-| `--read-only=true` | Valikuline. Kirjutatavad peavad olema ainult `/config` ja `/tmp`. |
+| `--read-only=true` | Valikuline. Lisa `--tmpfs /tmp`; kirjutatavad peavad olema ainult `/config` ja `/tmp`. |
 | `--user=1000:1000` | Valikuline. Käivita kindla kasutajana. `PUID` ja `PGID` jäetakse siis tähelepanuta. |
 
 Rohkem muutujaid (reverse proxy, URL-i baas, salvestustee): [Keskkonnamuutujad](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs ei muuda kunagi sinu meedia- ega allalaadimiskaustade omanikku. Anna se
 
 Ava `http://your-server:6262` ja loo omaniku konto kohe. Vaikeparooli pole. Kuni sa seda ei tee, saab omanikuks see, kes HolyArrsi esimesena avab.
 
-Seadistus, mis seejärel avaneb, küsib sinu kaustu, allalaadijat ja allikat. Juhend: [First run](https://docs.HolyArrs.com/start/first-run/).
+Seadistus, mis seejärel avaneb, küsib sinu kaustu, allalaadijat ja indekserit. Juhend: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Kui uus versioon muudab andmete salvestamise viisi, teeb HolyArrs enne varukoopia. Sellele tagasi minemiseks: `docker exec holyarrs /holyarrs restore --pre-update`, siis `docker restart holyarrs`. Ära kunagi eemalda uuenduse ajal `/config`. Vaata [Updates](https://docs.HolyArrs.com/run/updates/).
+Kui uus versioon muudab andmete salvestamise viisi, teeb HolyArrs enne varukoopia. Tagasi minemiseks järgi juhist [Vanema versiooni juurde tagasi](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). Ära kunagi eemalda uuenduse ajal `/config`.
 
 ## Turvalisus
 
@@ -401,7 +394,7 @@ Rohkem: [Tõrkeotsing](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | Küsimus | [Discord](https://discord.com/invite/mthsvesKpC) |
 | Idee või hääl | [r/HolyArrs](https://reddit.com/r/HolyArrs) ja [teekaart](https://holyarrs.com/roadmap/) |
-| Viga | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (ainult vead ja teekaart) |
+| Viga | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (vead, teekaart ja kavandatud pull requestid) |
 | Turvaprobleem | [SECURITY](../SECURITY.md) |
 | Midagi muud | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Rohkem: [Tõrkeotsing](https://docs.HolyArrs.com/help/troubleshooting/).
 
 Loe [CONTRIBUTING](../CONTRIBUTING.md), siis [Architecture](../../docs/dev/architecture.md) ja [Setup](../../docs/dev/setup.md). Ava issue enne suuremat muudatust.
 
-Sinu esimesel pull requestil palub bot sul nõustuda lühikese litsentsilepinguga ([CLA.md](../CLA.md)). Üks klõps, üks kord.
+Sinu esimesel pull requestil palub bot sul nõustuda lühikese litsentsilepinguga ([CLA.md](../CLA.md)). Vastad ühe lausega, üks kord.
 
 ## Litsents
 

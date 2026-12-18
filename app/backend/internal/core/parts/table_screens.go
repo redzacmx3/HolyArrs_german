@@ -25,6 +25,8 @@ var screenOwners = map[string]Owner{
 	"/invite/[token]":                Core,
 	"/downloads":                     Core,
 	"/downloads/history":             Core,
+	"/downloads/groups":              Core,
+	"/activity/playback":             Media,
 	"/health":                        Core,
 	"/downloads/decide":              Media,
 	"/downloads/turned-down":         Core,
@@ -52,16 +54,29 @@ var screenOwners = map[string]Owner{
 	"/requests/reports":              Core,
 	"/settings":                      Core,
 	"/settings/account":              Core,
+	"/settings/[group]":              Core,
+	"/settings/security":             Core,
+	"/settings/my-alerts":            Core,
+	"/settings/request-apps":         Core,
+	"/settings/download-apps":        Core,
 	"/settings/appearance":           Core,
+	"/settings/home-explore":         Core,
 	"/settings/danger":               Core,
 	"/settings/health":               Core,
 	"/settings/alerts":               Core,
+	"/settings/email":                Core,
 	"/settings/backups":              Core,
-	"/plugins":                       Core,
-	"/plugins/[plugin]/[page]":       Core,
+	"/settings/storage":              Core,
+	"/add-ons":                       Core,
+	"/add-ons/themes":                Core,
+	"/add-ons/languages":             Core,
+	"/add-ons/indexers":              Core,
+	"/add-ons/[plugin]/[page]":       Core,
 	"/settings/move":                 Core,
 	"/settings/downloaders":          Core,
+	"/settings/download-handling":    Core,
 	"/settings/library-folders":      Core,
+	"/settings/cleanup":              Core,
 	"/settings/media-servers":        Core,
 	"/settings/parts":                Core,
 	"/settings/sign-in":              Core,
@@ -95,6 +110,7 @@ var loopOwners = map[string]Owner{
 	"backups":          Core,
 	"downloads":        Core,
 	"schedules":        Core,
+	"startup_retry":    Core,
 	"sessions":         Core,
 	"log_secrets":      Core,
 	"health":           Core,
@@ -107,12 +123,16 @@ var loopOwners = map[string]Owner{
 	"jobs_migrate":     Core,
 	"jobs_translate":   Core,
 	"jobs_make":        Core,
+	"jobs_rescan":      Core,
 	"stranded_imports": Media,
 	"watch_folders":    Media,
 	"pack_watched":     Media,
 	"watch_history":    Media,
 	"owned_titles":     Media,
+	"plex_playback":    Media,
 	"plex_labels":      Media,
+	"plex_artwork":     Media,
+	"media_favourites": Media,
 	"default_tracks":   Media,
 	"gates":            movies,
 	"omdb_scores":      Media,
@@ -121,6 +141,8 @@ var loopOwners = map[string]Owner{
 	"follow_notices":   Media,
 	"music_warm":       music,
 	"trailer_pass":     Media,
+
+	"release_policy_holds": Media,
 }
 
 // JobKinds gives every Job kind its owner. A Job of a part that is off
@@ -175,7 +197,8 @@ var jobOwners = map[string]Owner{
 	"subtitle_make":      subtitles,
 
 	// Requests.
-	"sync_plex_watchlists": wishlist,
+	"sync_plex_watchlists":    wishlist,
+	"sync_wetrakr_watchlists": wishlist,
 }
 
 // ScreenOwner finds the owner of a web path such as /library/12: the
@@ -213,6 +236,7 @@ func ScreenOwner(path string) (Owner, bool) {
 // editing or removing a title. Nothing optional runs through them: Jobs
 // they queue wait for the next normal start.
 var SafeLibrary = map[string]bool{
+	"GET /api/v1/library/grid":         true,
 	"GET /api/v1/titles":               true,
 	"GET /api/v1/titles/owned":         true,
 	"GET /api/v1/home":                 true,

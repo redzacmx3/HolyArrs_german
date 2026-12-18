@@ -2,6 +2,7 @@ package downloads
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"strconv"
@@ -68,7 +69,7 @@ func clientRow(d domain.Downloader, j Job) DownloadRow {
 		DownloadView: DownloadView{State: st, Label: PhaseLabels[ph], Progress: j.Progress, Speed: j.Speed, UpSpeed: j.UpSpeed, Seeds: j.Seeds, Peers: j.Peers, SeedsTotal: j.SeedsTotal, PeersTotal: j.PeersTotal, Active: active},
 		Phase:        ph, Name: j.Name, Downloader: d.Name, DownloaderKind: d.Adapter, Protocol: d.Protocol, Size: j.Size,
 		UpdatedAt: time.Now().UTC(), CanAct: !ReadOnlyFor(d), ClientLocked: ReadOnlyFor(d), ClientItem: true, Outside: true, DownloaderID: d.ID, Hash: j.ID,
-		Category: j.Category, Ratio: &j.Ratio, Limits: j.Limits, ClientHint: clientHint(j.Detail),
+		Category: j.Category, Tags: j.Tags, Ratio: &j.Ratio, Limits: j.Limits, ClientHint: clientHint(j.Detail),
 		QueuePos: j.QueuePos, Tracker: j.Tracker, TrackerProblem: j.TrackerProblem,
 		LimitDown: j.LimitDown, LimitUp: j.LimitUp, LiveKey: LiveKey(d.ID, j.ID),
 	}
@@ -401,7 +402,7 @@ func (a *Web) removeItem(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		DeleteFiles bool `json:"delete_files"`
 	}
-	if r.ContentLength != 0 && !webserver.Decode(w, r, &in, `body is {"delete_files": true or false}`) {
+	if !webserver.DecodeOptional(w, r, &in, `body is {"delete_files": true or false}`) {
 		return
 	}
 	// Removing a torrent HolyArrs did not send is a Downloader owner's call:
@@ -409,16 +410,35 @@ func (a *Web) removeItem(w http.ResponseWriter, r *http.Request) {
 	if !a.itemChangeOK(w, r) {
 		return
 	}
-	a.itemAct(true, func(r *http.Request, e Engine, id string) error {
-		err := e.Remove(r.Context(), id, in.DeleteFiles)
-		if err == nil {
-			if did, perr := strconv.ParseInt(r.PathValue("id"), 10, 64); perr == nil {
-				a.forgetTorrents(r.Context(), did, []string{r.PathValue("hash")})
-				a.itemRemovedEvent(r, did, id, in.DeleteFiles)
+	kept := []FilesKept{}
+	err := a.onItem(r, true, func(e Engine, id string) error {
+		did, perr := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		files, why := in.DeleteFiles, ""
+		if files && perr == nil {
+			if why = a.Manager().sharedKeepByID(r.Context(), e, did, []string{id})[id]; why != "" {
+				files = false
+				kept = append(kept, FilesKept{ID: id, Reason: why})
 			}
 		}
+		err := e.Remove(r.Context(), id, files)
+		if err == nil && perr == nil {
+			a.forgetTorrents(r.Context(), did, []string{r.PathValue("hash")})
+			a.itemRemovedEvent(r, did, id, files, why)
+		}
 		return err
-	})(w, r)
+	})
+	if err != nil {
+		itemError(w, err)
+		return
+	}
+	webserver.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "files_kept": kept})
+}
+
+// FilesKept is a torrent removed without its files because another torrent
+// still uses them.
+type FilesKept struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
 }
 
 // itemDetail is a client item's Info, read live; it has no HolyArrs log.
@@ -471,9 +491,52 @@ func (a *Web) titleOwner(ctx context.Context, titleID int64) string {
 	return webserver.NameFor(ctx, name)
 }
 
-// rowOwners fills each row's Requested by, in one read: the person who
-// picked the download, else the person who added the title, else "Added in <client>" for an
-// outside item (nobody asked HolyArrs for it).
+// automaticRequesterSQL identifies a requester only when the download's slots
+// fit a request that was active when the download was created. A completed
+// request still counts for its original download, but not for later upgrades.
+// Each request counts only for its own copy, as requests.askTarget picks it
+// (4K, a line kept as its own copy, else the plain main copy) and its own parts (seasons, episodes, episodes airing after a
+// future-only request, albums). If eligible requests name different people,
+// don't guess.
+//
+// downloadMatchesAskSQL is that fit on its own (ask a, download d), shared
+// with the Requests page filter so both read a download the same way. It
+// names d only as d.slot_ids; DownloadsView swaps exactly that.
+const downloadMatchesAskSQL = `a.title_id = (SELECT i.title_id FROM slots s JOIN items i ON i.id = s.item_id
+	WHERE s.id = json_extract(d.slot_ids, '$[0]'))
+	AND NOT EXISTS (SELECT 1 FROM json_each(d.slot_ids) j
+		LEFT JOIN slots s ON s.id = j.value LEFT JOIN items i ON i.id = s.item_id
+		LEFT JOIN versions v ON v.id = s.version_id
+		WHERE i.title_id IS NOT a.title_id
+			OR NOT COALESCE((a.four_k = 1 AND v.four_k = 1)
+				OR (a.four_k = 0 AND a.quality_extra = 1 AND a.quality LIKE 'own-_%' AND v.four_k = 0 AND v.ask_line = a.quality)
+				OR (a.four_k = 0 AND NOT (a.quality_extra = 1 AND a.quality LIKE 'own-_%') AND v.four_k = 0 AND v.ask_line = '' AND v.is_main = 1), 0)
+			OR NOT COALESCE((
+			(a.kind = 'movie' AND i.kind = 'movie') OR (a.kind = 'artist' AND i.kind = 'track' AND (json_array_length(a.albums) = 0
+				OR EXISTS (SELECT 1 FROM parts p, json_each(a.albums) al WHERE p.id = i.part_id
+					AND json_extract(p.source_ids, '$.musicbrainz') = json_extract(al.value, '$.mbid')))) OR (a.kind = 'show' AND i.kind = 'episode' AND (
+				(a.future_only = 1 AND julianday(i.air_date) > julianday(a.asked_at))
+				OR (a.future_only = 0 AND json_array_length(a.seasons) = 0 AND json_array_length(a.episodes) = 0)
+				OR EXISTS (SELECT 1 FROM json_each(a.seasons) sn WHERE sn.value = json_extract(i.numbers, '$.season'))
+				OR EXISTS (SELECT 1 FROM json_each(a.episodes) en, json_each(en.value, '$.episodes') ep
+					WHERE json_extract(en.value, '$.season') = json_extract(i.numbers, '$.season')
+					AND ep.value = json_extract(i.numbers, '$.episode'))
+			))
+		), 0))`
+
+const automaticRequesterSQL = `(SELECT MIN(a.asked_by)
+	FROM asks a
+	WHERE ` + downloadMatchesAskSQL + `
+	AND a.state IN ('approved', 'available')
+	AND julianday(a.decided_at) <= julianday(d.created_at)
+	AND (a.state = 'approved' OR julianday(d.created_at) <= julianday(a.available_at))
+	GROUP BY a.title_id
+	HAVING COUNT(DISTINCT a.asked_by) = 1)`
+
+const downloadRequesterSQL = `CASE WHEN json_extract(d.started_by, '$.kind') = 'user' THEN json_extract(d.started_by, '$.id') ELSE ` + automaticRequesterSQL + ` END`
+
+// rowOwners fills Requested by with the picker, otherwise an applicable
+// requester, otherwise the title creator. Outside items never use an ask.
 func (a *Web) rowOwners(ctx context.Context, rows []DownloadRow) {
 	ids := []int64{}
 	for _, r := range rows {
@@ -500,35 +563,44 @@ func (a *Web) rowOwners(ctx context.Context, rows []DownloadRow) {
 			}
 		}
 	})
-	pickers := map[int64]string{}
+	requesters := map[int64]string{}
+	automatic := map[int64]bool{}
 	dids := []int64{}
 	for _, r := range rows {
-		if r.ID != 0 {
+		if r.ID != 0 && !r.Outside {
 			dids = append(dids, r.ID)
 		}
 	}
 	inChunks(dids, func(part []any, marks string) {
-		rs, err := a.read().QueryContext(ctx, `SELECT d.id, u.name FROM downloads d JOIN users u ON u.id = json_extract(d.started_by, '$.id')
-			WHERE d.id IN (`+marks+`) AND json_extract(d.started_by, '$.kind') = 'user'`, part...)
+		rs, err := a.read().QueryContext(ctx, `SELECT d.id, u.name, COALESCE(json_extract(d.started_by, '$.kind') IN ('job', 'system'), 0)
+			FROM downloads d LEFT JOIN users u ON u.id = `+downloadRequesterSQL+`
+			WHERE d.id IN (`+marks+`)`, part...)
 		if err != nil {
 			return
 		}
 		defer rs.Close()
 		for rs.Next() {
 			var id int64
-			var name string
-			if rs.Scan(&id, &name) == nil {
-				pickers[id] = webserver.NameFor(ctx, name)
+			var name sql.NullString
+			var own bool
+			if rs.Scan(&id, &name, &own) == nil {
+				automatic[id] = own
+				if name.Valid {
+					requesters[id] = webserver.NameFor(ctx, name.String)
+				}
 			}
 		}
 	})
 	for i := range rows {
 		r := &rows[i]
+		r.Automatic = !r.Outside && automatic[r.ID]
 		if r.TitleID == 0 {
 			continue
 		}
-		// The person who picked the release comes first, as in the pane.
-		if r.RequestedBy = pickers[r.ID]; r.RequestedBy == "" {
+		if !r.Outside {
+			r.RequestedBy = requesters[r.ID]
+		}
+		if r.RequestedBy == "" {
 			r.RequestedBy = who[r.TitleID]
 		}
 		if r.RequestedBy == "" && r.Outside {

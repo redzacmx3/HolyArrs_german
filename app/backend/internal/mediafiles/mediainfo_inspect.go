@@ -23,8 +23,15 @@ import (
 const (
 	maxElements = 4096
 	maxDepth    = 12
-	maxTracks   = 128
-	maxString   = 256
+	// maxTracks is how many tracks are read, as many as ffprobe takes; any
+	// past it are skipped and the read counts as partial.
+	maxTracks = 1000
+	// maxHeaderElements is maxElements for Matroska and MP4 headers, which
+	// spend a dozen or more on every track.
+	maxHeaderElements = 32768
+	maxString         = 256
+	// maxSampleEntries is the most codec entries one MP4 track may list.
+	maxSampleEntries = 128
 	// maxPrivate is the most bytes of one codec setup (Matroska
 	// CodecPrivate, an MP4 sample entry) read into memory.
 	maxPrivate = 8192
@@ -63,6 +70,7 @@ type Track struct {
 	FrameRate    float64 // frames per second, 0 when not written
 	BitDepth     int
 	HDR          string // "", "HDR10", "HLG", "DV" or "DV+HDR10"
+	DVProfile    int    // Dolby Vision profile; 0 when not written
 
 	// Audio.
 	Channels int
@@ -103,6 +111,7 @@ type Info struct {
 	FrameRate     float64
 	BitDepth      int
 	HDR           string
+	DVProfile     int
 
 	Duration time.Duration
 	// Bitrate is the whole file's average in bits per second (file size
@@ -120,6 +129,7 @@ type headers struct {
 	tracks    []Track
 	duration  time.Duration
 	found     bool // the movie header (Segment, moov) was there
+	skipped   bool // tracks past maxTracks were left out
 }
 
 // losslessCodecs are the audio codecs that keep every sample.
@@ -276,7 +286,7 @@ func buildInfo(h headers, size int64) Info {
 			if firstVideo {
 				firstVideo = false
 				info.Width, info.Height, info.FrameRate, info.BitDepth, info.HDR = t.Width, t.Height, t.FrameRate, t.BitDepth, t.HDR
-				info.DisplayWidth = t.DisplayWidth
+				info.DisplayWidth, info.DVProfile = t.DisplayWidth, t.DVProfile
 			}
 		case "audio":
 			info.AudioTracks++
@@ -304,7 +314,7 @@ func buildInfo(h headers, size int64) Info {
 	}
 	sort.Strings(info.AudioLanguages)
 	info.AudioLanguages = compactStrings(info.AudioLanguages)
-	if info.VideoCodec == "" || info.AudioUnknown {
+	if info.VideoCodec == "" || info.AudioUnknown || h.skipped {
 		info.Status = "partial"
 	} else {
 		info.Status = "complete"
@@ -425,4 +435,24 @@ func min64(a, b int64) int64 {
 		return a
 	}
 	return b
+}
+
+// SniffedExt is ".mkv" or ".mp4" when the file opens like Matroska or MP4,
+// and "" otherwise or when it cannot be read.
+func SniffedExt(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	prefix, err := readAt(f, 0, 8)
+	switch {
+	case err != nil || len(prefix) < 8:
+		return ""
+	case string(prefix[:4]) == "\x1a\x45\xdf\xa3":
+		return ".mkv"
+	case looksLikeMP4(prefix):
+		return ".mp4"
+	}
+	return ""
 }

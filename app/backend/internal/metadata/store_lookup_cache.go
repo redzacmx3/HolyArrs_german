@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,11 +19,15 @@ type LookupCache struct{ Store *database.Store }
 // Get returns the body cached under key when it has not expired at now.
 func (c LookupCache) Get(ctx context.Context, key string, now time.Time) ([]byte, bool, error) {
 	var body []byte
-	err := c.Store.Read().QueryRowContext(ctx, "SELECT body FROM lookup_cache WHERE key = ? AND expires_at > ?", key, database.FormatTime(now)).Scan(&body)
+	err := c.Store.Reader(ctx).QueryRowContext(ctx, "SELECT body FROM lookup_cache WHERE key = ? AND expires_at > ?", key, database.FormatTime(now)).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
-	return body, err == nil, err
+	if err != nil {
+		return body, false, err
+	}
+	body, ok := unpack(body)
+	return body, ok, nil
 }
 
 // GetMany returns the unexpired bodies cached under keys, in bounded chunks
@@ -46,7 +51,7 @@ func (c LookupCache) GetMany(ctx context.Context, keys []string, now time.Time) 
 			ph.WriteByte('?')
 			args = append(args, k)
 		}
-		rows, err := c.Store.Read().QueryContext(ctx, "SELECT key, body FROM lookup_cache WHERE expires_at > ? AND key IN ("+ph.String()+")", args...)
+		rows, err := c.Store.Reader(ctx).QueryContext(ctx, "SELECT key, body FROM lookup_cache WHERE expires_at > ? AND key IN ("+ph.String()+")", args...)
 		if err != nil {
 			return nil, err
 		}
@@ -57,7 +62,9 @@ func (c LookupCache) GetMany(ctx context.Context, keys []string, now time.Time) 
 				_ = rows.Close()
 				return nil, err
 			}
-			out[k] = body
+			if body, ok := unpack(body); ok {
+				out[k] = body
+			}
 		}
 		if err := rows.Err(); err != nil {
 			_ = rows.Close()
@@ -74,7 +81,7 @@ func (c LookupCache) Put(ctx context.Context, key string, body []byte, now, expi
 	return c.Store.Write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`INSERT INTO lookup_cache (key, body, fetched_at, expires_at) VALUES (?, ?, ?, ?)
 			ON CONFLICT (key) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at, expires_at = excluded.expires_at`,
-			key, body, database.FormatTime(now), database.FormatTime(expires)); err != nil {
+			key, pack(body), database.FormatTime(now), database.FormatTime(expires)); err != nil {
 			return err
 		}
 		_, err := tx.Exec("DELETE FROM lookup_cache WHERE key IN (SELECT key FROM lookup_cache WHERE expires_at <= ? LIMIT 100)", database.FormatTime(now))
@@ -82,12 +89,45 @@ func (c LookupCache) Put(ctx context.Context, key string, body []byte, now, expi
 	})
 }
 
-// TrimPrefix keeps the newest keep rows whose key starts with prefix and
-// drops the older ones.
-func (c LookupCache) TrimPrefix(ctx context.Context, prefix string, keep int) error {
-	return c.Store.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`DELETE FROM lookup_cache WHERE key IN (SELECT key FROM lookup_cache WHERE key LIKE ?
-			ORDER BY fetched_at DESC LIMIT -1 OFFSET ?)`, prefix+"%", keep)
+// trimBatch is how many rows one write of TrimKind removes.
+const trimBatch = 50
+
+const pastKeepSQL = "SELECT key, fetched_at FROM lookup_cache WHERE key >= ? AND key < ? ORDER BY fetched_at DESC LIMIT -1 OFFSET ?"
+
+// TrimKind keeps the newest keep answers of one kind (the key up to its
+// first "|") and drops the older ones. They are found on a read connection
+// and go a few at a time, so saves and sign-ins never wait on it for long.
+func (c LookupCache) TrimKind(ctx context.Context, kind string, keep int) error {
+	// "}" is the character after "|", so the range is exactly this kind and
+	// is read from the key's index.
+	rows, err := c.Store.Read().QueryContext(ctx, pastKeepSQL, kind+"|", kind+"}", keep)
+	if err != nil {
 		return err
-	})
+	}
+	defer rows.Close()
+	var old [][2]string
+	for rows.Next() {
+		var r [2]string
+		if err := rows.Scan(&r[0], &r[1]); err != nil {
+			return err
+		}
+		old = append(old, r)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for part := range slices.Chunk(old, trimBatch) {
+		if err := c.Store.Write(ctx, func(tx *sql.Tx) error {
+			for _, r := range part {
+				// An answer saved again since it was listed stays.
+				if _, err := tx.Exec("DELETE FROM lookup_cache WHERE key = ? AND fetched_at = ?", r[0], r[1]); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

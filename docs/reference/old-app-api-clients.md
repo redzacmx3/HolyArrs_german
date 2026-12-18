@@ -1,6 +1,6 @@
 ---
 title: Old-app API clients
-description: Connect Seerr, Overseerr, Bazarr, Prowlarr, Unpackerr, Homepage and Helmarr to HolyArrs step by step.
+description: Connect Seerr, Overseerr, Agregarr, Bazarr, Prowlarr, Unpackerr, Homepage and Helmarr to HolyArrs step by step.
 level: Expert
 sidebar: { order: 2 }
 ---
@@ -13,7 +13,7 @@ Every app uses the Sonarr-side key on `/sonarr` and the Radarr-side key on `/rad
 
 1. In Seerr, open **Settings > Services**.
 2. Click **Add Sonarr Server** and fill in the fields below.
-3. Click **Test**. Seerr lists your pick rules as its quality profiles and your show Library folders as its root folders. Pick the ones new requests use.
+3. Click **Test**. Seerr lists your Quality Rules as its quality profiles and your show Library folders as its root folders. Pick the ones new requests use.
 4. Save.
 5. Click **Add Radarr Server** and repeat with the Radarr-side key and `/radarr`.
 
@@ -47,10 +47,28 @@ If it does not work:
 | Progress bars | Read HolyArrs downloads, one line per episode. |
 | Available | A movie with a file. A season once every episode has a file; a season still airing stays partly available. |
 | Remove | Takes the title out of the Library. Files follow **Let these apps delete files**. An exclusion puts it on the Never-add list. |
-| Per-user tags | Made and kept, not attached to titles. |
+| Per-user tags | Attached to titles on add, import and edit, and returned on title responses; not used for Downloader or Indexer routing. |
 | Open in Sonarr/Radarr | Opens the title in HolyArrs. |
 
 </details>
+
+## Agregarr
+
+Agregarr has the same server form as Seerr. It fills in Sonarr's and Radarr's own ports, so change **Port**.
+
+1. In Agregarr, open **Settings > Downloads**, add a Sonarr server and fill in the fields as in the [Seerr table](#seerr-or-overseerr). Use `/sonarr` as **URL Base**.
+2. Click **Test**, pick a root folder and quality profile, then save.
+3. Add a Radarr server with the Radarr-side key and `/radarr`.
+
+Through a reverse proxy or Cloudflare, use port `443` with **Use SSL** on.
+
+| Symptom | Fix |
+|---|---|
+| **Test** times out on port 7878 or 8989 | Change **Port** to `6262`, or `443` through a proxy. |
+| **Test** fails with 401 | **URL Base** is empty, or the key is the other side's. |
+| **Test** fails with 404 | The feature is off, or **URL Base** is wrong. |
+
+The calls Agregarr's test makes have been checked against HolyArrs, and `monitorType` (`all`, `firstSeason`, `lastSeason`, `future`, `recent`, `existing`, `pilot`, `none`) and `searchOnAdd` map to HolyArrs season choices (`searchOnAdd` stays off when `monitorType` is `none`). Agregarr itself has not been tried end to end.
 
 ## Bazarr
 
@@ -60,7 +78,7 @@ If it does not work:
 4. Repeat in **Settings > Radarr** with `/radarr` and the Radarr-side key.
 5. Turn Bazarr's live feed off. HolyArrs has none; its scheduled sync finds new files.
 
-The built-in subtitle search is held back in this release, so use Bazarr for subtitles.
+HolyArrs includes built-in subtitle search (see [Subtitles](../library/subtitles.md)). Connect Bazarr here only if you prefer to keep Bazarr managing subtitles instead.
 
 <details class="ha-more"><summary>What syncs and what doesn't</summary>
 
@@ -82,15 +100,15 @@ The built-in subtitle search is held back in this release, so use Bazarr for sub
 
 ## Prowlarr
 
-Prowlarr fills your HolyArrs Sources from its indexers. Each indexer becomes one Newznab or Torznab Source pointing at Prowlarr.
+Prowlarr fills your HolyArrs Indexers from its indexers. Each indexer becomes one Newznab or Torznab Indexer pointing at Prowlarr.
 
-The easiest way is **Link** on the **Prowlarr or Jackett** card in **Settings > Sources**. It adds the apps in Prowlarr for you: a Sonarr app for shows, a Radarr app for movies and a Lidarr app for music, one for each part you have on. Prowlarr then sends each app only the indexers that have its categories, so your music indexers become music Sources. The steps below add the Sonarr and Radarr apps by hand.
+The easiest way is **Link** on the **Prowlarr or Jackett** card in **Settings > Indexers**. It adds the apps in Prowlarr for you: a Sonarr app for shows, a Radarr app for movies and a Lidarr app for music, one for each part you have on. Prowlarr then sends each app only the indexers that have its categories, so your music indexers become music Indexers. The steps below add the Sonarr and Radarr apps by hand.
 
 1. In Prowlarr, open **Settings > Apps**.
 2. Add a **Sonarr** app for shows, a **Radarr** app for movies, or one of them.
 3. Fill in the fields below.
 4. Click **Test**, then **Save**. Prowlarr writes its indexers into HolyArrs.
-5. Open **Sources** in HolyArrs. You should see the new Sources, paused. Resume the ones you want.
+5. Open **Indexers** in HolyArrs. You should see the new Indexers, paused. Resume the ones you want.
 
 | Field | Sonarr app | Radarr app |
 |---|---|---|
@@ -100,20 +118,24 @@ The easiest way is **Link** on the **Prowlarr or Jackett** card in **Settings > 
 
 The key's maker must be allowed to change settings and manage the Library, or Prowlarr gets 403.
 
-<details class="ha-more"><summary>How synced Sources behave</summary>
+<details class="ha-more"><summary>How synced Indexers behave</summary>
 
 | Topic | Behaviour |
 |---|---|
-| Paused again | When Prowlarr moves a Source to another address, or turns local network access back on after you turned it off. |
-| Local network | Prowlarr Sources may reach the local network. Other Sources need their own **May reach the local network** tick. |
-| Used | Address and feed path, key (stored encrypted, shown masked), categories, least seeders, priority, the feed, automatic search and hand search switches, and the seed ratio, seed time and season pack or discography seed time, which become the Source's seeding goal. |
+| Paused again | When Prowlarr moves an Indexer to another address, or turns local network access back on after you turned it off. |
+| Local network | Prowlarr Indexers may reach the local network. Other Indexers need their own **May reach the local network** tick. |
+| Used | Address and feed path, key (stored encrypted, shown masked), categories, least seeders, priority, the feed, automatic search and hand search switches, and the seed ratio, seed time and season pack or discography seed time, which become the Indexer's seeding goal. |
 | Stored only | Tags and other values, kept so the next sync sees no change. |
 | Your edits | Prowlarr puts its own name, address, categories and priority back at its next full sync. |
-| Removing | Removing an indexer in Prowlarr removes its Source. Prowlarr never touches Sources you added by hand. |
-| Both sides | One indexer sent to both makes 2 Sources. A taken name gets "(shows)" or "(movies)" added. |
-| Testing | Each Test and save asks Prowlarr's feed for its capabilities. If that fails, Prowlarr's force save still makes the Source, paused. |
+| Removing | Removing an indexer in Prowlarr removes its Indexer. Prowlarr never touches Indexers you added by hand. |
+| Both sides | One indexer sent to both makes 2 Indexers. A taken name gets "(shows)" or "(movies)" added. |
+| Testing | Each Test and save asks Prowlarr's feed for its capabilities. If that fails, Prowlarr's force save still makes the Indexer, paused. |
 
 </details>
+
+## Download client lists
+
+Tools that look up the download clients in Sonarr and Radarr can read your Downloaders at `/sonarr/api/v3/downloadclient` and `/radarr/api/v3/downloadclient`. Each one shows its name, address, sign-in name, category and whether it is on. Passwords and keys show as `********`, so type them into the tool yourself. The list is read only, and Downloaders added by plugins are not in it.
 
 ## Unpackerr
 
@@ -137,6 +159,8 @@ Searching and adding titles, the calendar, the download list, History, episode f
 2. You should see the show count, the download list, aired episodes with no file, and the calendar. Lists show 10 per page, newest first.
 
 The Radarr side answers the same lists as the Sonarr side: movies with no file (`/wanted/missing`), movies by release date (`/calendar`), the download list (`/queue/details`), its counts (`/queue/status`) and what is wrong (`/health`). Lists show 10 per page. A movie that is not out yet is listed as missing too, as in Radarr. The Homepage Radarr widget asks for the movies and the download list and its counts each time it draws, and HolyArrs answers all of them. It has not been tried against HolyArrs itself yet.
+
+For the Lidarr widget, use `http://your-server:6262/lidarr` and the Lidarr-side key. The widget shows the Library artist count, wanted album count, and music download count.
 
 ### Monitoring
 

@@ -129,14 +129,14 @@ func TestPlaceSideFiles(t *testing.T) {
 	}}}
 	plan := []mediafiles.PlanStep{{SourceFile: video, TargetPath: target, Method: "hardlink"}}
 	res := []mediafiles.PlaceResult{{SourceFile: video, Outcome: "placed", PlacedBy: "copy"}}
-	im.placeSideFiles(ctx, dl, plan, res, false)
+	im.placeSideFiles(ctx, dl, plan, res, false, nil)
 	if _, err := os.Stat(filepath.Join(lib, "Movie (2020).en.srt")); err == nil {
 		t.Fatal("placed while off")
 	}
 	if _, err := SaveSideFiles(ctx, s, SideFiles{On: true, Types: []string{"srt"}}, domain.System); err != nil {
 		t.Fatal(err)
 	}
-	im.placeSideFiles(ctx, dl, plan, res, false)
+	im.placeSideFiles(ctx, dl, plan, res, false, nil)
 	if b, err := os.ReadFile(filepath.Join(lib, "Movie (2020).en.srt")); err != nil || string(b) != "Movie.2020.en.srt" {
 		t.Fatalf("en %q %v", b, err)
 	}
@@ -150,8 +150,19 @@ func TestPlaceSideFiles(t *testing.T) {
 	linked := 0
 	im.Ops = Ops{Link: func(a, b string) error { linked++; return os.Link(a, b) }}
 	_ = os.Remove(filepath.Join(lib, "Movie (2020).en.srt"))
-	im.placeSideFiles(ctx, dl, plan, res, false)
+	im.placeSideFiles(ctx, dl, plan, res, false, nil)
 	if linked != 1 {
 		t.Fatalf("linked %d", linked)
+	}
+}
+
+// #1615: subtitles named after "x" still go with "x.mkv.ts" in a pack.
+func TestSideFilesInnerExtension1615(t *testing.T) {
+	dir := "/dl/Movie.2020"
+	got := sideFilesFor(dir+"/Movie.2020.mkv.ts", "/lib/Movie (2020)/Movie (2020).mkv", []string{
+		dir + "/Movie.2020.en.srt", dir + "/Movie.2020.mkv.fr.srt", dir + "/Other.srt",
+	}, false, false, []string{"srt"})
+	if targetsOf(got) != "Movie (2020).en.srt,Movie (2020).fr.srt" {
+		t.Fatalf("got %s", targetsOf(got))
 	}
 }

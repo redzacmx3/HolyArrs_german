@@ -4,6 +4,7 @@ package plugins
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -36,7 +37,7 @@ var (
 )
 
 // detailKeys are the optional manifest keys.
-var detailKeys = []string{"description", "icon", "icon_url", "long_description", "how_it_works", "whats_new", "developers", "updated", "licence", "repo", "category", "platforms", "support_email", "support_url", "size", "settings", "resources", "download_types"}
+var detailKeys = []string{"description", "icon", "icon_url", "long_description", "how_it_works", "whats_new", "developers", "updated", "licence", "repo", "category", "platforms", "support_email", "support_url", "size", "settings", "resources", "download_types", "themes"}
 
 // Limits for the optional page fields.
 const (
@@ -76,6 +77,10 @@ type Manifest struct {
 	// DownloadTypes are download types the plugin brings itself, such as
 	// "soulseek", for its Sources and Downloaders; optional.
 	DownloadTypes []string `json:"download_types,omitempty"`
+	// Themes are theme files the plugin brings, as paths next to its
+	// manifest such as "themes/x.json"; optional. A bad entry or file is
+	// skipped with a warning (themes.go), never refused here.
+	Themes        []string `json:"themes,omitempty"`
 	MinAppVersion string   `json:"min_app_version"`
 	SHA256        string   `json:"sha256"`
 }
@@ -415,8 +420,7 @@ func validSHA256(s string) bool {
 	return err == nil
 }
 
-// newerVersion compares plain semver cores; a pre-release sorts below its
-// release.
+// newerVersion orders versions as SemVer 2.0.0 section 11 does.
 func newerVersion(a, b string) bool {
 	ca, pa, _ := strings.Cut(a, "-")
 	cb, pb, _ := strings.Cut(b, "-")
@@ -432,5 +436,26 @@ func newerVersion(a, b string) bool {
 	if (pa == "") != (pb == "") {
 		return pa == ""
 	}
-	return pa > pb
+	// A longer pre-release is newer when all the shared parts are equal.
+	return slices.CompareFunc(strings.Split(pa, "."), strings.Split(pb, "."), comparePre) > 0
+}
+
+// comparePre orders one dot-separated part of a pre-release: numbers by
+// value (of any length), and below words.
+func comparePre(a, b string) int {
+	an, bn := allDigits(a), allDigits(b)
+	switch {
+	case an && bn:
+		a, b = strings.TrimLeft(a, "0"), strings.TrimLeft(b, "0")
+		return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b))
+	case an:
+		return -1
+	case bn:
+		return 1
+	}
+	return strings.Compare(a, b)
+}
+
+func allDigits(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
 }

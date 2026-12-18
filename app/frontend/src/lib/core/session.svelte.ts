@@ -2,6 +2,7 @@
 
 import { api as defaultClient, ApiError, type Client } from './api';
 import { t } from '#lib/core/i18n/i18n.svelte.ts';
+import { toasts } from './toasts.svelte.ts';
 import { setHeld } from './settings.ts';
 import { views as accountViews } from './views.svelte.ts';
 
@@ -14,7 +15,7 @@ export function onSignedOut(fn: () => void): () => void {
 
 export type SessionState = 'unknown' | 'signed_out' | 'needs_setup' | 'signed_in';
 export type Role = 'owner' | 'admin' | 'member';
-export type Perm = 'ask' | 'ask_four_k' | 'auto_approve' | 'auto_approve_four_k' | 'approve' | 'manage_library' | 'settings' | 'save_files';
+export type Perm = 'ask' | 'ask_four_k' | 'auto_approve' | 'auto_approve_shows' | 'auto_approve_four_k' | 'approve' | 'manage_library' | 'settings' | 'save_files';
 export type Way = 'password' | 'plex' | 'jellyfin' | 'emby' | 'silo' | 'oidc' | 'forward_auth';
 export type AuthMethod = string;
 import { asOpensOn, type OpensOn } from './opens-on.ts';
@@ -25,6 +26,8 @@ export interface Me {
 	name: string;
 	via: string;
 	csrf: string;
+	/** An admin set custom CSS; the app then loads it as its own stylesheet. */
+	custom_css?: boolean;
 	role?: Role;
 	perms?: Perm[];
 	two_factor?: boolean;
@@ -77,6 +80,20 @@ interface AuthState {
 	// "Forgot password?" is shown; _env: HOLYARRS_RESET_OWNER printed a code at start-up.
 	owner_reset?: boolean;
 	owner_reset_env?: boolean;
+	discreet_signin?: boolean;
+	// The server's default theme, shown on the sign-in pages; custom_css: an admin set extra styles.
+	theme?: SigninTheme;
+	// The default theme's file when it is an installed theme pack (built-ins ship with the app).
+	theme_file?: unknown;
+	custom_css?: boolean;
+}
+/** The server default theme as the public auth state shares it. */
+export interface SigninTheme {
+	id: string;
+	mode: 'light' | 'dark' | 'system';
+	accent?: string;
+	colour_blind?: boolean;
+	file?: unknown;
 }
 // One session store per client; the default one is exported below. The person's saved page views ride along with the session.
 export function createSession(client: Client = defaultClient, views: Pick<typeof accountViews, 'take' | 'forget'> = accountViews) {
@@ -113,6 +130,9 @@ export function createSession(client: Client = defaultClient, views: Pick<typeof
 		minPassword: number;
 		ownerReset: boolean;
 		ownerResetEnv: boolean;
+		discreetSignin: boolean;
+		signinTheme: SigninTheme | undefined;
+		customCss: boolean;
 	}>({
 		state: 'unknown',
 		id: undefined,
@@ -141,7 +161,10 @@ export function createSession(client: Client = defaultClient, views: Pick<typeof
 		hostRefused: '',
 		minPassword: 8,
 		ownerReset: false,
-		ownerResetEnv: false
+		ownerResetEnv: false,
+		discreetSignin: typeof document !== 'undefined' && document.documentElement?.dataset?.signinDiscreet === 'true',
+		signinTheme: undefined,
+		customCss: false
 	});
 
 	// Applies the public auth settings the server shares before and after sign-in.
@@ -156,6 +179,9 @@ export function createSession(client: Client = defaultClient, views: Pick<typeof
 		s.hostRefused = st.host_refused ?? '';
 		s.ownerReset = !!st.owner_reset;
 		s.ownerResetEnv = !!st.owner_reset_env;
+		s.discreetSignin = !!st.discreet_signin;
+		s.signinTheme = st.theme && st.theme_file !== undefined ? { ...st.theme, file: st.theme_file } : st.theme;
+		s.customCss = !!st.custom_css;
 	}
 
 	// Failure keeps the last value; the server checks the length again.
@@ -199,6 +225,7 @@ export function createSession(client: Client = defaultClient, views: Pick<typeof
 		s.safeMode = !!me.safe_mode;
 		s.handsOff = !!me.hands_off;
 		s.held = me.held ?? [];
+		s.customCss = !!me.custom_css;
 		setHeld((f) => s.held.includes(f));
 		views.take(me.views);
 		s.state = 'signed_in';
@@ -392,7 +419,14 @@ export function createSession(client: Client = defaultClient, views: Pick<typeof
 
 	// Called when the server says the session ended.
 	function lost() {
-		if (s.state === 'signed_in') void signedOutState(++generation);
+		if (s.state !== 'signed_in') return;
+		toasts.hush(3000);
+		try {
+			sessionStorage.setItem('holyarrs-signed-out', '1');
+		} catch {
+			// No storage: the sign-in page opens without the note.
+		}
+		void signedOutState(++generation);
 	}
 
 	// Owners can do anything; admins also manage users.
@@ -443,6 +477,11 @@ export function createSession(client: Client = defaultClient, views: Pick<typeof
 		},
 		loadMinPassword,
 		loadWays,
+		// The X on the Finish setup card: gone at once; the server forgets it on restart.
+		async hideSetupCard() {
+			s.setupSkipped = false;
+			await client.post('/auth/setup/hide-card');
+		},
 		// The Settings switch saved a new hands-off mode.
 		setHandsOff(on: boolean) {
 			s.handsOff = on;

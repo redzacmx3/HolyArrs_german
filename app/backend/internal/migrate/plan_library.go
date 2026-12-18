@@ -22,8 +22,12 @@ func (b *builder) folderList(s *Snapshot) {
 			b.not(GroupFolders, from, f.Path, "not a full path to a library folder")
 			continue
 		}
-		np, _ := MapPath(b.rules, op)
+		np, _ := mapPathFor(b.rules, b.addr, op)
 		b.addFolder(op, np, kind, from, "")
+		if all, _ := MapPath(b.rules, op); all != np {
+			// A rule for this app alone: only its titles go here.
+			b.folders[len(b.folders)-1].app = b.addr
+		}
 		keys := make([]string, 0, len(f.Extra))
 		for k := range f.Extra {
 			keys = append(keys, k)
@@ -170,7 +174,7 @@ func (b *builder) profiles(s *Snapshot) {
 			scope = strings.TrimSuffix(scope, ")") + " except tags: " + clip(w, 40) + ")"
 		}
 		what = clip(what, 90) + " " + scope
-		why := "Pick rules test a fixed list of traits, not free words; add a must-have or never trait under Pick rules if one fits"
+		why := "Pick rules test a fixed list of traits, not free words; add a must-have or never trait under Quality Rules if one fits"
 		if !boolean(rw.Settings["enabled"]) {
 			why = "it was turned off there"
 		}
@@ -250,12 +254,12 @@ func (b *builder) waitRules(s *Snapshot) {
 			b.not(GroupRules, from, what, "applied only to titles tagged "+clip(strings.Join(d.Tags, ", "), 100)+"; the import does not bring tags over, so its waits ("+values+") were not imported; set them on a copy of the Pick rules if those titles need them")
 			continue
 		case i != def || mediaWord(s.Kind) == "":
-			b.not(GroupRules, from, what, "HolyArrs has waits in Pick rules (prefer, Usenet and torrent minutes) but this one was not carried over: "+values+"; set them under Pick rules")
+			b.not(GroupRules, from, what, "HolyArrs has waits in Quality Rules (prefer, Usenet and torrent minutes) but this one was not carried over: "+values+"; set them under Quality Rules")
 			continue
 		}
 		waits := d.UsenetDelay > 0 || d.TorrentDelay > 0
 		if d.BypassIfAboveScore && waits {
-			b.not(GroupRules, from+".bypass_score", "skip the wait at a format score", "format scores are not imported; turn on \"Skip the wait once good enough\" in Pick rules instead")
+			b.not(GroupRules, from+".bypass_score", "skip the wait at a format score", "format scores are not imported; turn on \"Skip the wait once good enough\" in Quality Rules instead")
 		}
 		if d.EnableUsenet && d.EnableTorrent && strings.EqualFold(d.PreferredProtocol, "usenet") && !waits {
 			// The old app's untouched default (its skip switches do nothing
@@ -306,7 +310,7 @@ func (b *builder) waitRules(s *Snapshot) {
 				b.p.Mapped = append(b.p.Mapped, from)
 				continue
 			}
-			b.not(GroupRules, from, what, "no quality profile came over to carry it: "+values+"; set them under Pick rules")
+			b.not(GroupRules, from, what, "no quality profile came over to carry it: "+values+"; set them under Quality Rules")
 			continue
 		}
 		for _, pr := range presets {
@@ -557,18 +561,6 @@ func idFor(k Kind, t Title) (kind, id string) {
 	return "", ""
 }
 
-func isDigits(s string) bool {
-	if s == "" || s == "0" {
-		return false
-	}
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
-}
-
 func isMBID(s string) bool {
 	if len(s) != 36 {
 		return false
@@ -637,7 +629,10 @@ func (b *builder) titleList(s *Snapshot) {
 			b.not(GroupTitles, from+"."+issue.field, issue.what, issue.why)
 		}
 		tp := &TitlePlan{Kind: kind, ID: id, IDs: ids, Year: t.Year, KeepUpToDate: t.Monitored,
-			Preset: b.presets[b.presetKey(s.Kind, t.ProfileID)], Music: music}
+			Preset: b.presets[b.presetKey(s.Kind, t.ProfileID)], Music: music, app: b.addr}
+		if op := oldPath(t.Path); op != "" {
+			tp.oldRoot = path.Dir(op)
+		}
 		if tp.Preset == "" && kind != "artist" {
 			tp.Preset = "Standard"
 		}
@@ -652,7 +647,12 @@ func (b *builder) titleList(s *Snapshot) {
 		tp.hasFiles = len(t.Files) > 0 || num(t.Extra["track_files"]) > 0
 		tp.History, tp.App = t.History, string(s.Kind)
 		for _, se := range t.Seasons {
-			if !se.Monitored && se.Number >= 0 && se.Number < 10000 {
+			if se.Number < 0 || se.Number >= 10000 {
+				continue
+			}
+			if se.Monitored {
+				tp.seasonsOn = append(tp.seasonsOn, se.Number)
+			} else {
 				tp.SeasonsOff = append(tp.SeasonsOff, se.Number)
 			}
 		}
@@ -753,7 +753,7 @@ func (b *builder) titleList(s *Snapshot) {
 		}
 		for k := range t.Extra {
 			if s.Kind == Lidarr && (k == "new_albums" || k == "metadata_profile_id") || s.Kind == Radarr && k == "minimum_availability" ||
-				s.Kind == Sonarr && (k == "show_type" || k == "new_seasons") {
+				s.Kind == Sonarr && (k == "show_type" || k == "new_seasons" || k == "season_folder") {
 				continue
 			}
 			extras[k]++
@@ -777,7 +777,7 @@ func (b *builder) titleList(s *Snapshot) {
 			b.p.Mapped = append(b.p.Mapped, from)
 			b.p.Notes = append(b.p.Notes, fmt.Sprintf("%s: the availability delay (%d days) is set on each imported movie; this server's default for new movies stays as it is", s.Kind, *delay))
 		} else {
-			b.not(GroupTitles, from, "availability delay", "no imported movie takes it; set the delay under Settings > Movies and TV defaults if you want it")
+			b.not(GroupTitles, from, "availability delay", "no imported movie takes it; set the delay under Settings › Libraries › Defaults for new titles if you want it")
 		}
 	}
 	if s.Kind == Lidarr {

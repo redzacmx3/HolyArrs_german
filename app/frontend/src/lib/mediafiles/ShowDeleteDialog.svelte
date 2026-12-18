@@ -2,7 +2,7 @@
 	// Sheet that shows what deleting a show or artist (or part of it) will do, then applies it.
 	import Button from '#lib/ui/Button.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
-	import { deleteBody, deleteSummary, unit, wholeScope, type DeleteScope, type RemovePlan } from './organise.ts';
+	import { deleteBody, deleteSummary, unit, wholeScope, type DeleteScope, type RemovePlan, deletedFilesNote } from './organise.ts';
 	import { api, ApiError, message } from '../core/api.ts';
 	import { toasts } from '../core/toasts.svelte.ts';
 	import { t } from '#lib/core/i18n/i18n.svelte.ts';
@@ -71,7 +71,7 @@
 				return;
 			}
 			isOpen = false;
-			const kept = p.held.length ? (p.holding_days ? t('mediafiles.delete.keptDays', { n: p.holding_days }) : t('mediafiles.delete.keptFolder')) : t('mediafiles.delete.stay');
+			const kept = deletedFilesNote(p);
 			toasts.push(t('mediafiles.delete.deleted', { name: what }), 'ok', { body: kept });
 			ondone(p);
 		} catch (e) {
@@ -93,7 +93,7 @@
 		{#if !plan?.applied}<div class="sd-rows">
 			<!-- Hands-off mode never deletes files, so the choice is not offered. -->
 			{#if session.s.handsOff}<p class="sd-note" data-testid="hands-off-kept">{t('mediafiles.delete.handsOffKept')}</p>{:else}<button type="button" class="sd-row" role="switch" aria-checked={files} onclick={() => flip('files')}>
-				<span><b>{t(whole ? 'mediafiles.showDelete.alsoIts' : 'mediafiles.showDelete.alsoTheir')}</b><small>{t('mediafiles.delete.alsoFilesHint')}</small></span>
+				<span><b>{t(whole ? 'mediafiles.showDelete.alsoIts' : 'mediafiles.showDelete.alsoTheir')}</b><small>{t(plan?.delete_at_once ? 'mediafiles.delete.goneForGood' : 'mediafiles.delete.alsoFilesHint')}</small></span>
 				<span class="sd-switch" class:on={files} aria-hidden="true"></span>
 			</button>{/if}
 			{#if whole}
@@ -110,7 +110,7 @@
 			{:else}
 				<ul>{#each deleteSummary(plan, kind) as line (line)}<li>{line}</li>{/each}</ul>
 				{#if plan.held.length}
-					<details class="sd-files"><summary>{t('mediafiles.delete.held', { files: unit('file', plan.held.length) })}</summary>
+					<details class="sd-files"><summary>{t(plan.delete_at_once ? 'mediafiles.delete.forGood' : 'mediafiles.delete.held', { files: unit('file', plan.held.length) })}</summary>
 						<ul>{#each plan.held as f (f.file_id)}<li class="mono">{f.path}</li>{/each}</ul>
 					</details>
 				{/if}
@@ -138,12 +138,12 @@
 	.sd-note { margin: 0; padding: 14px 20px; color: var(--text-muted); font: 500 13px/1.35 var(--font-ui); }
 	.sd-row + .sd-row, .sd-note + .sd-row { box-shadow: inset 0 .5px 0 color-mix(in srgb, var(--text) 10%, transparent); }
 	.sd-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-	.sd-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+	.sd-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text, #fff) 35%, transparent); }
 	.sd-row span:first-child { display: grid; gap: 3px; }
 	.sd-row b { font: 600 15px/1.2 var(--font-ui); }
 	.sd-row small { color: color-mix(in srgb, var(--text) 40%, var(--text-muted)); font: 500 13px/1.3 var(--font-ui); }
-	.sd-switch { position: relative; flex: none; width: 44px; height: 26px; border-radius: 99px; background: color-mix(in srgb, var(--text) 18%, transparent); transition: background var(--dur-fast) var(--ease-out); }
-	.sd-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 99px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 25%); transition: transform var(--dur-fast) var(--ease-out); }
+	.sd-switch { position: relative; flex: none; width: 44px; height: 26px; border-radius: calc(99px * var(--radius-scale, 1)); background: color-mix(in srgb, var(--text) 18%, transparent); transition: background var(--dur-fast) var(--ease-out); }
+	.sd-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: calc(99px * var(--radius-scale, 1)); background: #fff; box-shadow: 0 1px 3px color-mix(in srgb, var(--shade, #000) 25%, transparent); transition: transform var(--dur-fast) var(--ease-out); }
 	.sd-switch.on { background: var(--accent-fill); }
 	.sd-switch.on::after { transform: translateX(18px); }
 	.sd-plan { display: grid; gap: 8px; padding: 14px 20px; border-radius: var(--r-panel); background: var(--surface-2); }
@@ -152,6 +152,6 @@
 	.sd-files summary { cursor: pointer; color: var(--text-muted); font: 600 13px/1.3 var(--font-ui); }
 	.sd-files ul { margin-top: 6px; padding-left: 0; list-style: none; max-height: 160px; overflow: auto; }
 	.sd-files .mono { font: 500 12px/1.5 var(--font-mono, ui-monospace, monospace); color: var(--text-muted); overflow-wrap: anywhere; }
-	.sd-skel { height: 48px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+	.sd-skel { height: 48px; border-radius: var(--r-btn); background: color-mix(in srgb, var(--text) 6%, transparent); }
 	.sd-actions { display: flex; justify-content: flex-end; gap: 8px; }
 </style>

@@ -242,6 +242,7 @@ var (
 	ErrNoSuchSeason       = errors.New("the show has no such season")
 	ErrBadPackWindow      = errors.New("pack_window must be between 0 and 10")
 	ErrBadReleaseNumbers  = errors.New(`release_numbers must be "", tmdb or tvmaze`)
+	ErrBadSeasonFolders   = errors.New("season_folders must be on, off or empty")
 )
 
 // MaxPackWindow is the most episodes ahead a season pack may fetch.

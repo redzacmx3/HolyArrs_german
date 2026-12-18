@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { airWords, dayWords, epTone, getAllMissingShown, nothingQueuedKey, searchQueued, showOffHint } from './title-library-words.ts';
+import { airWords, dayWords, finaleEpisode, epTone, emptySearchKey, getAllMissingShown, nothingQueuedKey, searchQueued, showOffHint } from './title-library-words.ts';
 
 describe('dayWords', () => {
 	const zone = process.env.TZ;
@@ -119,5 +119,42 @@ describe('nothingQueuedKey', () => {
 	it('says turn the show on while it is off, else that nothing needed a search', () => {
 		expect(nothingQueuedKey(false)).toBe('discover.titleLibrary.turnShowOnHint');
 		expect(nothingQueuedKey(true)).toBe('shows.page.nothingToSearch');
+	});
+});
+
+describe('emptySearchKey', () => {
+	it('is silent when a search or an import started', () => {
+		expect(emptySearchKey({ job_ids: [4] }, { kind: 'show', keep_up_to_date: true })).toBe('');
+		expect(emptySearchKey({ job_ids: [], imports_again: 2 }, { kind: 'show', keep_up_to_date: true })).toBe('');
+	});
+	it('says to turn an off show on, and only a show', () => {
+		expect(emptySearchKey({ job_ids: [] }, { kind: 'show', keep_up_to_date: false })).toBe('discover.titleLibrary.turnShowOnHint');
+		expect(emptySearchKey({ job_ids: [] }, { kind: 'show', keep_up_to_date: true })).toBe('shows.page.nothingToSearch');
+		expect(emptySearchKey({ job_ids: [] }, { kind: 'artist', keep_up_to_date: false })).toBe('shows.page.nothingToSearch');
+		expect(emptySearchKey({ job_ids: [] }, undefined)).toBe('shows.page.nothingToSearch');
+	});
+	it('says to turn seasons on when the show is on but only off seasons miss episodes', () => {
+		const se = (keep: boolean, have: number, number = 1) => ({ number, keep_up_to_date: keep, in_library: have, episodes: 10, not_out_yet: 0 });
+		const show = (seasons: ReturnType<typeof se>[]) => ({ kind: 'show', keep_up_to_date: true, show: { seasons } });
+		expect(emptySearchKey({ job_ids: [] }, show([se(false, 0), se(false, 3)]))).toBe('discover.titleLibrary.turnSeasonsOnHint');
+		expect(emptySearchKey({ job_ids: [] }, show([se(true, 10), se(false, 3)]))).toBe('discover.titleLibrary.turnSeasonsOnHint');
+		expect(emptySearchKey({ job_ids: [] }, show([se(true, 10), se(false, 10)]))).toBe('shows.page.nothingToSearch');
+		expect(emptySearchKey({ job_ids: [] }, show([]))).toBe('shows.page.nothingToSearch');
+		expect(emptySearchKey({ job_ids: [] }, show([se(false, 0, 0), se(true, 10)]))).toBe('shows.page.nothingToSearch');
+		expect(emptySearchKey({ job_ids: [] }, { ...show([se(false, 0)]), keep_up_to_date: false })).toBe('discover.titleLibrary.turnShowOnHint');
+	});
+});
+
+describe('finaleEpisode', () => {
+	const eps = (...n: number[]) => n.map((episode) => ({ episode }));
+	it('is the highest episode number, not the count', () => {
+		expect(finaleEpisode(2, eps(1, 2, 3, 4, 6, 7, 8, 9, 10))).toBe(10);
+		expect(finaleEpisode(2, [...eps(1, 2, 3), { episode: 4, dropped: true }])).toBe(3);
+		expect(finaleEpisode(2, [...eps(1, 2), { episode: 30, outside_order: true }])).toBe(2);
+	});
+	it('marks none for specials or a one-episode season', () => {
+		expect(finaleEpisode(0, eps(1, 2, 3))).toBe(0);
+		expect(finaleEpisode(3, eps(1))).toBe(0);
+		expect(finaleEpisode(3, [])).toBe(0);
 	});
 });

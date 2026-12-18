@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.3.2: importera filer för hand från Biblioteket.** Filmfiler kontrolleras för längd, bild och ljud före import, plus många rättningar. [Se vad som är nytt](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.4: säkerhetsrättningar, uppdatera.** 1.4.3 lade till import av Plex-historik från Tautulli, ett landsfilter i Explore och inbyggd TorrentLeech. [Se vad som är nytt](https://holyarrs.com/whats-new/)
 
 > Varje affisch, trailer och betyg i ditt HolyArrs kommer från en server som jag driver och betalar själv, så att det förblir gratis för alla. Om HolyArrs har gjort filmkvällen lite bättre håller en sponsor lamporna tända för oss alla 💛
 >
@@ -43,7 +43,7 @@
 
 <p align="center"><b>HolyArrs</b> är en egenhostad app för dina serier, filmer och din musik.<br>Bläddra som i en streamingapp, be om det du vill ha, så sköter den resten.</p>
 
-<p align="center"><b>Cirka 16.1 MB att ladda ner · cirka 95 MiB RAM i viloläge på en ny installation · amd64, arm64, armv7</b><br><sub>De sex appar den ersätter är tillsammans 685.0 MB att ladda ner.</sub></p>
+<p align="center"><b>Cirka 16.1 MB att ladda ner · cirka 93 MiB RAM i viloläge på en ny installation · amd64, arm64, armv7</b><br><sub>De sex appar den ersätter är tillsammans 685.0 MB att ladda ner.</sub></p>
 
 <p align="center"><a href="#quick-start">Snabbstart</a> · <a href="#why">Varför</a> · <a href="#what-it-does">Vad den gör</a> · <a href="#moving">Byta från andra appar</a> · <a href="#manual">Manualen</a> · <a href="#help">Hjälp</a></p>
 
@@ -82,7 +82,7 @@ services:
 docker compose up -d
 ```
 
-Öppna `http://your-server:6262` och skapa ägarkontot. En kort konfiguration guidar dig genom mappar, en nedladdare och en källa.
+Öppna `http://your-server:6262` och skapa ägarkontot. En kort konfiguration guidar dig genom mappar, en nedladdare och en indexerare.
 
 Inga API-nycklar att leta upp. Ingen annan container. Varje inställning förklaras längre ner i [manualen](#manual).
 
@@ -98,32 +98,26 @@ Jag ville ha en app. En inloggning, en port, ett ställe att titta på.
 
 Så jag byggde den.
 
-| App | Nedladdning (amd64) | RAM i viloläge | Inloggningar | Webbportar |
-|---|---|---|---|---|
-| Sonarr | 83.8 MB | | 1 | 1 |
-| Radarr | 86.7 MB | | 1 | 1 |
-| Lidarr | 115.7 MB | | 1 | 1 |
-| Prowlarr | 77.1 MB | | 1 | 1 |
-| Bazarr | 149.2 MB | | 1 | 1 |
-| Overseerr | 172.4 MB | | 1 | 1 |
-| **Alla sex tillsammans** | **685.0 MB** | | **6** | **6** |
-| **HolyArrs** | **16.1 MB** | **~140 MiB** | **1** | **1 (6262)** |
+| App | Nedladdning (amd64) | RAM i viloläge | Redo på |
+|---|---|---|---|
+| Sonarr, Radarr, Lidarr, Prowlarr, Bazarr och Overseerr | 685.0 MB | 793.4 MiB | 13.73 s |
+| **HolyArrs** | **16.1 MB** | **92.9 MiB** | **0.51 s** |
 
-<sub>Cirka 43 gånger mindre. Komprimerad nedladdning från registret, images från linuxserver.io, amd64, uppmätt 2026-11-13. RAM i viloläge uppmätt med 10,000 titlar och 55,000 filmer och avsnitt. (HolyArrs 1.1.3: 2026-11-13)</sub>
+<sub>Cirka 43 gånger mindre, 8.5 gånger mindre RAM och redo på en halv sekund. Nedladdningsstorlek enligt Docker Hub (images från linuxserver.io, amd64), uppmätt 2026-11-13. RAM och uppstart uppmätta 2026-12-06 på nya installationer, HolyArrs 1.3.28.</sub>
 
 <a id="what-it-does"></a>
 
 ## 🎬 Be om en titel, så dyker den upp i ditt bibliotek
 
-Någon ber om en titel. HolyArrs söker igenom dina källor, väljer den bästa releasen med dina urvalsregler, skickar den till din nedladdare och lägger den i ditt bibliotek. Din mediaserver får veta när den har landat.
+Någon ber om en titel. HolyArrs söker igenom dina indexerare, väljer den bästa releasen med dina kvalitetsregler, skickar den till din nedladdare och lägger den i ditt bibliotek. Din mediaserver får veta när den har landat.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/tiles-light.png" width="100%" alt="Bläddra som i en streamingapp. Be om vad som helst. Den hittar det. Direkt till din nedladdare. Undertexterna behålls. In i ditt bibliotek." /></picture>
 
 | | |
 |---|---|
 | 🍿 **Explore** | Bläddra som i en streamingapp. Håll muspekaren över en titel så spelas trailern upp. |
-| 🙋 **Requests** | En hel serie eller bara en säsong. Du godkänner, eller låter betrodda personer gå före i kön. Bevakningslistor från Plex och Pulsarr kan bli förfrågningar. |
-| 🎯 **Pick rules** | Du bestämmer vilken release som vinner: storlek, kvalitet, språk. |
+| 🙋 **Requests** | En film, en hel serie eller bara en säsong. Du godkänner, eller låter betrodda personer gå före i kön. Bevakningslistor från Plex och Pulsarr kan bli förfrågningar. |
+| 🎯 **Quality Rules** | Du bestämmer vilken release som vinner: storlek, kvalitet, språk. |
 | 💬 **Undertexter** | På de språk du väljer, hittade på undertextsajter och sparade tillsammans med filen. |
 | 📅 **Calendar** | Vad som sänds härnäst för allt du följer. |
 | 🔔 **Alerts** | Discord, e-post, Telegram, ntfy, Gotify, Pushover eller en webhook. |
@@ -154,27 +148,26 @@ Någon ber om en titel. HolyArrs söker igenom dina källor, väljer den bästa 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-dark.png"><img src="https://raw.githubusercontent.com/HolyArrs/.github/main/profile/works-light.png" width="100%" alt="Nedladdare: qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet. Mediaservrar: Plex, Jellyfin, Emby." /></picture>
 
 - **Nedladdare:** qBittorrent, Transmission, Deluge, rTorrent, aria2, SABnzbd, NZBGet
-- **Mediaservrar:** Plex, Jellyfin, Emby
-- **Källor:** valfri Torznab- eller Newznab-indexerare, eller Prowlarr eller Jackett
-- **Tar över din konfiguration från:** Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Overseerr, qBittorrent, SABnzbd
+- **Mediaservrar:** Plex, Jellyfin, Emby, Silo (förhandsversion), Kodi, Navidrome/Subsonic
+- **Indexerare:** inbyggda torrentsajter, valfri Torznab- eller Newznab-indexerare, eller din Prowlarr eller Jackett
 
 <a id="moving"></a>
 
 ## 🚚 Ta med din gamla konfiguration
 
-Öppna **Settings > Import from other apps**, lägg till varje gammal apps adress och API-nyckel (eller en backup-zip), välj vad som ska följa med och välj sedan **Import**. Du kan ångra en import senare.
+Öppna **Settings > Import from Old Apps**, lägg till varje gammal apps adress och API-nyckel (qBittorrent: eller användarnamn och lösenord) (eller en backup-zip), välj vad som ska följa med och välj sedan **Import**. Du kan ångra en import senare.
 
 | Från | Vad som följer med |
 |---|---|
-| Sonarr, Radarr, Lidarr | Biblioteksmappar, titlar, kvalitetsprofiler som urvalsregler, undantag, namngivning, indexerare och nedladdningsklienter |
-| Prowlarr | Indexerare som källor |
-| Bazarr | Standardspråk för undertexter |
+| Sonarr, Radarr, Lidarr | Biblioteksmappar, titlar, kvalitetsprofiler som kvalitetsregler, undantag, namngivning, indexerare och nedladdningsklienter |
+| Prowlarr | Indexerare |
+| Bazarr | Standardspråk för undertexter och undertextsajter som inte kräver konto |
 | Seerr, Overseerr | Personer och deras väntande eller godkända förfrågningar |
 | qBittorrent, SABnzbd | Nedladdare |
 
 HolyArrs läser bara dina gamla appar och ändrar ingenting i dem, så du kan köra båda sida vid sida tills du litar på det.
 
-Nycklar och lösenord stannar kvar; du skriver in dem igen eller importerar dem från en fil. Anpassade format, taggar och historik följer inte med. Mediefiler flyttas aldrig. Steg för steg: [Import from other apps](https://docs.HolyArrs.com/migrate/).
+Nycklar och lösenord stannar kvar; du skriver in dem igen eller importerar dem från en fil. Anpassade format följer med som egenskaper i de kvalitetsregler som poängsätter dem; taggar följer inte med. Sonarr och Radarr tar med nylig nedladdningshistorik. Mediefiler flyttas aldrig. Steg för steg: [Import from other apps](https://docs.HolyArrs.com/migrate/).
 
 ## 🧭 Vad den inte gör ännu
 
@@ -287,7 +280,7 @@ Varje parameter skrivs `<outside>:<inside>`. Ändra bara vänster sida.
 | `-v /tv` | Valfri. En biblioteksmapp för serier. |
 | `-v /music` | Valfri. En biblioteksmapp för musik. |
 | `-v /downloads` | Valfri. Din nedladdares nedladdningsmapp. |
-| `--read-only=true` | Valfri. Bara `/config` och `/tmp` behöver vara skrivbara. |
+| `--read-only=true` | Valfri. Lägg till `--tmpfs /tmp`; bara `/config` och `/tmp` behöver vara skrivbara. |
 | `--user=1000:1000` | Valfri. Starta som en fast användare. `PUID` och `PGID` ignoreras då. |
 
 Fler variabler (reverse proxy, URL-bas, sparsökväg): [Miljövariabler](https://docs.HolyArrs.com/reference/env-vars/).
@@ -318,7 +311,7 @@ HolyArrs ändrar aldrig ägare på dina medie- eller nedladdningsmappar. Ge anv�
 
 Öppna `http://your-server:6262` och skapa ägarkontot direkt. Det finns inget standardlösenord. Tills du har skapat det blir den som först öppnar HolyArrs ägare.
 
-Konfigurationen som öppnas sedan frågar efter dina mappar, en nedladdare och en källa. Guide: [First run](https://docs.HolyArrs.com/start/first-run/).
+Konfigurationen som öppnas sedan frågar efter dina mappar, en nedladdare och en indexerare. Guide: [First run](https://docs.HolyArrs.com/start/first-run/).
 
 <a id="media-folders"></a>
 
@@ -343,7 +336,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Om den nya versionen ändrar hur data lagras gör HolyArrs en backup först. För att gå tillbaka till den: `docker exec holyarrs /holyarrs restore --pre-update`, sedan `docker restart holyarrs`. Ta aldrig bort `/config` under en uppdatering. Se [Updates](https://docs.HolyArrs.com/run/updates/).
+Om den nya versionen ändrar hur data lagras gör HolyArrs en backup först. För att gå tillbaka, följ [Gå tillbaka till den äldre versionen](https://docs.HolyArrs.com/run/updates/#go-back-to-the-older-version). Ta aldrig bort `/config` under en uppdatering.
 
 ## Säkerhet
 
@@ -401,7 +394,7 @@ Mer: [Felsökning](https://docs.HolyArrs.com/help/troubleshooting/).
 | --- | --- |
 | En fråga | [Discord](https://discord.com/invite/mthsvesKpC) |
 | En idé eller en röst | [r/HolyArrs](https://reddit.com/r/HolyArrs) och [roadmapen](https://holyarrs.com/roadmap/) |
-| En bugg | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (bara buggar och roadmap) |
+| En bugg | [Issues](https://github.com/HolyArrs/HolyArrs/issues) (buggar, roadmap och planerade pull requests) |
 | Ett säkerhetsproblem | [SECURITY](../SECURITY.md) |
 | Något annat | support@HolyArrs.com |
 
@@ -409,7 +402,7 @@ Mer: [Felsökning](https://docs.HolyArrs.com/help/troubleshooting/).
 
 Läs [CONTRIBUTING](../CONTRIBUTING.md), sedan [Architecture](../../docs/dev/architecture.md) och [Setup](../../docs/dev/setup.md). Öppna ett issue innan en stor ändring.
 
-Vid din första pull request ber en bot dig godkänna ett kort licensavtal ([CLA.md](../CLA.md)). Ett klick, en gång.
+Vid din första pull request ber en bot dig godkänna ett kort licensavtal ([CLA.md](../CLA.md)). Du svarar med en mening, en gång.
 
 ## Licens
 

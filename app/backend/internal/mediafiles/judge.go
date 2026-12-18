@@ -25,9 +25,22 @@ type ReleaseFacts struct {
 	InfoHash       string
 	Files          []string
 	SourcePriority int // lower wins
+	Freeleech      bool
 	// Dangerous: a Download of this Release (by info hash or name) failed
 	// before because its files were a program.
 	Dangerous bool
+	// PolicyPrefer is a release policy's preference: an extra priority
+	// when ranking, ahead of quality and points among passing Releases.
+	PolicyPrefer bool
+	// PolicyReject refuses the Release; the text is the attribution shown.
+	PolicyReject string
+	// PolicyUpgrade makes the Release a same-or-higher improvement over the
+	// current File (the text is the attribution shown). It counts only when
+	// the current step is known and no hard check or veto failed.
+	PolicyUpgrade string
+	// WholeMinutes is how long everything in the Release runs, for the
+	// bitrate estimate; 0 when not all of it is known.
+	WholeMinutes int
 }
 
 // TitleRef is a library Title as the matcher sees it.
@@ -81,13 +94,16 @@ type SlotSet struct {
 	Match          Match
 	SlotIDs        []int64
 	RuntimeMinutes int
-	Out            bool // the ReleaseFacts gate is open (movies) or the air date passed
-	MinSeeders     *int
-	TurnedDown     []string // names or info hashes turned down for these Slots
-	Current        *Current
-	HandSearch     bool // a person started a single-Item search
-	Listing        bool // the search only lists Releases; a person picks one, nothing is chosen on its own
-	SkipGate       bool // a bulk search with bulk_search_respects_gate off
+	// WholeMinutes is RuntimeMinutes when it covers all the Release holds.
+	WholeMinutes  int
+	Out           bool // the ReleaseFacts gate is open (movies) or the air date passed
+	MinSeeders    *int
+	FreeleechOnly bool
+	TurnedDown    []string // names or info hashes turned down for these Slots
+	Current       *Current
+	HandSearch    bool // a person started a single-Item search
+	Listing       bool // the search only lists Releases; a person picks one, nothing is chosen on its own
+	SkipGate      bool // a bulk search with bulk_search_respects_gate off
 	// GateDetail replaces the gate's words (an episode or a season that has
 	// not aired yet).
 	GateDetail string
@@ -152,6 +168,13 @@ type Verdict struct {
 	HoldUntil  *time.Time `json:"hold_until"`
 	Rank       int        `json:"rank"`
 	Reasons    []Reason   `json:"reasons"`
+	// PolicyProvider and PolicyBadge say which release policy touched this
+	// verdict and how it is shown; PolicyHold marks a hold the policy owns.
+	PolicyProvider string `json:"policy_provider,omitempty"`
+	PolicyBadge    string `json:"policy_badge,omitempty"`
+	PolicyHold     bool   `json:"-"`
+	// PolicyBatch is the provider whose answer to the same batch could have shaped this verdict's rank or rivals, even with no advice on it. Never stored; settlement checks it.
+	PolicyBatch string `json:"-"`
 
 	sizeOff int64 // distance from the middle of the size band, for ranking
 	// originalOnly: the language step passed only on the original language
@@ -218,6 +241,16 @@ func MatchTitle(p releasename.Result, lib []TitleRef) Match {
 	if p.IsShow() {
 		cands = withTaggedShows(p, name, lib, cands)
 	}
+	if len(cands) == 0 && !p.IsShow() {
+		r, bracketed := readAgain(p.Original)
+		native := strings.IndexFunc(p.Original, func(c rune) bool { return c > unicode.MaxLatin1 && unicode.IsLetter(c) }) >= 0
+		for i := range lib {
+			t := &lib[i]
+			if t.Kind != "show" && t.Kind != "artist" && (bracketed && r.names(t) || native && nativeThenSubtitle(t, p.Original)) {
+				cands = append(cands, t)
+			}
+		}
+	}
 	if len(cands) == 0 {
 		return Match{Conf: releasename.Unknown, Detail: fmt.Sprintf("no Title in the library is called %q", p.Title.Value)}
 	}
@@ -230,6 +263,13 @@ func MatchTitle(p releasename.Result, lib []TitleRef) Match {
 				Detail: fmt.Sprintf("%s (%d) by name only; the name gives no year", cands[0].Name, cands[0].Year)}
 		}
 		return Match{Conf: releasename.Unknown, Detail: fmt.Sprintf("%d Titles are called %q and the name gives no year", len(cands), p.Title.Value)}
+	}
+	// "Beast" and "The Beast" in one year: the one written like the release wins.
+	whole := releasename.WholeName(p.Title.Value)
+	for _, t := range cands {
+		if t.Year == p.Year.Value && releasename.WholeName(t.Name) == whole {
+			return Match{Title: t, Conf: releasename.Sure, Detail: fmt.Sprintf("%s (%d) by name and year", t.Name, t.Year)}
+		}
 	}
 	for _, t := range cands {
 		if t.Year == p.Year.Value {
@@ -343,6 +383,8 @@ func traitMatchesAt(trait string, p releasename.Result, runtime int) (bool, stri
 	case "dubbed_only":
 		// German.DL.Dubbed keeps the original audio beside the dub.
 		return p.Has("dubbed") && !p.OriginalAudio && !p.Has("dual") && !p.Has("multi"), "dubbed only"
+	case "audio_description":
+		return p.Has("audio_description"), "has audio description (a narrated track for blind viewers)"
 	case "hardcoded_subs":
 		return p.Has("hardcoded_subs"), "has hardcoded subtitles"
 	case "3d":
@@ -518,10 +560,7 @@ func Judge(rel ReleaseFacts, set SlotSet, rules PickRulesBody) Verdict {
 	if set.Match.Title != nil && rel.Parse.OriginalLanguage == "" {
 		rel.Parse.OriginalLanguage = set.Match.Title.OriginalLanguage
 	}
-	if set.Match.Title != nil && len(rel.Parse.Languages) > 0 {
-		titles := append([]string{set.Match.Title.Name}, set.EpisodeTitles...)
-		rel.Parse.Languages = releasename.WithoutTitleWords(rel.Name, releasename.Hints{Show: set.Match.Title.Kind == "show"}, rel.Parse.Languages, titles...)
-	}
+	rel.Parse.Languages = AudioNamed(rel, set)
 	if set.Match.Title != nil && rel.Parse.TitleYear == 0 {
 		rel.Parse.TitleYear = set.Match.Title.Year
 	}
@@ -591,6 +630,7 @@ func Judge(rel ReleaseFacts, set SlotSet, rules PickRulesBody) Verdict {
 	} else {
 		v.language(p, rules, title)
 		v.frenchVersion(p, rules)
+		v.spanishVersion(p, rules)
 	}
 	if rel.Protocol == "torrent" && set.MinSeeders != nil && rel.Seeders != nil {
 		// Trackers undercount old torrents that live on DHT/PEX, so a real 0 under a listing that claimed seeders never refuses: the claim stands for this rule, and the real 0 only ranks it low.
@@ -602,6 +642,13 @@ func Judge(rel ReleaseFacts, set SlotSet, rules PickRulesBody) Verdict {
 			v.add("hard", "seeders", "fail", seedersLine(n, *set.MinSeeders, true), 0)
 		} else {
 			v.add("hard", "seeders", "pass", seedersLine(n, *set.MinSeeders, false), 0)
+		}
+	}
+	if rel.Protocol == "torrent" && set.FreeleechOnly {
+		if rel.Freeleech {
+			v.add("hard", "freeleech", "pass", "freeleech", 0)
+		} else {
+			v.add("hard", "freeleech", "fail", "not freeleech, and this Source takes only freeleech", 0)
 		}
 	}
 	if rel.Protocol == "torrent" && rel.Seeders != nil && rel.ClaimedSeeders != nil && (seedersFar(*rel.ClaimedSeeders, *rel.Seeders) || (*rel.ClaimedSeeders == 0 && *rel.Seeders > 0) || (*rel.Seeders == 0 && *rel.ClaimedSeeders > 0)) {
@@ -626,6 +673,9 @@ func Judge(rel ReleaseFacts, set SlotSet, rules PickRulesBody) Verdict {
 		v.add("hard", "turned_down", "fail", "this Release was turned down for this Slot before", 0)
 	} else {
 		v.add("hard", "turned_down", "pass", "not turned down before", 0)
+	}
+	if rel.PolicyReject != "" {
+		v.add("hard", "policy_reject", "fail", rel.PolicyReject, 0)
 	}
 
 	// 3. Step on the ladder.
