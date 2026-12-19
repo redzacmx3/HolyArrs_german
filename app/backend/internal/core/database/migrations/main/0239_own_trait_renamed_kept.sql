@@ -1,5 +1,5 @@
 -- Fork: on a new database 0216_own_trait_renamed runs before the fork's own
--- trait rebuilds (0234, 0235), which drop its renamed column; on a database
+-- trait rebuilds (0235, 0236), which drop its renamed column; on a database
 -- from an older fork it ran after them. This rebuild has the column either
 -- way. It runs in the same update as 0216, while every trait still has
 -- renamed = 0, so leaving the column at its default loses nothing. The
