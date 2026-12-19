@@ -118,15 +118,15 @@ func countRecords(t *testing.T, s *Store, names ...string) int {
 // own_trait_per_minute.
 func TestFork136Renumbering(t *testing.T) {
 	s := forkLayout(t, 159, map[string]string{
-		"0160_own_trait_language.sql":   "0235_own_trait_language.sql",
-		"0161_library_upkeep.sql":       "0236_library_upkeep.sql",
-		"0162_pick_wishes.sql":          "0237_pick_wishes.sql",
-		"0163_release_numbers.sql":      "0233_release_numbers.sql",
-		"0164_own_trait_per_minute.sql": "0234_own_trait_per_minute.sql",
+		"0160_own_trait_language.sql":   "0236_own_trait_language.sql",
+		"0161_library_upkeep.sql":       "0237_library_upkeep.sql",
+		"0162_pick_wishes.sql":          "0238_pick_wishes.sql",
+		"0163_release_numbers.sql":      "0234_release_numbers.sql",
+		"0164_own_trait_per_minute.sql": "0235_own_trait_per_minute.sql",
 	})
 	if n := countRecords(t, s, "0160_plugin_download_types.sql", "0161_sdr_4k_presets.sql", "0162_lidarr_side_keys.sql",
-		"0163_subtitle_transcribed.sql", "0233_release_numbers.sql", "0234_own_trait_per_minute.sql",
-		"0235_own_trait_language.sql", "0236_library_upkeep.sql", "0237_pick_wishes.sql"); n != 9 {
+		"0163_subtitle_transcribed.sql", "0234_release_numbers.sql", "0235_own_trait_per_minute.sql",
+		"0236_own_trait_language.sql", "0237_library_upkeep.sql", "0238_pick_wishes.sql"); n != 9 {
 		t.Fatalf("records %d", n)
 	}
 
@@ -146,16 +146,16 @@ func TestFork136Renumbering(t *testing.T) {
 // upstream's eight and none of the fork's again.
 func TestFork1315Renumbering(t *testing.T) {
 	s := forkLayout(t, 162, map[string]string{
-		"0163_release_numbers.sql":      "0233_release_numbers.sql",
-		"0164_own_trait_per_minute.sql": "0234_own_trait_per_minute.sql",
-		"0165_own_trait_language.sql":   "0235_own_trait_language.sql",
-		"0166_library_upkeep.sql":       "0236_library_upkeep.sql",
-		"0167_pick_wishes.sql":          "0237_pick_wishes.sql",
+		"0163_release_numbers.sql":      "0234_release_numbers.sql",
+		"0164_own_trait_per_minute.sql": "0235_own_trait_per_minute.sql",
+		"0165_own_trait_language.sql":   "0236_own_trait_language.sql",
+		"0166_library_upkeep.sql":       "0237_library_upkeep.sql",
+		"0167_pick_wishes.sql":          "0238_pick_wishes.sql",
 	})
 	if n := countRecords(t, s, "0163_subtitle_transcribed.sql", "0164_after_import_type_categories.sql", "0165_slot_keep_up_to_date.sql",
 		"0166_user_opens_on.sql", "0167_ask_four_k.sql", "0168_media_server_owned.sql", "0169_invite_media_account.sql",
-		"0170_close_removed_downloader_downloads.sql", "0233_release_numbers.sql", "0234_own_trait_per_minute.sql",
-		"0235_own_trait_language.sql", "0236_library_upkeep.sql", "0237_pick_wishes.sql"); n != 13 {
+		"0170_close_removed_downloader_downloads.sql", "0234_release_numbers.sql", "0235_own_trait_per_minute.sql",
+		"0236_own_trait_language.sql", "0237_library_upkeep.sql", "0238_pick_wishes.sql"); n != 13 {
 		t.Fatalf("records %d", n)
 	}
 	var v int
@@ -170,16 +170,16 @@ func TestFork1315Renumbering(t *testing.T) {
 // fork's again.
 func TestFork1325Renumbering(t *testing.T) {
 	s := forkLayout(t, 170, map[string]string{
-		"0171_release_numbers.sql":      "0233_release_numbers.sql",
-		"0172_own_trait_per_minute.sql": "0234_own_trait_per_minute.sql",
-		"0173_own_trait_language.sql":   "0235_own_trait_language.sql",
-		"0174_library_upkeep.sql":       "0236_library_upkeep.sql",
-		"0175_pick_wishes.sql":          "0237_pick_wishes.sql",
+		"0171_release_numbers.sql":      "0234_release_numbers.sql",
+		"0172_own_trait_per_minute.sql": "0235_own_trait_per_minute.sql",
+		"0173_own_trait_language.sql":   "0236_own_trait_language.sql",
+		"0174_library_upkeep.sql":       "0237_library_upkeep.sql",
+		"0175_pick_wishes.sql":          "0238_pick_wishes.sql",
 	})
 	if n := countRecords(t, s, "0171_refresh_full_other_names.sql", "0172_replaced_torrent_category.sql", "0173_person_folders.sql",
 		"0174_plex_watchlist_add.sql", "0175_version_ask_line.sql", "0176_cleanup_rules.sql", "0177_album_editions.sql",
-		"0178_removal_retry.sql", "0179_show_pilot.sql", "0180_album_user_choices.sql", "0181_telegram_topic.sql", "0182_version_new_episodes.sql", "0183_silo_media_server.sql", "0184_silo_user_links.sql", "0233_release_numbers.sql",
-		"0234_own_trait_per_minute.sql", "0235_own_trait_language.sql", "0236_library_upkeep.sql", "0237_pick_wishes.sql"); n != 19 {
+		"0178_removal_retry.sql", "0179_show_pilot.sql", "0180_album_user_choices.sql", "0181_telegram_topic.sql", "0182_version_new_episodes.sql", "0183_silo_media_server.sql", "0184_silo_user_links.sql", "0234_release_numbers.sql",
+		"0235_own_trait_per_minute.sql", "0236_own_trait_language.sql", "0237_library_upkeep.sql", "0238_pick_wishes.sql"); n != 19 {
 		t.Fatalf("records %d", n)
 	}
 	var v int
@@ -193,15 +193,15 @@ func TestFork1325Renumbering(t *testing.T) {
 // upstream's three and none of the fork's again.
 func TestFork1328Renumbering(t *testing.T) {
 	s := forkLayout(t, 181, map[string]string{
-		"0182_release_numbers.sql":      "0233_release_numbers.sql",
-		"0183_own_trait_per_minute.sql": "0234_own_trait_per_minute.sql",
-		"0184_own_trait_language.sql":   "0235_own_trait_language.sql",
-		"0185_library_upkeep.sql":       "0236_library_upkeep.sql",
-		"0186_pick_wishes.sql":          "0237_pick_wishes.sql",
+		"0182_release_numbers.sql":      "0234_release_numbers.sql",
+		"0183_own_trait_per_minute.sql": "0235_own_trait_per_minute.sql",
+		"0184_own_trait_language.sql":   "0236_own_trait_language.sql",
+		"0185_library_upkeep.sql":       "0237_library_upkeep.sql",
+		"0186_pick_wishes.sql":          "0238_pick_wishes.sql",
 	})
 	if n := countRecords(t, s, "0182_version_new_episodes.sql", "0183_silo_media_server.sql", "0184_silo_user_links.sql",
-		"0233_release_numbers.sql", "0234_own_trait_per_minute.sql", "0235_own_trait_language.sql",
-		"0236_library_upkeep.sql", "0237_pick_wishes.sql"); n != 8 {
+		"0234_release_numbers.sql", "0235_own_trait_per_minute.sql", "0236_own_trait_language.sql",
+		"0237_library_upkeep.sql", "0238_pick_wishes.sql"); n != 8 {
 		t.Fatalf("records %d", n)
 	}
 	var v int
@@ -211,25 +211,25 @@ func TestFork1328Renumbering(t *testing.T) {
 }
 
 // The 1.4.0 sync (extended to 1.4.5) moved the fork's migrations from 0185-0189 behind
-// upstream's new 0185-0232 (1.4.5) and added 0238_own_trait_renamed_kept. A database
+// upstream's new 0185-0232 (1.4.5) and added own_trait_renamed_kept (now 0239). A database
 // made with the 1.3.28 fork layout runs upstream's new ones and none of the
 // fork's again, and own_traits ends with upstream's renamed column and the
 // fork's trait kinds, on that database and on a new one.
 func TestFork140Renumbering(t *testing.T) {
 	s := forkLayout(t, 184, map[string]string{
-		"0185_release_numbers.sql":      "0233_release_numbers.sql",
-		"0186_own_trait_per_minute.sql": "0234_own_trait_per_minute.sql",
-		"0187_own_trait_language.sql":   "0235_own_trait_language.sql",
-		"0188_library_upkeep.sql":       "0236_library_upkeep.sql",
-		"0189_pick_wishes.sql":          "0237_pick_wishes.sql",
+		"0185_release_numbers.sql":      "0234_release_numbers.sql",
+		"0186_own_trait_per_minute.sql": "0235_own_trait_per_minute.sql",
+		"0187_own_trait_language.sql":   "0236_own_trait_language.sql",
+		"0188_library_upkeep.sql":       "0237_library_upkeep.sql",
+		"0189_pick_wishes.sql":          "0238_pick_wishes.sql",
 	})
 	var v int
 	if err := s.Read().QueryRow(`SELECT count(*) FROM schema_migrations WHERE version BETWEEN 185 AND 238`).Scan(&v); err != nil || v != 52 {
 		t.Fatalf("versions %d %v", v, err)
 	}
 	if n := countRecords(t, s, "0185_storage_groups.sql", "0216_own_trait_renamed.sql", "0224_saved_trailers.sql",
-		"0233_release_numbers.sql", "0234_own_trait_per_minute.sql", "0235_own_trait_language.sql",
-		"0236_library_upkeep.sql", "0237_pick_wishes.sql", "0238_own_trait_renamed_kept.sql"); n != 9 {
+		"0234_release_numbers.sql", "0235_own_trait_per_minute.sql", "0236_own_trait_language.sql",
+		"0237_library_upkeep.sql", "0238_pick_wishes.sql", "0239_own_trait_renamed_kept.sql"); n != 9 {
 		t.Fatalf("records %d", n)
 	}
 	fresh, err := Open(t.TempDir(), Options{})
@@ -243,5 +243,27 @@ func TestFork140Renumbering(t *testing.T) {
 			!strings.Contains(ddl, "'size_per_minute'") || !strings.Contains(ddl, "'language'") || !strings.Contains(ddl, "'specs'") || !strings.Contains(ddl, "renamed") {
 			t.Fatalf("own_traits on the %s database: %v %s", name, err, ddl)
 		}
+	}
+}
+
+// The 1.4.8 sync moved the fork's migrations from 0233-0238 one number behind
+// upstream's new 0233_poster_url_metadata_v1. A database made with the 1.4.5
+// fork layout runs upstream's new one and none of the fork's again.
+func TestFork148Renumbering(t *testing.T) {
+	s := forkLayout(t, 232, map[string]string{
+		"0233_release_numbers.sql":        "0234_release_numbers.sql",
+		"0234_own_trait_per_minute.sql":   "0235_own_trait_per_minute.sql",
+		"0235_own_trait_language.sql":     "0236_own_trait_language.sql",
+		"0236_library_upkeep.sql":         "0237_library_upkeep.sql",
+		"0237_pick_wishes.sql":            "0238_pick_wishes.sql",
+		"0238_own_trait_renamed_kept.sql": "0239_own_trait_renamed_kept.sql",
+	})
+	if n := countRecords(t, s, "0233_poster_url_metadata_v1.sql", "0234_release_numbers.sql", "0235_own_trait_per_minute.sql",
+		"0236_own_trait_language.sql", "0237_library_upkeep.sql", "0238_pick_wishes.sql", "0239_own_trait_renamed_kept.sql"); n != 7 {
+		t.Fatalf("records %d", n)
+	}
+	var v int
+	if err := s.Read().QueryRow(`SELECT count(*) FROM schema_migrations WHERE version BETWEEN 233 AND 239`).Scan(&v); err != nil || v != 7 {
+		t.Fatalf("versions %d %v", v, err)
 	}
 }

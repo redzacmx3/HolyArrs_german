@@ -64,5 +64,13 @@
 	"updates.inApp.goBack": "Zurück zu {version}",
 	"updates.inApp.goBackFailed": "Zurück nicht möglich",
 	"updates.inApp.saved": "Gespeichert",
-	"updates.inApp.saveFailed": "Speichern fehlgeschlagen"
+	"updates.inApp.saveFailed": "Speichern fehlgeschlagen",
+	"updates.offline": "Offline-Modus ist an",
+	"updates.outside.title": "Verbindungen zu HolyArrs",
+	"updates.outside.metadata": "Metadaten",
+	"updates.outside.addons": "Add-on-Updates",
+	"updates.outside.app": "Suche nach App-Updates",
+	"updates.outside.on": "An",
+	"updates.outside.off": "Aus",
+	"updates.outside.offline": "Aus: Offline-Modus"
 }

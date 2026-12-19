@@ -481,5 +481,6 @@
 	"plugins.cat.remoteAccess": "Fernzugriff",
 	"plugins.cat.sources": "Quellen",
 	"plugins.cat.tools": "Werkzeuge",
-	"plugins.download": "{n} Download"
+	"plugins.download": "{n} Download",
+	"plugins.offline": "Offline-Modus ist an"
 }
