@@ -70,12 +70,6 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
   - how fast the NAS runs a small model;
   - the plugin reaches its own server by name only, so the model server needs a host name.
 
-### 15. Plugin interface: let other roles see plugin pages
-- **Status:** open (2026-11-24)
-- **Upstream:** extend the plugin interface (issue first at HolyArrs). Needed before items 7, 14 and 19 can reach the family.
-- **Problem:** plugin pages are owner-only (`/api/v1/plugin-pages` needs the owner). Home cards and title sections reach everyone but show only text and links, no buttons.
-- **Wish:** the owner chooses per plugin page which roles see it (for example members, kids). Calls from the page already check the person's own permissions, so nobody gets more than their rights.
-
 ### 16. AI: "Warum lädt das nicht?" (plugin)
 - **Status:** open (2026-11-24)
 - **Upstream:** plugin (owner page; owner-only pages are fine here).
@@ -103,7 +97,8 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **2026-12-03:** HolyArrs 1.3.21 brings clean-up rules (#604: preview, Leaving soon, Keep mark, "added and never watched"). They cover our never_watched rule; only no_file is missing there. Thomas to try them, then decide whether upkeep shrinks to no_file or goes.
 
 ### 21. Profile check as a plugin
-- **Status:** open (2026-11-24)
+- **Status:** in progress (2026-12-20): plugin [redzacmx3/holyarrs-profile-check](https://github.com/redzacmx3/holyarrs-profile-check), to try in developer mode on the NAS. Then a fork PR removes the fork's profile check, and the plugin goes to HolyArrs-Plugins for signing.
+- **Decided (2026-12-20):** owner page "Profilprüfung" in the sidebar (System) with Fix (preview, then save) and Ignore per set; only sets a Version uses; the same rules as the fork; hourly check with one alert per set and problem. No Status page warning, since plugins cannot add health checks.
 - **Upstream:** move fork code into a plugin (owner page with the advice and a Fix button that changes the Pick rules through `downloads.rules.change`), so the fork gets smaller.
 
 ### 22. Episode names in the page's language (Library list and History)
@@ -124,7 +119,18 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **Audio language:** HolyArrs already scores Library files by their inspected audio (`library/file_points.go`); no work needed. The plugin roychassi/language-checker only checks new downloads.
 - **Upstream:** PR #37 and 1 offer it; 2 ask first; 3 plugin.
 
+### 24. TV page: search and request with the remote (plugin)
+- **Status:** open (Thomas, 2026-12-20)
+- **Upstream:** plugin. A plugin page the owner opens to members and kids (possible since HolyArrs #1811, 1.4.0). QR sign-in, profile PIN and an `/tv` address stay main-project work (B4 in [docs/ui-seerr-plan.md](docs/ui-seerr-plan.md)).
+- **Wish:** a page made for Fire TV and Android TV: search and request with the arrow keys and OK, big focus marks, no mouse. Start small; more features go into the backlog and come later.
+
 ## Done
+
+### 15. Plugin interface: let other roles see plugin pages
+- **Status:** done by upstream HolyArrs [#1811](https://github.com/HolyArrs/HolyArrs/pull/1811) (merged 2026-12-09, shipped in 1.4.0; the fork has it since the 1.4.8 sync, PR #41): the owner can open a plugin page to members and kids.
+- **Upstream:** already there. Items 7, 14, 17 and 19 can reach the family now.
+- **Problem:** plugin pages are owner-only (`/api/v1/plugin-pages` needs the owner). Home cards and title sections reach everyone but show only text and links, no buttons.
+- **Wish:** the owner chooses per plugin page which roles see it (for example members, kids). Calls from the page already check the person's own permissions, so nobody gets more than their rights.
 
 ### 1. Filter list in "Release auswählen"
 - **Status:** done, [PR #18](https://github.com/redzacmx3/HolyArrs_german/pull/18) (2026-11-18). Since the upstream 1.3.0 sync (2026-11-23) the sheet uses upstream's own filters (resolution, Source, language, name text, sort); our HDR, codec and sound drop-downs are gone. The DE / DL / Sub chips stay (`readTags` in `mediafiles/releases.ts`).
