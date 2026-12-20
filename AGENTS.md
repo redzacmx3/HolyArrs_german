@@ -51,3 +51,17 @@ Read the [README](README.md) for the project's scope and the [contribution guide
 - Fill in the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Link the issue, explain the change, and list the commands and manual checks you actually ran. Call out anything you could not verify.
 - Title commits and pull requests as `Area: what changes`, for example `Downloads: show the reason a grab failed`. Keep the body to plain sentences, without footers or trailers added by tools.
 - Have the contributor review the patch and own the submission. On the first pull request, the contributor should respond to the bot after reading the [CLA](.github/CLA.md). Maintainers review pull requests before merging.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues of redzacmx3/holyarrs_german (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default labels: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
