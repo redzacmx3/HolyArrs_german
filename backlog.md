@@ -97,7 +97,7 @@ Plugins are published only through HolyArrs' signed list: a public GitHub repo, 
 - **2026-12-03:** HolyArrs 1.3.21 brings clean-up rules (#604: preview, Leaving soon, Keep mark, "added and never watched"). They cover our never_watched rule; only no_file is missing there. Thomas to try them, then decide whether upkeep shrinks to no_file or goes.
 
 ### 21. Profile check as a plugin
-- **Status:** in progress (2026-12-20): plugin [redzacmx3/holyarrs-profile-check](https://github.com/redzacmx3/holyarrs-profile-check), to try in developer mode on the NAS. Then a fork PR removes the fork's profile check, and the plugin goes to HolyArrs-Plugins for signing.
+- **Status:** done (2026-12-24): the plugin [redzacmx3/holyarrs-profile-check](https://github.com/redzacmx3/holyarrs-profile-check) runs on the NAS in developer mode, and the fork's own profile check is removed. Left: send it to HolyArrs-Plugins for signing.
 - **Decided (2026-12-20):** owner page "Profilprüfung" in the sidebar (System) with Fix (preview, then save) and Ignore per set; only sets a Version uses; the same rules as the fork; hourly check with one alert per set and problem. No Status page warning, since plugins cannot add health checks.
 - **Upstream:** move fork code into a plugin (owner page with the advice and a Fix button that changes the Pick rules through `downloads.rules.change`), so the fork gets smaller.
 

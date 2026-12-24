@@ -181,6 +181,5 @@
 	"core.settings.email.label": "Email",
 	"core.settings.email.about": "Mail server for alerts and invites",
 	"core.settings.homeExplore.label": "Home & Explore",
-	"core.settings.homeExplore.about": "What you see first, and which rows show",
-	"core.plain.pickRules": "A Pick rules set will not prefer your language as its traits ask."
+	"core.settings.homeExplore.about": "What you see first, and which rows show"
 }
