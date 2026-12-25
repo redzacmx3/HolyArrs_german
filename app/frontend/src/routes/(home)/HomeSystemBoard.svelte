@@ -36,12 +36,16 @@
 		attentionView: ReturnType<typeof createHomeAttention>;
 		health: Health | null;
 		now: Date;
+		/** System is on screen; the counts refresh only then. */
+		active: boolean;
 	};
-	let { head, wait, diskTile, admin, settled, uncheckedDl, uncheckedParts, uncheckedHealth, retrying, retry, downloading, fetchingAll, attentionView, health, now }: Props = $props();
+	let { head, wait, diskTile, admin, settled, uncheckedDl, uncheckedParts, uncheckedHealth, retrying, retry, downloading, fetchingAll, attentionView, health, now, active }: Props = $props();
 
 	// Today's work: grabs, imports and failures since local midnight, counted from the History events.
 	let today = $state<{ grabbed: number; imported: number; failed: number } | null>(null);
+	let readAt = 0;
 	async function loadToday() {
+		readAt = Date.now();
 		const from = new Date(); from.setHours(0, 0, 0, 0);
 		const count = async (kinds: string) => (await api.get<EventPage>('/events?' + new URLSearchParams({ kind: kinds, from: from.toISOString(), limit: '1' }))).total;
 		try {
@@ -53,7 +57,19 @@
 			today = { grabbed, imported, failed };
 		} catch { today = null; }
 	}
-	onMount(() => { void loadToday(); const id = setInterval(loadToday, 60000); return () => clearInterval(id); });
+	// Read once when Home goes quiet, so System opens with its numbers and Home's first paint is not slowed.
+	onMount(() => {
+		if (!('requestIdleCallback' in window)) { const id = setTimeout(loadToday, 1000); return () => clearTimeout(id); }
+		const id = requestIdleCallback(() => void loadToday(), { timeout: 3000 });
+		return () => cancelIdleCallback(id);
+	});
+	// While System is shown: catch up if the numbers are a minute old, then every minute. Hidden, it asks nothing.
+	$effect(() => {
+		if (!active) return;
+		if (readAt && Date.now() - readAt >= 60000) void loadToday();
+		const id = setInterval(loadToday, 60000);
+		return () => clearInterval(id);
+	});
 </script>
 
 	<a class="tile stat big dl" href={to('/downloads')}>
@@ -137,12 +153,12 @@
 	</section>
 	{@render diskTile('')}
 	<a class="tile stat" href={to(admin ? '/downloads/history' : '/health')}>
-		{@render head('list', 'orange', 'Today')}
+		{@render head('list', 'orange', t('discover.calendar.today'))}
 		{#if !today}
 			{@render wait()}
 		{:else}
-			<span class="sm p7s">{n(today.grabbed)} grabbed today</span>
-			<span class="p7"><span><b>{n(today.imported)}</b><i>imported</i></span><span><b class:bad={today.failed > 0}>{n(today.failed)}</b><i>failed</i></span></span>
+			<span class="sm p7s">{t('home.grabbedToday', { n: n(today.grabbed) })}</span>
+			<span class="p7"><span><b>{n(today.imported)}</b><i>{t('home.importedLow')}</i></span><span><b class:bad={today.failed > 0}>{n(today.failed)}</b><i>{t('home.failedLow')}</i></span></span>
 		{/if}
 	</a>
 	<a class="tile stat" href={to(admin ? (partOff('sources') ? '/settings/parts' : '/settings/sources') : '/health')}>
@@ -159,8 +175,8 @@
 			<span class="sm">{t('home.addASourceTo')}</span>
 		{:else}
 			{@const p = attentionView.srcs}
-			<span class="sm p7s">{n(p.total)} {p.total === 1 ? 'indexer' : 'indexers'}</span>
-			<span class="p7"><span><b class:warn={p.on > 0 && !p.working}>{n(p.working)}</b><i>working</i></span><span><b class:warn={p.failing > 0}>{n(p.failing)}</b><i>failing</i></span></span>
+			<span class="sm p7s">{t(p.total === 1 ? 'home.nIndexer' : 'welcome.choose.nIndexers', { n: n(p.total) })}</span>
+			<span class="p7"><span><b class:warn={p.on > 0 && !p.working}>{n(p.working)}</b><i>{t('home.workingLow')}</i></span><span><b class:warn={p.failing > 0}>{n(p.failing)}</b><i>{t('home.failingLow')}</i></span></span>
 		{/if}
 	</a>
 	<a class="tile stat run18" href={to('/health')}>
@@ -203,7 +219,7 @@
 	.p7 b { font-size: 22px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.p7 b.bad { color: var(--fail-text); }
 	.p7 b.warn { color: var(--wait); }
-	.p7 i { font-style: normal; font-size: 11px; line-height: 15px; color: var(--text-3); }
+	.p7 i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 11px; line-height: 15px; color: var(--text-3); }
 	@media (max-width: 767px) { .p7 > span { padding: 5px 8px; } }
 	.run18 > .num, .run18 > .sm, .run18 > .word { align-self: center; text-align: center; }
 	.run18 > .num { margin-top: auto; font-size: 34px; }

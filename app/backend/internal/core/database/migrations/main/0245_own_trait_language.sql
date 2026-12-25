@@ -1,0 +1,9 @@
+-- Fork: own traits can test a Release's audio languages (match "language":
+-- every term a language code or "original", "!" before one for "not that
+-- language").
+--
+-- This used to rebuild own_traits to widen its match check. Since the
+-- 1.4.14 sync, upstream's 0234_own_trait_specs does that rebuild, and the
+-- fork's copy of it takes these kinds and keeps every column (renamed
+-- included). A rebuild here would run after 0234 and could only lose a
+-- column, so the file stays empty; databases that ran it keep their record.

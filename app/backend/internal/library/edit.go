@@ -395,7 +395,7 @@ func goodEnoughSlotsTx(ctx context.Context, tx *sql.Tx, v mediafiles.Version, t 
 			name = *f.ReleaseName
 		}
 		body := mediafiles.RulesFor(ctx, tx, pr, sl.ItemID).Body
-		ge := mediafiles.OwnedFileReachesGoodEnough(f, name, t, body) && fileMeetsVersionChoices(v, f)
+		ge := mediafiles.OwnedFileReachesGoodEnough(f, name, v, t, body) && fileMeetsVersionChoices(v, f)
 		if ge && body.ReplaceUnderMin {
 			ge = !underMinTx(ctx, tx, v, sl, name, f, body)
 		}

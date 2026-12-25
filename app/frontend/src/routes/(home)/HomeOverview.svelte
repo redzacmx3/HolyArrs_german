@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { t } from '#lib/core/i18n/i18n.svelte.ts';
+	import { appLocale, t } from '#lib/core/i18n/i18n.svelte.ts';
+	import { serverWords } from '#lib/core/i18n/server-words.ts';
 	import type { Snippet } from 'svelte';
 	import { to } from '#lib/core/paths.ts';
 	import { session } from '#lib/core/session.svelte.ts';
 	import { bytes } from '#lib/core/format.ts';
-	import { n, tileWord, type HomeAnswer, type HomeCard } from './home.ts';
+	import { libraryEmpty, n, tileWord, type HomeAnswer, type HomeCard } from './home.ts';
 	import { sized } from '#lib/core/tmdb-image.ts';
 	import { partOff } from '#lib/mediafiles/index.ts';
 	import SettingsTile from '#lib/ui/SettingsTile.svelte';
@@ -71,7 +72,7 @@
 	const calNamed = $derived.by(() => {
 		const c = (home?.soon ?? []).find((x) => !!x.poster && x.poster === calPick) as { name?: string; kind?: string; at?: string; href?: string } | undefined;
 		if (!c?.name) return null;
-		const day = c.at ? `${new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(c.at))} ${new Date(c.at).getDate()}` : '';
+		const day = c.at ? `${new Intl.DateTimeFormat(appLocale(), { weekday: 'short' }).format(new Date(c.at))} ${new Date(c.at).getDate()}` : '';
 		return { href: c.href, name: c.name, sub: [c.kind === 'show' ? t('accounts.account.kind.show') : c.kind === 'movie' ? t('accounts.account.kind.movie') : t('home.music'), day].filter(Boolean).join(' · ') };
 	});
 	// Coming this week: what lands in this Library from now to seven days on; with nothing of its own, New & Popular's releases this week (never with the personal view on), so the tile is never empty. Both lists already keep to a Kid's limit.
@@ -89,7 +90,7 @@
 				art: c.backdrop && !badArt.has(c.backdrop) ? c.backdrop : c.poster!,
 				name: c.name,
 				href: c.href,
-				sub: [new Date(c.at!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), c.kind === 'show' ? t('accounts.account.kind.show') : c.kind === 'movie' ? t('accounts.account.kind.movie') : t('home.music')].join(' · ')
+				sub: [new Date(c.at!).toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' }), c.kind === 'show' ? t('accounts.account.kind.show') : c.kind === 'movie' ? t('accounts.account.kind.movie') : t('home.music')].join(' · ')
 			}));
 		return { mine, count: mine ? own.length : tileArt.week.count, posters: posters.filter((p) => !badArt.has(p)).slice(0, 4), scenes };
 	});
@@ -98,8 +99,8 @@
 		for (const c of [...overview.recentArrived, ...(home?.new_seasons ?? [])]) {
 			const cover = c.kind === 'artist' ? (c.albums?.[0]?.cover ?? c.poster) : c.poster;
 			if (!cover || badArt.has(cover) || out.some((x) => x.cover === cover)) continue;
-			const day = c.at ? new Date(c.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-			out.push({ href: c.href, cover, art: c.backdrop && !badArt.has(c.backdrop) ? c.backdrop : cover, name: c.name, sub: [c.line, day].filter(Boolean).join(' · ') });
+			const day = c.at ? new Date(c.at).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) : '';
+			out.push({ href: c.href, cover, art: c.backdrop && !badArt.has(c.backdrop) ? c.backdrop : cover, name: c.name, sub: [serverWords(c.line), day].filter(Boolean).join(' · ') });
 			if (out.length === 3) break;
 		}
 		return out;
@@ -108,7 +109,7 @@
 	const newAt = $derived(Math.max(0, newScenes.findIndex((x) => x.cover === newPick)));
 	let weekPick = $state<string | null>(null);
 	const weekAt = $derived(Math.max(0, week.scenes.findIndex((x) => x.poster === weekPick)));
-	const ago = (at: string) => { const m = Math.max(1, Math.round((now.getTime() - Date.parse(at)) / 60000)); return m < 60 ? `${m} minutes` : m < 1440 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`; };
+	const ago = (at: string) => { const m = Math.max(1, Math.round((now.getTime() - Date.parse(at)) / 60000)); const [v, unit] = m < 60 ? [m, 'minute'] : m < 1440 ? [Math.round(m / 60), 'hour'] : [Math.round(m / 1440), 'day']; return t(`requests.wait.${unit}.${v === 1 ? 'one' : 'other'}`, { n: v }); };
 	let diskPick = $state<string | null>(null);
 	// Needs attention: the box under the mouse lists its own items; it stays picked until the pointer leaves the tile.
 	let urgPick = $state<'fail' | 'wait' | 'note' | null>(null);
@@ -135,13 +136,14 @@
 			{@const all = Math.max(1, attentionView.diskTotal + (free ?? 0))}
 			{@const picked = kinds.find((c) => c.kind === diskPick)}
 			{@const shown = picked ? picked.size : attentionView.diskTotal}
-			<a class="tile stat {cls}" href={to(admin ? '/settings/library-folders' : '/health')}>
+			{@const empty = settled && !picked && free !== undefined && disk.diskState === 'ok' && libraryEmpty(attentionView.libCards)}
+			<a class="tile stat {cls}" href={to(admin ? (empty ? '/library/import' : '/settings/library-folders') : '/health')}>
 				{@render head('archive', disk.diskTint, t('home.onDisk2'))}
 				{#if !settled}
 					{@render wait()}
 				{:else}
 					<span class="num dk-num {picked ? `dk-${picked.kind}` : ''}">{bytes(shown).split(' ')[0]}<small>{bytes(shown).split(' ')[1]}{picked ? ` ${picked.label}` : ''}</small></span>
-					<span class="sm dk-sm" class:fail={disk.diskState === 'error'} class:warn={disk.diskState === 'warning'}>{disk.diskLine}</span>
+					<span class="sm dk-sm" class:fail={disk.diskState === 'error'} class:warn={disk.diskState === 'warning'}>{empty ? t(admin ? 'home.noFilesYetImport' : 'home.noFilesYet', { size: bytes(free ?? 0) }) : disk.diskLine}</span>
 					{#if kinds.length || free !== undefined}
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<span class="dk-bar" role="img" aria-label={[...kinds.map((c) => `${c.label} ${bytes(c.size)}`), ...(free !== undefined ? [t('home.free', { size: bytes(free) })] : [])].join(', ')} onpointerleave={() => (diskPick = null)}>
@@ -176,9 +178,9 @@
 				{:else}
 					{#if icon === 'source'}
 					{@const C = 94.25}
-					<span class="ring12"><span class="rc"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" stroke-width="2"/>{#if p.total}<circle cx="18" cy="18" r="15" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-dasharray="{(C * p.working) / p.total} {C}" transform="rotate(-90 18 18)"/>{/if}</svg><b class:warn={p.on > 0 && !p.working}>{n(p.working)}</b></span><span class="tx"><span>working</span><span>of {n(p.total)}</span>{#if p.failing}<span class="warn">{n(p.failing)} failing</span>{/if}</span></span>
+					<span class="ring12"><span class="rc"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" stroke-width="2"/>{#if p.total}<circle cx="18" cy="18" r="15" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-dasharray="{(C * p.working) / p.total} {C}" transform="rotate(-90 18 18)"/>{/if}</svg><b class:warn={p.on > 0 && !p.working}>{n(p.working)}</b></span><span class="tx"><span>{t('home.workingLow')}</span><span>{t('home.ofTotal', { n: n(p.total) })}</span>{#if p.failing}<span class="warn">{t('home.nFailing', { n: n(p.failing) })}</span>{/if}</span></span>
 					{:else if icon === 'downloader'}
-					<span class="cols3"><span><b>{n(p.working)}</b><i>Working</i></span><span><b class:warn={p.failing > 0}>{n(p.failing)}</b><i>Failing</i></span><span class="w"><b>{downloading.speed ? bytes(downloading.speed) + '/s' : '0 B/s'}</b><i>Speed</i></span></span>
+					<span class="cols3"><span><b>{n(p.working)}</b><i>{t('health.word.working')}</i></span><span><b class:warn={p.failing > 0}>{n(p.failing)}</b><i>{t('home.failing')}</i></span><span class="w"><b>{downloading.speed ? bytes(downloading.speed) + '/s' : '0 B/s'}</b><i>{t('downloads.status.speed')}</i></span></span>
 					{#if trouble}<span class="sm warn cols3-msg">{attentionView.partLine(p, trouble)}</span>{/if}
 					{:else}
 					<span class="num" class:warn={p.on > 0 && !p.working}>{n(p.working)}<small>{t('home.ofWorking', { n: n(p.total) })}</small></span>
@@ -212,13 +214,13 @@
 						{@const warns = attentionView.fixes.filter((f) => f.tone === 'wait').length}
 						<span class="urg" class:open={!!urgPick}>
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
-							<span onpointerenter={urgOn('fail')} class:sel={urgPick === 'fail'} class:zero={!broken}><b class="fail">{n(broken)}</b>Broken</span>
+							<span onpointerenter={urgOn('fail')} class:sel={urgPick === 'fail'} class:zero={!broken}><b class="fail">{n(broken)}</b><i>{t('health.word.broken')}</i></span>
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
-							<span onpointerenter={urgOn('wait')} class:sel={urgPick === 'wait'} class:zero={!warns}><b class="warn">{n(warns)}</b><i class="urg-long">Warnings</i><i class="urg-short">Warn</i></span>
+							<span onpointerenter={urgOn('wait')} class:sel={urgPick === 'wait'} class:zero={!warns}><b class="warn">{n(warns)}</b><i class="urg-long">{t('home.warnings')}</i><i class="urg-short">{t('home.warnShort')}</i></span>
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
-							<span onpointerenter={urgOn('note')} class:sel={urgPick === 'note'} class:zero={attentionView.fixes.length === broken + warns}><b>{n(attentionView.fixes.length - broken - warns)}</b><i class="urg-long">Notices</i><i class="urg-short">Info</i></span>
+							<span onpointerenter={urgOn('note')} class:sel={urgPick === 'note'} class:zero={attentionView.fixes.length === broken + warns}><b>{n(attentionView.fixes.length - broken - warns)}</b><i class="urg-long">{t('home.notices')}</i><i class="urg-short">{t('health.log.info')}</i></span>
 						</span>
-						<span class="urg-ov">{#each attentionView.fixes.slice(0, attentionView.fixes.length > 9 ? 8 : 9) as f (f.key)}<span><span class="sq" style:background={f.tone === 'fail' ? 'var(--fail)' : 'var(--wait)'}></span><b dir="auto">{f.text}</b>{#if f.since}<em>{ago(f.since)}</em>{/if}</span>{/each}{#if attentionView.fixes.length > 9}<span class="more">+{n(attentionView.fixes.length - 8)} more</span>{/if}</span>
+						<span class="urg-ov">{#each attentionView.fixes.slice(0, attentionView.fixes.length > 9 ? 8 : 9) as f (f.key)}<span><span class="sq" style:background={f.tone === 'fail' ? 'var(--fail)' : 'var(--wait)'}></span><b dir="auto">{f.text}</b>{#if f.since}<em>{ago(f.since)}</em>{/if}</span>{/each}{#if attentionView.fixes.length > 9}<span class="more">{t('home.requestMore', { n: n(attentionView.fixes.length - 8) })}</span>{/if}</span>
 					{:else}
 						<span class="word">{t('home.allGood')}</span>
 						<span class="sm">{t('home.downloadsImportsAndChecks')}</span>
@@ -242,8 +244,8 @@
 								<span class="ap-stack" aria-hidden="true">{#each downloading.waitingPics as w (w.a.id + w.pic)}<img src={sized(w.pic, 'poster', 80)} alt="" decoding="async" use:artGone={() => overview.artFailed(w.a, w.pic)} />{/each}</span>
 								<span class="ap-x">
 									<b>{first.a.name}</b>
-									<i>{who}{#if more > 0}<em class="ap-long">{who ? ' · ' : ''}{n(more)} more waiting</em><em class="ap-short">{who ? ' ' : ''}+{n(more)}</em>{/if}</i>
-									<span class="ap-r" aria-hidden="true"><span class="ap-ok"><Icon name="check" /><em>Approve</em></span><span><Icon name="x" /><em>Decline</em></span></span>
+									<i>{who}{#if more > 0}<em class="ap-long">{who ? ' · ' : ''}{t('home.moreWaiting', { n: n(more) })}</em><em class="ap-short">{who ? ' ' : ''}+{n(more)}</em>{/if}</i>
+									<span class="ap-r" aria-hidden="true"><span class="ap-ok"><Icon name="check" /><em>{t('requests.window.approve')}</em></span><span><Icon name="x" /><em>{t('requests.window.decline')}</em></span></span>
 								</span>
 							</span>
 						{:else}
@@ -280,7 +282,7 @@
 							<span class="pn-{c.kind}">
 								{#if art}<img src={sized(art, 'poster', 200)} alt="" decoding="async" use:artGone={() => badArt.add(art)} />{:else}<Icon name={c.icon} />{/if}
 								<b>{n(c.big)}</b><i>{c.unit}</i>
-								<span class="pn-more">{bytes(c.size)} on disk{#if lost}<br />{n(lost)} missing{/if}</span>
+								<span class="pn-more">{t('home.sizeOnDisk', { size: bytes(c.size) })}{#if lost}<br />{t('mediafiles.missing.count', { n: n(lost) })}{/if}</span>
 							</span>
 						{/each}
 					</span>
@@ -309,7 +311,7 @@
 					{/if}
 					{@render head('sparkle', 'pink', t('home.newForYou'))}
 					<span class="nw">
-						<span class="num">{n(overview.recentNew)}<small><span class="nw-long">new titles in two weeks</span><span class="nw-short">new titles</span></small></span>
+						<span class="num">{n(overview.recentNew)}<small><span class="nw-long">{t('home.newTitlesTwoWeeks')}</span><span class="nw-short">{t('home.newTitles')}</span></small></span>
 						{#if newScenes.length}<span class="nw-pics" aria-hidden="true">{#each newScenes as x, i (x.cover)}<img class:picked={i === newAt} src={sized(x.cover, 'poster', 160)} alt="" decoding="async" use:artGone={() => badArt.add(x.cover)} onpointerenter={() => (newPick = x.cover)} />{/each}</span>{/if}
 					</span>
 				</a>
@@ -376,7 +378,7 @@
 		</div>
 		{#if overview.showSystem}
 			<div class="bento" class:gone={overview.shown !== 'system'} inert={overview.shown !== 'system'} data-testid="home-system">
-				<HomeSystemBoard {head} {wait} {diskTile} {admin} {settled} {uncheckedDl} {uncheckedParts} {uncheckedHealth} {retrying} {retry} {downloading} {fetchingAll} {attentionView} {health} {now} />
+				<HomeSystemBoard {head} {wait} {diskTile} {admin} {settled} {uncheckedDl} {uncheckedParts} {uncheckedHealth} {retrying} {retry} {downloading} {fetchingAll} {attentionView} {health} {now} active={overview.shown === 'system'} />
 			</div>
 		{/if}
 	</div>
@@ -505,6 +507,8 @@
 	.urg b { font-size: 26px; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
 	.urg b.fail { color: var(--red); }
 	.urg b.warn { color: var(--amber); }
+	/* A longer word in another language ends in dots, never over its neighbour. */
+	.urg i, .cols3 i, .ap-r em { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.urg i { font-style: normal; }
 	.urg .zero { opacity: .45; }
 	.tile.att { padding-inline: 10px; }

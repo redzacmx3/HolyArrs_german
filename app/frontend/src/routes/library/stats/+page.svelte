@@ -175,7 +175,7 @@
 	{#snippet bar()}
 		<span class="tp-gap"></span>
 		{#if tab === 'files' && !error && loaded && kinds.length > 1 && !(shown.files === 0 && kinds.every((k) => k.files === 0))}
-			<div class="sm-kind"><SegmentedControl size="sm" label={t('library.stats.kind')} options={kinds.map((k) => ({ value: k.kind, label: t('library.stats.kind.' + k.kind), icon: ({ movies: 'film', shows: 'tv', music: 'music' } as Record<string, IconName>)[k.kind] }))} bind:value={kind} testid="stats-kind" /></div>
+			<div class="sm-kind"><SegmentedControl size="sm" fit label={t('library.stats.kind')} options={kinds.map((k) => ({ value: k.kind, label: t('library.stats.kind.' + k.kind), icon: ({ movies: 'film', shows: 'tv', music: 'music' } as Record<string, IconName>)[k.kind] }))} bind:value={kind} testid="stats-kind" /></div>
 		{/if}
 		<div class="sm-mode" bind:this={modeEl}><SegmentedControl size="sm" label={t('library.stats.title')} options={[{ value: 'files', label: short ? t('library.stats.filesShort') : t('library.stats.files') }, { value: 'watched', label: short ? t('library.stats.watchedShort') : t('library.stats.watched') }] as { value: Tab; label: string }[]} value={tab} onchange={pickTab} testid="stats-tab" /></div>
 	{/snippet}
@@ -241,7 +241,7 @@
 						<span class="av" aria-hidden="true">{(p.user_name || p.name).slice(0, 1).toUpperCase()}</span>
 						<div class="who">
 							<span class="name">{p.linked && p.user_name ? p.user_name : p.name}</span>
-							<span class="tp-sub">{p.server}{p.linked && p.user_name && p.user_name !== p.name ? ` · ${p.name}` : ''}{#if !p.linked} <span class="chip">{t('library.stats.notLinked')}</span>{/if}</span>
+							<span class="tp-sub">{p.server}{p.linked && p.user_name && p.user_name !== p.name ? ` · ${p.name}` : ''}{#if !p.linked}{' '}<span class="chip">{t('library.stats.notLinked')}</span>{/if}</span>
 						</div>
 						<span class="counts">
 							<span>{unitWord('movie', p.movies, t)}</span>
@@ -265,7 +265,7 @@
 	{#if fileRows.length}
 		<div class="check">
 			<Button variant="secondary" icon="refresh" onclick={checkFiles} disabled={checking} busy={checking} data-testid="stats-check">{t('updates.band.checkNow')}</Button>
-			<span role="status">{#if checking}{t('home.checking')} · {/if}{#if checking || results.length}{tn('mediafiles.unit.file', results.length)}{/if}</span>
+			<span role="status">{#if checking}{t('home.checking')}{' · '}{/if}{#if checking || results.length}{tn('mediafiles.unit.file', results.length)}{/if}</span>
 		</div>
 	{/if}
 	{#if results.length}
