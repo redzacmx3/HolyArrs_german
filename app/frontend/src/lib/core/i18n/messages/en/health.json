@@ -365,7 +365,5 @@
 	"health.sx.copy": "Copy",
 	"health.sx.noticeSub": "Shows a notice when one is out",
 	"health.why.saves": "Saves you time? Help keep it going.",
-	"health.why.support": "Support",
-	"health.pick.order": "Quality ranks before points here, so a release in your language loses to a better quality without it. Set the order to points first.",
-	"health.pick.goodEnough": "Good enough is 0 points, so a copy without your language is kept and never replaced. Set good enough points to the language trait's points."
+	"health.why.support": "Support"
 }
