@@ -23,7 +23,7 @@
 <p align="center"><a href="https://holyarrs.com/sponsor"><img src="https://holyarrs.com/sponsors/banner.gif" alt="Sponsors"></a></p>
 
 > [!NOTE]
-> **HolyArrs 1.4.8: deskarga trabatu gutxiago.** Torrent hil eta gelditu, Usenet inportazioak eta metadatuen bannerra konpondu dira. [Berritasunak](https://holyarrs.com/whats-new/)
+> **HolyArrs 1.4.15: zure fitxategiak seguru, eta bost hizkuntza berri.** Fitxategi bat lekuz aldatzea edo kopia hobe batekin ordeztea erdizka geratzen bada, ez duzu gehiago fitxategirik galduko. “Inoiz ikusi gabea” arauek fitxategia iritsi zen egunetik zenbatzen dute, eta aplikazioa orain bielorrusieraz, irlanderaz, luxenburgeraz, malteraz eta nynorsk norvegieraz ere badago. [Berritasunak](https://holyarrs.com/whats-new/)
 
 > Zure HolyArrs-eko poster, trailer eta puntuazio guztiak nik neuk mantentzen eta ordaintzen dudan zerbitzari batetik datoz, denontzat doakoa izaten jarrai dezan. HolyArrs-ek zure film-gaua pixka bat hobetu badu, babesle izateak argiak piztuta mantentzen ditu denontzat 💛
 >
