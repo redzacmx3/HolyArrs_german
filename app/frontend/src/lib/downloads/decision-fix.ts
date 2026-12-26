@@ -3,6 +3,7 @@ import type { Decision } from '../core/types.ts';
 import { serverWords } from '#lib/core/i18n/server-words.ts';
 import { t } from '#lib/core/i18n/i18n.svelte.ts';
 import { cap } from './history-lines.ts';
+import { showsReview } from './sections.ts';
 
 export type Fix = 'edition' | 'version' | 'hand' | 'search' | 'folder' | 'import' | 'match' | 'again' | 'replace';
 
@@ -152,4 +153,13 @@ const otherEpisodes = (r: string) => /^\s*the download holds only other episodes
 export function packTurnsDown(items: (D & Pick<Decision, 'release_id'>)[]): boolean {
 	const [a] = items;
 	return !!a?.release_id && items.every((d) => d.download_id === a.download_id && otherEpisodes(d.reason ?? ''));
+}
+
+type Row = Parameters<typeof showsReview>[0] & { decide_why?: string; label?: string };
+
+/** Fork: a row waiting on a decision says why it waits (decide_why), and a finished row with a decision reads as Review, like upstream's showsReview. */
+export function withDecideWhy<R extends Row>(r: R, ds: D[] | undefined, review: string): R {
+	if (!ds || r.active) return r;
+	if (r.phase === 'needs_a_decision') return { ...r, decide_why: shortWhy(ds[0]) };
+	return showsReview(r, true) ? { ...r, decide_why: shortWhy(ds[0]), phase: 'needs_a_decision', label: review } : r;
 }

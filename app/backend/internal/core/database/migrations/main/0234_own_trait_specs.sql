@@ -1,10 +1,12 @@
--- Fork: on a new database 0216_own_trait_renamed runs before the fork's own
--- trait rebuilds (0235, 0236), which drop its renamed column; on a database
--- from an older fork it ran after them. This rebuild has the column either
--- way. It runs in the same update as 0216, while every trait still has
--- renamed = 0, so leaving the column at its default loses nothing. The
--- check also takes upstream's hand-built traits (match "specs", 1.4.0),
--- which upstream's own check still turns away.
+-- holyarrs:foreign-key-rebuild
+-- An own trait can match by conditions a person builds (match "specs"), but
+-- the match check only allowed name, group and size, so saving one failed.
+-- The check is widened by a rebuild that keeps every trait, its id, its
+-- columns and indexes, the AUTOINCREMENT mark (a removed trait's id is never
+-- given again) and the formats that point at a trait.
+-- Fork: the check also keeps the fork's trait kinds (language,
+-- size_per_minute), so a database that already holds such traits updates,
+-- and the fork's own rebuilds of own_traits (0244, 0245, 0248) are empty.
 CREATE TABLE own_traits_new (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   created_at TEXT NOT NULL,
@@ -19,8 +21,8 @@ CREATE TABLE own_traits_new (
   specs TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(specs)),
   renamed INTEGER NOT NULL DEFAULT 0
 );
-INSERT INTO own_traits_new (id, created_at, created_by, updated_at, updated_by, name, match, terms, source, source_id, specs)
-  SELECT id, created_at, created_by, updated_at, updated_by, name, match, terms, source, source_id, specs FROM own_traits;
+INSERT INTO own_traits_new (id, created_at, created_by, updated_at, updated_by, name, match, terms, source, source_id, specs, renamed)
+  SELECT id, created_at, created_by, updated_at, updated_by, name, match, terms, source, source_id, specs, renamed FROM own_traits;
 INSERT INTO sqlite_sequence (name, seq)
   SELECT 'own_traits_new', seq FROM sqlite_sequence WHERE name = 'own_traits'
   AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'own_traits_new');

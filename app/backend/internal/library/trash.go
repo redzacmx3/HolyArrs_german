@@ -171,19 +171,7 @@ func syncedKeys(ctx context.Context, st *database.Store) (map[string]bool, error
 // freeTraitName finds a name no other trait has: the format's own name,
 // then with "(shows)" or "(movies)", then numbered.
 func freeTraitName(tx *sql.Tx, name, app string, self int64) (string, error) {
-	word := "shows"
-	if app == "radarr" {
-		word = "movies"
-	}
-	try := []string{name, name + " (" + word + ")"}
-	for n := 2; n < 20; n++ {
-		try = append(try, fmt.Sprintf("%s (%s %d)", name, word, n))
-	}
-	for _, t := range try {
-		if utf8.RuneCountInString(t) > 60 {
-			t = string([]rune(t)[:60])
-		}
-		t = strings.TrimSpace(t)
+	for _, t := range TraitNames(name, app) {
 		err := ownNameTaken(tx, t, self)
 		if err == nil {
 			return t, nil
@@ -260,3 +248,29 @@ var trashLanguageNames = map[int]string{1: "English", 2: "French", 3: "Spanish",
 	7: "Dutch", 8: "Japanese", 9: "Icelandic", 10: "Chinese", 11: "Russian", 12: "Polish", 13: "Vietnamese", 14: "Swedish",
 	15: "Norwegian", 16: "Finnish", 17: "Turkish", 18: "Portuguese", 19: "Flemish", 20: "Greek", 21: "Korean",
 	22: "Hungarian", 23: "Hebrew", 24: "Lithuanian", 25: "Czech"}
+
+// TraitNames are the names a format's trait may get, the first free one wins.
+func TraitNames(name, app string) []string {
+	word := "shows"
+	if app == "radarr" {
+		word = "movies"
+	}
+	try := []string{name, name + " (" + word + ")"}
+	for n := 2; n < 20; n++ {
+		try = append(try, fmt.Sprintf("%s (%s %d)", name, word, n))
+	}
+	// A long name leaves its ending no room; cut the name instead then.
+	for n := 2; n < 20; n++ {
+		end := fmt.Sprintf(" (%s %d)", word, n)
+		if r := []rune(name); len(r)+len(end) > 60 {
+			try = append(try, string(r[:min(len(r), 60-len(end))])+end)
+		}
+	}
+	for i, t := range try {
+		if utf8.RuneCountInString(t) > 60 {
+			t = string([]rune(t)[:60])
+		}
+		try[i] = strings.TrimSpace(t)
+	}
+	return try
+}

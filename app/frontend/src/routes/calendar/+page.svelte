@@ -11,8 +11,8 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Popover from '#lib/ui/Popover.svelte';
 	import { setFollow } from '#lib/ui/follow.ts';
-	import { rebaseBar, ComingSoon, MiniMonth, CalListRows, DEFAULT_LOOK, type CaptionLook, byDay, entryKey, readMonthHidden, saveMonthHidden, shows, weekStart, addDays, entryDay, weekRange, rangeChunks, titlesFromAddress, missingToSearch, searchBody, oneMovieDate, movieFacts, followsOk, withFollow, readFollows, saveFollows, startFollows, type Follows, type MovieFacts, ymd, readView, saveView, startView, type CalendarView, type TitlesShown, MovieDatePick, nameMovieDate, startMovieDate, type MovieDate, keptRead } from '#lib/discover/index.ts';
-	import { libraryBrief, LIBRARY_KEEP, partOff, partOn } from '#lib/mediafiles/index.ts';
+	import { rebaseBar, ComingSoon, MiniMonth, CalListRows, DEFAULT_LOOK, type CaptionLook, byDay, entryKey, readMonthHidden, saveMonthHidden, shows, weekStart, addDays, entryDay, weekRange, rangeChunks, titlesFromAddress, missingToSearch, searchBody, oneMovieDate, movieFactsFromEntries, followsOk, withFollow, readFollows, saveFollows, startFollows, type Follows, type MovieFacts, ymd, readView, saveView, startView, type CalendarView, type TitlesShown, MovieDatePick, nameMovieDate, startMovieDate, type MovieDate } from '#lib/discover/index.ts';
+	import { partOff, partOn } from '#lib/mediafiles/index.ts';
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
@@ -201,22 +201,17 @@
 	let away = $state(false);
 
 	let asks = 0;
-	// More dates reuse the titles already read; news about a title reads them again.
-	const titles = keptRead(libraryBrief, api.changes, LIBRARY_KEEP);
-	async function load(news = false) {
+	async function load(_news = false) {
 		const n = ++asks;
 		fetching = true;
 		try {
 			const r = range;
 			// The server takes up to a year per query; a longer stretch is asked in pieces.
-			const [parts, t] = await Promise.all([
-				Promise.all(rangeChunks(r.from, r.to).map((c) => api.get<CalendarAnswer>(`/calendar?from=${c.from}&to=${c.to}`))),
-				titles(news)
-			]);
+			const parts = await Promise.all(rangeChunks(r.from, r.to).map((c) => api.get<CalendarAnswer>(`/calendar?from=${c.from}&to=${c.to}`)));
 			if (n !== asks) return;
-			movies = new Map(t.filter((x) => x.kind === 'movie').map((x) => [x.id, movieFacts(x)]));
 			const seen = new Set<string>();
 			entries = parts.flatMap((c) => c.dates ?? []).filter((e) => !seen.has(entryKey(e)) && !!seen.add(entryKey(e)));
+			movies = movieFactsFromEntries(entries);
 			if (parts[0]) {
 				myFollows = parts[0].my_follows ?? 0;
 				people = parts[0].people ?? 1; personal = !!parts[0].personal;
@@ -225,7 +220,7 @@
 				}
 				if (personal) follows = 'library';
 			}
-			libraryEmpty = t.length === 0;
+			libraryEmpty = !!parts[0]?.library_empty;
 			error = '';
 			await tick();
 			scroller.holdPlace();
@@ -422,6 +417,7 @@
 
 {#snippet typeSeg(primary: boolean)}
 	<SegmentedControl
+		fit
 		label={t('discover.calendar.moviesShowsOrMusic')}
 		testid={primary ? 'cal-titles' : undefined}
 		value={which}
@@ -441,7 +437,7 @@
 			<button type="button" role="radio" aria-checked={follows === k} class:on={follows === k} onclick={() => pickFollows(k)} data-testid="cal-follows-{k}">
 				<span class="tick" aria-hidden="true">{#if follows === k}<Icon name="check" size={16} />{/if}</span>
 				<span class="sw"><b>{followsWords[k].label}</b><span>{followsWords[k].text}</span></span>
-				<span class="n" aria-label="{followsCount[k]} {followsCount[k] === 1 ? 'date' : 'dates'} in view">{followsCount[k]}</span>
+				<span class="n" aria-label={t(followsCount[k] === 1 ? 'discover.calendar.dateInView' : 'discover.calendar.datesInView', { n: followsCount[k] })}>{followsCount[k]}</span>
 			</button>
 		{/each}
 	</div>
@@ -540,7 +536,8 @@
 					{:else if agenda.length === 0}
 						<EmptyState compact icon="calendar" title={t('discover.calendar.noDatesFrom', { rangeName })} />
 					{:else}
-						<CalListRows days={agenda} layout={1} today={todayKey} {look} {follows} {flipping} ahead={nothingAhead ? t('discover.calendarScroll.nothingFromToday') : ''} onfollow={flipFollow} />
+						<!-- Another choice of dates starts afresh: days drawn before would all fill up with the new list's rows at once. -->
+						{#key follows}<CalListRows days={agenda} layout={1} today={todayKey} {look} {follows} {flipping} ahead={nothingAhead ? t('discover.calendarScroll.nothingFromToday') : ''} onfollow={flipFollow} />{/key}
 					{/if}
 				</div>
 			{/key}

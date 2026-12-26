@@ -347,7 +347,7 @@
 			</div>
 		{:else}
 		<Field id="ot-terms" label={match === 'group' ? t('downloads.ot.groups') : match === 'language' ? t('downloads.ot.languages') : t('downloads.ot.wordsLabel')} hint={match === 'language' ? t('downloads.ot.langTermsHint') : t('downloads.ot.termsHint')} error={errors.terms}>
-			<textarea id="ot-terms" class="input mono" rows="4" spellcheck="false" autocomplete="off" bind:value={termsText} placeholder={match === 'group' ? 'HOLYARRS' : match === 'language' ? 'de\noriginal' : 'NLSubs'} aria-invalid={errors.terms ? 'true' : undefined} aria-describedby={errors.terms ? 'ot-terms-error' : 'ot-terms-hint'}></textarea>
+			<textarea id="ot-terms" class="input mono" rows="4" spellcheck="false" autocomplete="off" bind:value={termsText} placeholder={match === 'group' ? 'HOLYARRS' : match === 'language' ? t('downloads.ot.langTermsPlaceholder') : 'NLSubs'} aria-invalid={errors.terms ? 'true' : undefined} aria-describedby={errors.terms ? 'ot-terms-error' : 'ot-terms-hint'}></textarea>
 		</Field>
 		{/if}
 		{#if formError}<p class="form-error" role="alert">{formError}</p>{/if}

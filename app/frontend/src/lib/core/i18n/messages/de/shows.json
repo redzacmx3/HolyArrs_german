@@ -25,6 +25,7 @@
 	"shows.season.notOutYet": "{n} noch nicht erschienen",
 	"shows.season.next": "nächste {date}",
 	"shows.progress": "{in} von {aired} ausgestrahlten Folgen in der Bibliothek",
+	"shows.progressListed": "{in} von {total} Folgen in der Bibliothek",
 	"shows.keepOff.show": "Aktuell halten ist für die Serie aus.",
 	"shows.keepOff.season": "Aktuell halten ist für diese Staffel aus.",
 	"shows.keepOff.episode": "Aktuell halten ist für diese Folge aus.",
