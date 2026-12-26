@@ -604,6 +604,7 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 			}
 			if !music {
 				f.Languages = InspectedLanguages(inspected[step.SourceFile])
+				mediafiles.RecordReleaseQuality(f.MediaInfo, name, p)
 			}
 			if music {
 				f.Quality = mediafiles.Quality{Source: strings.TrimPrefix(strings.ToLower(filepath.Ext(step.SourceFile)), ".")}
@@ -628,13 +629,13 @@ func (im *Importer) importShow(ctx context.Context, d domain.Download, dr domain
 			if r.FellBack {
 				how += " (hardlink not possible)"
 			}
-			_, holdsAudio := mediafiles.ImportedFile(mediafiles.JudgeName(name, f.MediaInfo), f.MediaInfo, ver, ti, pr.Body)
+			_, holdsAudio := mediafiles.ImportedFile(mediafiles.JudgeName(name, f.MediaInfo), p.Group.Value, f.MediaInfo, ver, ti, pr.Body)
 			if why := lessThanAsked(lower[i], holdsAudio); why != "" {
 				short, shortWhy = append(short, step.TargetSlotIDs...), why
 			}
 			for _, sid := range step.TargetSlotIDs {
 				ss := slots[sid]
-				ge, _ := mediafiles.ImportedFile(mediafiles.JudgeName(name, f.MediaInfo), f.MediaInfo, ver, ti, mediafiles.RulesFor(ctx, tx, pr, ss.sl.ItemID).Body)
+				ge, _ := mediafiles.ImportedFile(mediafiles.JudgeName(name, f.MediaInfo), p.Group.Value, f.MediaInfo, ver, ti, mediafiles.RulesFor(ctx, tx, pr, ss.sl.ItemID).Body)
 				if _, err := tx.Exec("UPDATE slots SET file_id = ?, active_download_id = NULL, good_enough = ? WHERE id = ?", id, ge, sid); err != nil {
 					return err
 				}

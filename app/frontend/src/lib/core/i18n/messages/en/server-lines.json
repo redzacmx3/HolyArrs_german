@@ -3061,6 +3061,7 @@
 	"server.health.does-not-answer-2": "does not answer: {d}",
 	"server.health.turned-down-the-sign-in": "turned down the sign-in",
 	"server.health.turned-down-the-sign-in-2": "turned down the sign-in: {d}",
+	"server.library.moved-files-to-library-folder-still": "Moved {moved} files to Library folder {label}; still in the old folder: {left}",
 	"server.shows.tvmaze-numbers-for-of-episodes": "{name}: TVmaze numbers for {mazenumbered} of {regular} episodes",
 	"server.shows.tvmaze-numbers-not-read-release-names": "{name}: TVmaze numbers not read ({mazeerror}); release names keep the stored ones",
 	"server.mediafiles.gb-is-over-the-gb-maximum": "{got} GB is over the {max} GB maximum",
