@@ -6,7 +6,7 @@
 -- given again) and the formats that point at a trait.
 -- Fork: the check also keeps the fork's trait kinds (language,
 -- size_per_minute), so a database that already holds such traits updates,
--- and the fork's own rebuilds of own_traits (0244, 0245, 0248) are empty.
+-- and the fork's own rebuilds of own_traits (0246, 0247, 0250) are empty.
 CREATE TABLE own_traits_new (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   created_at TEXT NOT NULL,
