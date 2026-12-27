@@ -771,6 +771,7 @@ exclusions
 exec_error
 exists
 expected
+experimental
 expires
 expires_at
 expires_in
@@ -935,6 +936,7 @@ genre_ids
 genre_name
 genres
 gid
+github
 glass
 glow
 go
@@ -948,6 +950,7 @@ good_enough_changes
 good_enough_from
 good_enough_points
 good_enough_to
+got
 gpu
 grab_spacing_seconds
 grabs
@@ -1103,6 +1106,7 @@ install_step
 installed
 installed_access
 installed_version
+installing
 instanceName
 interval
 ip
@@ -1642,6 +1646,7 @@ original_ok
 original_title
 os
 other_days
+other_drive
 other_names
 others
 ours
@@ -2192,6 +2197,7 @@ shape
 share_limit_action
 share_limits_mode
 share_ratio
+shared
 shelf
 short
 show
@@ -2433,6 +2439,7 @@ theme
 theme_warnings
 themes
 thetvdb
+this_drive
 thread_id
 through
 thumb
