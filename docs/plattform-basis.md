@@ -77,7 +77,7 @@ Entweder alles neu (Parser, Indexer, Downloader, Import, Metadaten, Anfrage-Ober
 Weg (a), mit drei Regeln, damit er billig bleibt:
 
 1. **Upstream zuerst.** Was nicht nur für dich nützt, geht als Issue und dann als PR zu HolyArrs (Upstream verlangt erst ein Issue, dann einen kleinen PR, dazu einmal das CLA). Gute Kandidaten: German DL/ML/Subbed im Parser, TRaSH-Sprachtests, WebHD als Web-Quelle, Release-Namen nach TMDB/TVmaze zählen, die Profilprüfung, Sammelaktionen für Problem-Downloads, die Filterliste in "Release auswählen". Jeder angenommene PR ist Code, den du nie wieder mergen musst.
-2. **Was im Fork bleibt, bleibt am Rand.** Eigene Logik in eigene Dateien und Module (wie schon `language_tags.go`), Upstream-Dateien nur mit kleinen Haken anfassen. Das hält Konflikte selten.
+2. **Was im Fork bleibt, bleibt am Rand.** Eigene Logik in eigene Dateien und Module (wie schon `judge_fork.go`), Upstream-Dateien nur mit kleinen Haken anfassen. Das hält Konflikte selten.
 3. **Absicherung gegen den Einzelnen.** Einen eigenen TMDB-Schlüssel hinterlegen, damit Poster und Daten nicht vom Server des Maintainers abhängen. Die Docker-Images des Forks behalten, damit ein Rückweg immer geht.
 
 **Wann auf (b) umsteigen**, dann bewusst und mit eingefrorenem Upstream-Stand:

@@ -13,13 +13,10 @@ import (
 // the pack is turned down and searched again.
 const OtherEpisodesWhy = "the download holds only other episodes, none it was grabbed for; turn it down and search again"
 
-// notFilledWhy ends the plan line of a file whose episodes are not wanted
-// (PlanEpisodes).
-const notFilledWhy = " is not filled by this download; left alone"
-
 // onlyOtherEpisodes reports a plan where at least one video matched episodes
 // of the show and every video that is not a sample or an extra did so for
-// episodes that are not wanted.
+// episodes that are not wanted. One that waits for a person (Unmatched) does
+// not count: it may be the only copy.
 func onlyOtherEpisodes(plan []mediafiles.PlanStep) bool {
 	other := 0
 	for _, s := range plan {
@@ -27,7 +24,7 @@ func onlyOtherEpisodes(plan []mediafiles.PlanStep) bool {
 			continue
 		}
 		switch {
-		case s.Method == "skip" && len(s.Why) > 0 && strings.HasSuffix(s.Why[0], notFilledWhy):
+		case s.Method == "skip" && !s.Unmatched && len(s.Why) > 0 && strings.HasSuffix(s.Why[0], notFilledWhy):
 			other++
 		case s.Method == "refuse" && len(s.Why) > 0 && s.Why[0] == "a sample, not the full video":
 		default:

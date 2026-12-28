@@ -83,6 +83,7 @@ export { samePathPair } from './downloaders.ts';
 export { rowPath } from './downloaders.ts';
 export { searchShortcut } from './keys.ts';
 export { shortWhy, withDecideWhy } from './decision-fix.ts';
+export { rulesKey } from './pick-rules.ts';
 export { sizeFields } from './pick-rules.ts';
 export { mergeRest, stageOf, type Rest } from './status-tabs.ts';
 export { stepLabel } from './pick-rules.ts';

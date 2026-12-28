@@ -29,7 +29,8 @@
 		onall,
 		onclear,
 		decisionsOf,
-		ondecided
+		ondecided,
+		barH = $bindable(0)
 	}: {
 		pickedRows: DownloadRow[];
 		/** Ticked torrents a torrent Downloader can steer by hash. */
@@ -50,6 +51,8 @@
 		/** The decisions a ticked row waits on (Prüfen): the bulk fixes below settle them all at once. */
 		decisionsOf?: (r: DownloadRow) => Decision[];
 		ondecided?: () => void;
+		/** The wide-screen toolbar's height, so the column headers can stick below it. */
+		barH?: number;
 	} = $props();
 
 	// Every decision behind the ticked rows, once each.
@@ -105,7 +108,7 @@
 	]);
 </script>
 
-	<div class="selbar" role="toolbar" aria-label={t('downloads.sel.label')} data-testid="dl-selbar">
+	<div class="selbar" role="toolbar" aria-label={t('downloads.sel.label')} bind:offsetHeight={barH} data-testid="dl-selbar">
 		<span class="sn" aria-live="polite"><Words key="downloads.sel.selectedCount" vars={{ n: pickedRows.length }} /></span>
 		{#if picks.length}<span class="fx" data-testid="dl-bulk-fixes"><span class="fxl">{t('downloads.bulkFix.label', { n: picks.length })}</span>{#each FIXES as f (f.fix)}<button type="button" class="xbn" class:lead={f.fix === 'turn_down'} class:bad={f.fix === 'stop'} title={f.hint || undefined} disabled={deciding} onclick={() => decideAll(f.fix)} data-testid="dl-bulk-fix-{f.fix}">{f.label}</button>{/each}</span>{/if}
 		{#if bulkRows.length}{#each BULK as b (b.action)}<button type="button" class="xbn" disabled={batchBusy} onclick={() => onbulk?.(bulkRows, b.action)} data-testid="dl-bulk-{b.action}">{b.label}</button>{/each}{/if}
