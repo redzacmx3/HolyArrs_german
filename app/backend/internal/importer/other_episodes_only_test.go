@@ -2,6 +2,7 @@ package importer
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	domain "github.com/HolyArrs/holyarrs/app/backend/internal/core/model"
@@ -33,6 +34,15 @@ func TestPackOfOtherEpisodesAsksToTurnItDown(t *testing.T) {
 	}
 	if CanImportAgain(OtherEpisodesWhy) {
 		t.Fatal("importing the same pack again cannot help")
+	}
+
+	// One that waits for a person may be the only copy: the pack is not turned down.
+	waits := slices.Clone(plan)
+	for i := range waits {
+		waits[i].Unmatched = waits[i].Method == "skip"
+	}
+	if got := im.nothingMatched(domain.Downloader{}, files, false, waits); got == OtherEpisodesWhy {
+		t.Fatal("a pack with a video that waits for a person was turned down")
 	}
 
 	// A file whose name gives no episode keeps the match-by-hand line: it may hold a wanted one.
