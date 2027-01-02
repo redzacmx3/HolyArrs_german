@@ -50,7 +50,7 @@ func TestTrashProfileApplied(t *testing.T) {
 		} `json:"skipped"`
 	}
 	_ = json.Unmarshal(lbDo(t, "POST", path, `{"app":"sonarr","profile_id":"p1"}`, 200), &res)
-	if res.Added != 4 || len(res.Scored) != 4 || len(res.Skipped) != 1 || res.Skipped[0].Kinds[0] != "indexer flag" {
+	if res.Added != 4 || len(res.Scored) != 4 || len(res.Skipped) != 1 || res.Skipped[0].Kinds[0] != "year" {
 		t.Fatalf("first sync: %+v", res)
 	}
 	if n := recheckJobs(t, st, p.ID); n != 1 {

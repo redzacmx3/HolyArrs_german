@@ -55,7 +55,7 @@ describe('decision panel', () => {
 	it('leads the album card with Import again for the whole download, and keeps Search again for these under More', () => {
 		const pack = src.split('data-testid="decision-pack"')[1]?.split('<ul class="subs">')[0] ?? '';
 		expect(src).toContain('{@const again = packImportAgain(g.items)}');
-		expect(pack).toMatch(/\{#if again\}\s*<Button[^>]*onclick=\{\(\) => importAgain\(d, g\.key\)\}/);
+		expect(pack).toMatch(/\{(?:#|:else )if again\}\s*<Button[^>]*onclick=\{\(\) => importAgain\(d, g\.key\)\}/);
 		expect(pack).toContain("t('downloads.dp.searchThese'");
 		expect(pack).toContain('packMore(d, g.key, again)');
 		const more = src.split('function packMore(')[1]?.split('\n\t}\n')[0] ?? '';
@@ -68,7 +68,7 @@ describe('decision panel', () => {
 		expect(caught).toContain('reasonWords(plainReason(message(e)).text)');
 	});
 	it('leads a pack whose every episode is already in the library with keeping the library files, and folds the episodes away', () => {
-		const pack = src.split('data-testid="decision-pack"')[1]?.split('{#if again}')[0] ?? '';
+		const pack = src.split('data-testid="decision-pack"')[1]?.split('{:else if again}')[0] ?? '';
 		expect(pack).toMatch(/\{#if keep\}\s*<Button[^>]*variant="primary"[^>]*onclick=\{\(\) => keepPack\(/);
 		const fn = src.split('async function keepPack')[1]?.split('\n\t}\n')[0] ?? '';
 		expect(fn).toContain("{ action: 'stop', pack: true }");

@@ -128,9 +128,9 @@
  ],
  "Skipped": [
   {
-   "name": "Flag only",
+   "name": "Old HD",
    "kinds": [
-    "indexer flag"
+    "year"
    ],
    "reason": "it tests something HolyArrs cannot test yet"
   }

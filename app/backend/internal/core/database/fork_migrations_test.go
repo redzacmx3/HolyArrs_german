@@ -359,6 +359,27 @@ func TestFork1416Renumbering(t *testing.T) {
 	}
 }
 
+// Upstream 1.4.26 left gaps in its numbers (0275 to 0338), so the fork's
+// migrations keep 0245-0250. A database made with the 1.4.19 fork layout runs
+// upstream's seven new ones and none of the fork's again, and keeps the
+// fork's trait kinds.
+func TestFork1426KeepsNumbers(t *testing.T) {
+	s := forkLayout(t, 250, map[string]string{})
+	var v int
+	if err := s.Read().QueryRow(`SELECT count(*) FROM schema_migrations WHERE version BETWEEN 245 AND 250`).Scan(&v); err != nil || v != 6 {
+		t.Fatalf("fork versions %d %v", v, err)
+	}
+	if err := s.Read().QueryRow(`SELECT count(*) FROM schema_migrations WHERE version > 250`).Scan(&v); err != nil || v != 7 {
+		t.Fatalf("upstream versions %d %v", v, err)
+	}
+	if err := s.Write(context.Background(), func(tx *sql.Tx) error {
+		_, err := tx.Exec(`INSERT INTO own_traits (created_at, updated_at, name, match, terms) VALUES ('c', 'u', 'Deutsch', 'language', '["de"]')`)
+		return err
+	}); err != nil {
+		t.Fatalf("language trait: %v", err)
+	}
+}
+
 const fork148OwnTraits = `-- Fork: on a new database 0216_own_trait_renamed runs before the fork's own
 -- trait rebuilds (0235, 0236), which drop its renamed column; on a database
 -- from an older fork it ran after them. This rebuild has the column either

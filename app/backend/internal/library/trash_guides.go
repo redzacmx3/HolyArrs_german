@@ -49,15 +49,15 @@ type TrashProfileItem struct {
 }
 
 type rawTrashProfile struct {
-	TrashID         string            `json:"trash_id"`
-	Name            string            `json:"name"`
-	Description     string            `json:"trash_description"`
-	URL             string            `json:"trash_url"`
-	ScoreSet        string            `json:"trash_score_set"`
-	MinFormatScore  int               `json:"minFormatScore"`
-	CutoffScore     int               `json:"cutoffFormatScore"`
-	MinUpgradeScore int               `json:"minUpgradeFormatScore"`
-	FormatItems     map[string]string `json:"formatItems"`
+	TrashID         string             `json:"trash_id"`
+	Name            string             `json:"name"`
+	Description     string             `json:"trash_description"`
+	URL             string             `json:"trash_url"`
+	ScoreSet        string             `json:"trash_score_set"`
+	MinFormatScore  int                `json:"minFormatScore"`
+	CutoffScore     int                `json:"cutoffFormatScore"`
+	MinUpgradeScore int                `json:"minUpgradeFormatScore"`
+	FormatItems     map[string]string  `json:"formatItems"`
 	Language        string             `json:"language"`
 	Items           []TrashProfileItem `json:"items"`
 	Cutoff          string             `json:"cutoff"`
@@ -82,7 +82,7 @@ type TrashSpec struct {
 		// Size tests give their ends in GB.
 		Min float64 `json:"min"`
 		Max float64 `json:"max"`
-		// ExceptLanguage turns a language test into "any language but this one".
+		// ExceptLanguage turns a language test into any other language.
 		ExceptLanguage bool `json:"exceptLanguage"`
 	} `json:"fields"`
 }
@@ -283,18 +283,34 @@ type TrashPlan struct {
 	Skipped []TrashSkipped
 }
 
-// trashSkippedKinds names the test kinds HolyArrs skips, for the app and docs.
-var trashSkippedKinds = map[string]string{
-	"IndexerFlagSpecification": "indexer flag",
-	"ReleaseTypeSpecification": "release type",
-	"YearSpecification":        "year",
-}
-
 // Sources the old apps number, mapped to HolyArrs sources.
 var (
 	trashSonarrSources = map[int]string{1: "tv", 2: "tv", 3: "web_dl", 4: "web_rip", 5: "dvd", 6: "bluray", 7: "remux,disc_image"}
 	trashRadarrSources = map[int]string{1: "cam", 2: "telesync", 3: "telecine", 4: "workprint", 5: "dvd", 6: "tv", 7: "web_dl", 8: "web_rip", 9: "bluray,remux,disc_image"}
 )
+
+// Indexer flags by each app's number. Radarr's 64 and 1024 (AHD internal and
+// user release) are left out: it no longer sets them, so a test for one fits
+// nothing.
+var (
+	sonarrFlags = map[int]string{1: mediafiles.FlagFreeleech, 2: mediafiles.FlagHalfleech, 4: mediafiles.FlagDoubleUpload, 8: mediafiles.FlagInternal,
+		16: mediafiles.FlagScene, 32: mediafiles.FlagFreeleech75, 64: mediafiles.FlagFreeleech25, 128: mediafiles.FlagNuked, 256: mediafiles.FlagSubtitles}
+	radarrFlags = map[int]string{1: mediafiles.FlagFreeleech, 2: mediafiles.FlagHalfleech, 4: mediafiles.FlagDoubleUpload, 8: mediafiles.FlagGolden,
+		16: mediafiles.FlagApproved, 32: mediafiles.FlagInternal, 128: mediafiles.FlagScene, 256: mediafiles.FlagFreeleech75, 512: mediafiles.FlagFreeleech25, 2048: mediafiles.FlagNuked}
+)
+
+// OldAppFlags are the indexer flags in an old app's number for a file, where
+// each flag is one bit; bits HolyArrs has no flag for are left out.
+func OldAppFlags(app string, bits int64) []string {
+	flags := map[string]map[int]string{"sonarr": sonarrFlags, "radarr": radarrFlags}[app]
+	var out []string
+	for bit := 1; bit <= 2048; bit *= 2 {
+		if f := flags[bit]; f != "" && bits&int64(bit) != 0 {
+			out = append(out, f)
+		}
+	}
+	return out
+}
 
 // TrashMaxPoints is the Pick rules points bound; TRaSH scores past it are cut.
 const TrashMaxPoints = mediafiles.MaxPoints
@@ -380,44 +396,9 @@ func trashConvert(app string, in []TrashSpec) ([]mediafiles.OwnSpec, []string) {
 		fs := FormatSpec{Name: s.Name, Implementation: s.Implementation, Negate: s.Negate, Required: s.Required,
 			Value: str, Min: s.Fields.Min, Max: s.Fields.Max, Except: s.Fields.ExceptLanguage}
 		if s.Implementation == "LanguageSpecification" {
-			fs.Language = trashLanguage(app, num)
+			fs.Language = subtitleNames().OldAppLanguage(app, int64(num))
 		}
 		specs = append(specs, fs)
 	}
-	return ConvertFormat(app, specs, ConvertOptions{Languages: true})
+	return ConvertFormat(app, specs)
 }
-
-// trashLanguage maps an old app's language id, as TRaSH formats give it,
-// to a language test's value: a code, "original" or "any"; "" when
-// HolyArrs has none. Ids up to 25 are the same in both apps.
-func trashLanguage(app string, id int) string {
-	switch id {
-	case -2:
-		return "original"
-	case -1:
-		if app == "radarr" {
-			return "any"
-		}
-		return ""
-	}
-	if id >= 1 && id <= 25 {
-		return trashSharedLanguages[id]
-	}
-	if app == "radarr" {
-		return trashRadarrLanguages[id]
-	}
-	return trashSonarrLanguages[id]
-}
-
-var (
-	trashSharedLanguages = map[int]string{1: "en", 2: "fr", 3: "es", 4: "de", 5: "it", 6: "da", 7: "nl", 8: "ja", 9: "is",
-		10: "zh", 11: "ru", 12: "pl", 13: "vi", 14: "sv", 15: "no", 16: "fi", 17: "tr", 18: "pt", 19: "nl", 20: "el",
-		21: "ko", 22: "hu", 23: "he", 24: "lt", 25: "cs"}
-	trashRadarrLanguages = map[int]string{26: "hi", 27: "ro", 28: "th", 29: "bg", 30: "pt", 31: "ar", 32: "uk", 33: "fa",
-		34: "bn", 35: "sk", 36: "lv", 37: "es", 38: "ca", 39: "hr", 40: "sr", 41: "bs", 42: "et", 43: "ta", 44: "id",
-		45: "te", 46: "mk", 47: "sl", 48: "ml", 49: "kn", 50: "sq", 51: "af", 52: "mr", 53: "tl", 54: "ur", 55: "rm",
-		56: "mn", 57: "ka"}
-	trashSonarrLanguages = map[int]string{26: "ar", 27: "hi", 28: "bg", 29: "ml", 30: "uk", 31: "sk", 32: "th", 33: "pt",
-		34: "es", 35: "ro", 36: "lv", 37: "fa", 38: "ca", 39: "hr", 40: "sr", 41: "bs", 42: "et", 43: "ta", 44: "id",
-		45: "mk", 46: "sl"}
-)
