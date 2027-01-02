@@ -75,6 +75,9 @@ type Show struct {
 type Season struct {
 	Number int    `json:"number"`
 	Name   string `json:"name,omitempty"`
+	// First is set on a name a person gave the season: the number its first
+	// episode has after that name.
+	First int `json:"-"`
 }
 
 // Episode is one episode in the source's aired numbering. AirDay is the

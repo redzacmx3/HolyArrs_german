@@ -235,19 +235,19 @@ func trashShape(b *mediafiles.PickRulesBody, p TrashProfile) {
 	case "original":
 		b.Language = mediafiles.LanguageRule{Wanted: []string{}, OriginalOK: true}
 	default:
-		for id, code := range trashSharedLanguages {
-			if strings.EqualFold(trashLanguageNames[id], lang) {
-				b.Language = mediafiles.LanguageRule{Wanted: []string{code}}
-			}
+		if code := trashLanguageNames[lang]; code != "" {
+			b.Language = mediafiles.LanguageRule{Wanted: []string{code}}
 		}
 	}
 }
 
-// trashLanguageNames name the languages a TRaSH profile can give by name.
-var trashLanguageNames = map[int]string{1: "English", 2: "French", 3: "Spanish", 4: "German", 5: "Italian", 6: "Danish",
-	7: "Dutch", 8: "Japanese", 9: "Icelandic", 10: "Chinese", 11: "Russian", 12: "Polish", 13: "Vietnamese", 14: "Swedish",
-	15: "Norwegian", 16: "Finnish", 17: "Turkish", 18: "Portuguese", 19: "Flemish", 20: "Greek", 21: "Korean",
-	22: "Hungarian", 23: "Hebrew", 24: "Lithuanian", 25: "Czech"}
+// trashLanguageNames are the languages a TRaSH profile can give by name.
+var trashLanguageNames = map[string]string{
+	"english": "en", "french": "fr", "spanish": "es", "german": "de", "italian": "it", "danish": "da", "dutch": "nl",
+	"japanese": "ja", "icelandic": "is", "chinese": "zh", "russian": "ru", "polish": "pl", "vietnamese": "vi", "swedish": "sv",
+	"norwegian": "no", "finnish": "fi", "turkish": "tr", "portuguese": "pt", "flemish": "nl", "greek": "el", "korean": "ko",
+	"hungarian": "hu", "hebrew": "he", "lithuanian": "lt", "czech": "cs",
+}
 
 // TraitNames are the names a format's trait may get, the first free one wins.
 func TraitNames(name, app string) []string {

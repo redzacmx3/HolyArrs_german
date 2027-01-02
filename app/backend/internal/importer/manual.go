@@ -91,17 +91,20 @@ type byHandTitle struct {
 	main  int64
 	slots map[int64]mediafiles.Slot
 	refs  []mediafiles.EpisodeRef
-	movie int64
+	movie mediafiles.Item
+	names []string              // the title's and its episodes'
+	near  map[string][]partFile // by folder, see noteSplit
 }
 
 func (im *Importer) byHandTitle(ctx context.Context, db *sql.DB, cache map[int64]*byHandTitle, id int64) (*byHandTitle, error) {
 	if bt := cache[id]; bt != nil {
 		return bt, nil
 	}
-	bt := &byHandTitle{slots: map[int64]mediafiles.Slot{}}
+	bt := &byHandTitle{slots: map[int64]mediafiles.Slot{}, near: nearOf(cache)}
 	if err := database.Get(ctx, db, "titles", id, &bt.t); err != nil {
 		return nil, err
 	}
+	bt.names = titleNames(bt.t)
 	_ = db.QueryRowContext(ctx, "SELECT id FROM versions WHERE title_id = ? ORDER BY is_main DESC, id LIMIT 1", id).Scan(&bt.main)
 	items, err := database.Select[mediafiles.Item](ctx, db, "items", "title_id = ? AND kind IN ('movie', 'episode') AND dropped_at IS NULL", id)
 	if err != nil {
@@ -109,10 +112,12 @@ func (im *Importer) byHandTitle(ctx context.Context, db *sql.DB, cache map[int64
 	}
 	for _, it := range items {
 		if it.Kind == "movie" {
-			bt.movie = it.ID
+			bt.movie = it
 			continue
 		}
-		bt.refs = append(bt.refs, episodeRef(it))
+		if bt.refs = append(bt.refs, mediafiles.RefOf(it)); it.Name != nil {
+			bt.names = append(bt.names, *it.Name)
+		}
 	}
 	slots, err := database.Select[mediafiles.Slot](ctx, db, "slots", "version_id = ?", bt.main)
 	if err != nil {
@@ -238,24 +243,27 @@ func (im *Importer) guessByHand(ctx context.Context, db *sql.DB, cache map[int64
 		p = releasename.Parse(filepath.Base(filepath.Dir(f.Path)), releasename.Hints{Size: f.Size})
 	}
 	f.Quality = mediafiles.StepFor(p)
-	if isSample(f.Path, p) {
+	m, named := matchByHand(f, p, refs, stops)
+	f.Guess.Detail = m.Detail
+	bt, err := &byHandTitle{}, error(nil)
+	if m.Title != nil {
+		if bt, err = im.byHandTitle(ctx, db, cache, m.Title.ID); err != nil {
+			return err
+		}
+	}
+	if isSample(f.Path, p, bt.names...) {
 		f.Note = "a sample, not the full video"
 	}
 	if f.InLibrary {
 		f.Note = "already a file in the Library"
 	}
-	m, named := matchByHand(f, p, refs, stops)
-	f.Guess.Detail = m.Detail
 	if m.Title == nil {
 		return nil
 	}
-	bt, err := im.byHandTitle(ctx, db, cache, m.Title.ID)
-	if err != nil {
-		return err
-	}
 	f.Guess.TitleID, f.Guess.TitleName, f.Guess.TitleKind, f.Guess.Year = bt.t.ID, bt.t.Name, bt.t.Kind, m.Title.Year
 	f.Guess.VersionID, f.Guess.Confidence = bt.main, confidence(m.Conf)
-	item := bt.movie
+	noteSplit(f, bt)
+	item := bt.movie.ID
 	if bt.t.Kind == "show" {
 		item = 0
 		if mediafiles.SeasonsDiffer(ctx, db, bt.t.ID) != 0 {
@@ -455,7 +463,8 @@ func (im *Importer) importOneByHand(ctx context.Context, db *sql.DB, ns mediafil
 	// file carries.
 	relName, oneVideo := "", false
 	if item.Kind != "track" {
-		relName, oneVideo = im.grabFor(ctx, db, src, it.fromDownload, sl.ID)
+		names := append(titleNames(ti), mediafiles.RefOf(item).Name)
+		relName, oneVideo = im.grabFor(ctx, db, src, it.fromDownload, sl.ID, names...)
 	}
 	release := releaseStem(src)
 	var target string
@@ -477,7 +486,7 @@ func (im *Importer) importOneByHand(ctx context.Context, db *sql.DB, ns mediafil
 		if ti.EpisodeOrder != nil && *ti.EpisodeOrder != "" {
 			t.Order = *ti.EpisodeOrder
 		}
-		e := Episode{Ref: episodeRef(item), SlotID: sl.ID}
+		e := Episode{Ref: mediafiles.RefOf(item), SlotID: sl.ID}
 		if item.Name != nil {
 			e.Name = *item.Name
 		}
@@ -611,10 +620,20 @@ func (im *Importer) recordByHand(ctx context.Context, r *ByHandResult, src, targ
 		// A file of another size than its name claims is judged by what it is.
 		mediafiles.RecordReleaseQuality(info, release, p)
 	}
+	f := &mediafiles.File{SlotIDs: []int64{sl.ID}, VersionID: ver.ID, RelativePath: filepath.ToSlash(rel), Size: size, AddedAt: time.Now().UTC(),
+		Quality:   mediafiles.Quality{Resolution: p.Resolution.Value, Source: p.Source.Value, Codec: p.Codec.Value, HDR: p.HDR.Value},
+		Languages: InspectedLanguages(facts), MediaInfo: info, ReleaseName: &release, Origin: "imported", PlacedBy: r.PlacedBy,
+		FellBack: r.FellBack, Role: "main", State: "present"}
+	if g := p.Group.Value; g != "" && item.Kind != "track" {
+		f.Group = &g
+	}
+	if item.Kind == "track" {
+		f.Quality, f.Languages = mediafiles.Quality{Source: strings.TrimPrefix(strings.ToLower(filepath.Ext(src)), ".")}, []string{}
+	}
 	var pr mediafiles.PickRules
 	ge := false
 	if database.Get(ctx, im.Store.Read(), "pick_rules", ver.PickRulesID, &pr) == nil {
-		ge, _ = mediafiles.ImportedFile(mediafiles.RecordedName(release, info), p.Group.Value, info, ver, ti, mediafiles.RulesFor(ctx, im.Store.Read(), pr, sl.ItemID).Body)
+		ge, _ = mediafiles.PlacedFile(*f, release, ver, ti, mediafiles.RulesFor(ctx, im.Store.Read(), pr, sl.ItemID).Body)
 	}
 	state, why := mediafiles.SlotInLibrary, "imported by hand"
 	if !ge && mediafiles.SlotKept(sl, item.KeepUpToDate, ver.KeepUpToDate) {
@@ -652,16 +671,6 @@ func (im *Importer) recordByHand(ctx context.Context, r *ByHandResult, src, targ
 				now, rec.old.ID); err != nil {
 				return err
 			}
-		}
-		f := &mediafiles.File{SlotIDs: []int64{sl.ID}, VersionID: ver.ID, RelativePath: filepath.ToSlash(rel), Size: size, AddedAt: time.Now().UTC(),
-			Quality:   mediafiles.Quality{Resolution: p.Resolution.Value, Source: p.Source.Value, Codec: p.Codec.Value, HDR: p.HDR.Value},
-			Languages: InspectedLanguages(facts), MediaInfo: info, ReleaseName: &release, Origin: "imported", PlacedBy: r.PlacedBy,
-			FellBack: r.FellBack, Role: "main", State: "present"}
-		if g := p.Group.Value; g != "" && item.Kind != "track" {
-			f.Group = &g
-		}
-		if item.Kind == "track" {
-			f.Quality, f.Languages = mediafiles.Quality{Source: strings.TrimPrefix(strings.ToLower(filepath.Ext(src)), ".")}, []string{}
 		}
 		// A library scan may have noted this file as found, with or without its episodes; that note gives way.
 		srcRel := f.RelativePath
@@ -740,7 +749,7 @@ func (im *Importer) recordByHand(ctx context.Context, r *ByHandResult, src, targ
 // download HolyArrs sent whose own folder holds src (Import files by hand
 // on a download). Only a download grabbed for this slot counts: a file
 // taken from one movie's download into another keeps its own name.
-func (im *Importer) grabFor(ctx context.Context, db *sql.DB, src string, downloadID, slotID int64) (string, bool) {
+func (im *Importer) grabFor(ctx context.Context, db *sql.DB, src string, downloadID, slotID int64, names ...string) (string, bool) {
 	var ds []domain.Download
 	if downloadID > 0 {
 		var d domain.Download
@@ -771,7 +780,7 @@ func (im *Importer) grabFor(ctx context.Context, db *sql.DB, src string, downloa
 		one := false
 		if root, ok := domain.MapPath(d.SavePath, dr.PathMap); ok {
 			cands, _ := candidates(root, d.FilesSeen)
-			one = videoFiles(cands) == 1
+			one = videoFiles(cands, names...) == 1
 		}
 		return name, one
 	}

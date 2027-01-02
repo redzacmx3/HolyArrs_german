@@ -2,22 +2,25 @@
 import type { Decision } from '../core/types.ts';
 import { serverWords } from '#lib/core/i18n/server-words.ts';
 import { t } from '#lib/core/i18n/i18n.svelte.ts';
+import { unreadFolder } from '#lib/core/plain.ts';
 import { cap } from './history-lines.ts';
-import { showsReview } from './sections.ts';
 
 export type Fix = 'edition' | 'version' | 'hand' | 'search' | 'folder' | 'import' | 'match' | 'again' | 'replace';
 
 type D = Pick<Decision, 'kind' | 'why' | 'download_id' | 'reason'> & Partial<Pick<Decision, 'import_file' | 'import_folder' | 'in_the_way'>>;
 
+// The name of the Pick rules a pack file's reason ends with (importer notAllowedAs) is a person's own words ("copy in place"), never read for what to fix.
+const ownWords = (r: string) => r.replace(/( it is not allowed by the Pick rules )".*"([.;]\s*)?$/s, '$1""');
+
 // A placing that failed: what follows the lead may hold the system's words and file paths, which are never read for what to fix.
 const placingFailed = (r: string) => /^\s*the file (for .+? )?could not be placed\b/i.test(r);
 // The importer refused the file in place of the copy that is already there.
-const copyInPlace = (r: string) => !placingFailed(r) && /copy in place/i.test(r);
+const copyInPlace = (r: string) => !placingFailed(r) && /copy in place/i.test(ownWords(r));
 // The importer could not settle the edition (the lines of copyRefusal), which Set edition can fix.
 const editionRefusal = (r: string) => /^\s*(edition (is|does)\b|file and release name disagree about the edition)/i.test(r);
 
 // The files could not be read because no save folder or path pair is set up, or the one set up leads nowhere (Settings > Downloaders).
-const noSaveFolder = (r: string) => !placingFailed(r) && /HOLYARRS_SAVE_PATH|where the Downloader says it is/.test(r);
+const noSaveFolder = (r: string) => !placingFailed(r) && /HOLYARRS_SAVE_PATH|where the Downloader says it is/.test(ownWords(r));
 
 // HolyArrs may not read the downloaded file or write to the Library folder: a permission the person gives outside HolyArrs.
 const noAccess = (r: string) => /^\s*HolyArrs may not (read the downloaded file|write to the folder this file goes to)/i.test(r);
@@ -28,9 +31,17 @@ const gaveUp = (r: string) => /^\s*the file could not be placed: something went 
 // Reading the download folder took longer than its time limit; trying again may read it.
 const slowRead = (r: string) => /^\s*reading the download folder took too long; try again\.?\s*$/i.test(r);
 
+// The source was no file. A download stored before 1.4.20 may list a folder as one file, which Import again reads again.
+const notPlain = (r: string) => /could not be placed: the source is not a plain file \(a symlink or something else\)\.?\s*$/i.test(r);
+
+// A plugin held the download: Import again is the person deciding, and that import skips the check (importer.ReviewHeldPrefix).
+const pluginHeld = (r: string) => /^\s*held for review by a plugin/i.test(r);
+// So the button says it goes past the plugin.
+export const againLabel = (d: Pick<D, 'reason'>): string => t(pluginHeld(d.reason ?? '') ? 'migrate.moveAnyway' : 'downloads.act.importAgain');
+
 export function canImportAgain(d: D): boolean {
 	const r = d.reason ?? '';
-	return !!d.download_id && (noSaveFolder(r) || noAccess(r) || gaveUp(r) || slowRead(r));
+	return !!d.download_id && (noSaveFolder(r) || unreadFolder(r) || notPlain(r) || noAccess(r) || gaveUp(r) || slowRead(r) || pluginHeld(r));
 }
 
 // No file matched: the same download can also be imported again from the menu (its archives are unpacked again); Import files by hand still leads.
@@ -81,7 +92,10 @@ export function refusedLine(r: string): string {
 
 export function decisionFix(d: D): Fix {
 	const r = d.reason ?? '';
-	if (noSaveFolder(r)) return 'folder';
+	// Before the rest: what follows are the plugin's own words.
+	if (d.download_id && pluginHeld(r)) return d.kind === 'movie' && d.import_file ? 'import' : 'again';
+	// The path pair is added there first; Import again sits beside it.
+	if (noSaveFolder(r) || unreadFolder(r)) return 'folder';
 	// A file HolyArrs did not place sits where this one goes: Replace it leads, Keep the one there sits beside it.
 	if (d.in_the_way && d.download_id) return 'replace';
 	if (d.kind === 'movie' && d.download_id && editionRefusal(r)) return 'edition';
@@ -117,28 +131,6 @@ export function reasonWords(text: string): string {
 	return cap(said) + stop;
 }
 
-/** The few words the Downloads list shows for a row waiting on a decision, in place of the bare "Import blocked": what is wrong, so a person knows which fix fits before opening the row. */
-export function shortWhy(d: D): string {
-	const k = reasonKind(d);
-	if (k === 'edition') return t('downloads.short.edition');
-	if (k === 'copy') return t('downloads.short.copy');
-	if (k === 'taken') return t('downloads.short.taken');
-	if (k === 'nomatch') return t('downloads.short.noMatch');
-	if (otherEpisodes(d.reason ?? '')) return t('downloads.short.otherEpisodes');
-	const fix = decisionFix(d);
-	if (fix === 'folder' || fix === 'again') return t('downloads.short.folder');
-	switch (d.why) {
-		case 'ran_out':
-			return t('downloads.short.ranOut');
-		case 'not_sent':
-		case 'link_refused':
-			return t('downloads.short.notSent');
-		case 'not_replaced':
-			return t('downloads.short.notReplaced');
-	}
-	return t('downloads.short.import');
-}
-
 // No file of the pack matched and the library already holds a copy of every episode or track it waits on that reaches good enough: keeping the
 // library files leads, for the whole pack at once. A copy below good enough (no German audio, say) keeps today's lead, since the download is wanted.
 export function packKeepsLibrary(items: (D & Pick<Decision, 'has_copy'> & { copy_good_enough?: boolean })[]): boolean {
@@ -153,13 +145,4 @@ const otherEpisodes = (r: string) => /^\s*the download holds only other episodes
 export function packTurnsDown(items: (D & Pick<Decision, 'release_id'>)[]): boolean {
 	const [a] = items;
 	return !!a?.release_id && items.every((d) => d.download_id === a.download_id && otherEpisodes(d.reason ?? ''));
-}
-
-type Row = Parameters<typeof showsReview>[0] & { decide_why?: string; label?: string };
-
-/** Fork: a row waiting on a decision says why it waits (decide_why), and a finished row with a decision reads as Review, like upstream's showsReview. */
-export function withDecideWhy<R extends Row>(r: R, ds: D[] | undefined, review: string): R {
-	if (!ds || r.active) return r;
-	if (r.phase === 'needs_a_decision') return { ...r, decide_why: shortWhy(ds[0]) };
-	return showsReview(r, true) ? { ...r, decide_why: shortWhy(ds[0]), phase: 'needs_a_decision', label: review } : r;
 }
